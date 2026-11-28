@@ -26,6 +26,7 @@ import { FireRedEngine } from "@core/transcribe/firered";
 import { ElevenLabsEngine } from "@core/transcribe/elevenlabs";
 import { readTranscriptCache, writeTranscriptCache } from "@core/transcribe/cache";
 import { importSubtitleText } from "@core/subtitle-import";
+import { withAtomicOutput } from "@core/atomic-output";
 import { validateSubtitleInput } from "../shared/subtitle-import";
 import { isModelInstalled, ensureModel, SENSEVOICE_MODEL, PARAFORMER_MODEL, FIRERED_MODEL, SEGMENTATION_MODEL, SPEAKER_EMBEDDING_MODEL } from "@core/models";
 import { runDiarization, labelTranscript } from "@core/diarize";
@@ -708,6 +709,22 @@ ipcMain.handle("hotclip:import-subtitle", async (_event, filePath: unknown, text
   if (typeof filePath !== "string" || !filePath.trim()) throw new Error("subtitle import requires a source path");
   validateSubtitleInput(text, format);
   return importSubtitleText(filePath, text, format as "srt" | "vtt");
+});
+
+ipcMain.handle("hotclip:save-transcript-srt", async (event, sourcePath: unknown, srt: unknown) => {
+  if (typeof sourcePath !== "string" || typeof srt !== "string" || !srt.trim()) {
+    throw new Error("SRT export requires transcript content");
+  }
+  const window = BrowserWindow.fromWebContents(event.sender);
+  if (!window) return false;
+  const stem = sanitizeFilename(basename(sourcePath, extname(sourcePath)), "HotClip");
+  const result = await dialog.showSaveDialog(window, {
+    defaultPath: join(app.getPath("documents"), `${stem} - full transcript.srt`),
+    filters: [{ name: "SubRip (SRT)", extensions: ["srt"] }],
+  });
+  if (result.canceled || !result.filePath) return false;
+  await withAtomicOutput(result.filePath, (temporaryPath) => writeFile(temporaryPath, srt, "utf8"));
+  return true;
 });
 
 ipcMain.handle("hotclip:transcribe", async (event, filePath: unknown, engineId: unknown, apiKey: unknown, options: SpeechRunOptions = {}) => {

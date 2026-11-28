@@ -345,6 +345,16 @@ const browserMock: HotClipApi = {
   async importSubtitle(_filePath, text, format) {
     return parseSubtitleTranscript(text, format, MOCK_MEDIA.durationSec);
   },
+  async saveTranscriptSrt(sourcePath, srt) {
+    const stem = sourcePath.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, "") || "HotClip";
+    const url = URL.createObjectURL(new Blob([srt], { type: "application/x-subrip;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${stem} - full transcript.srt`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
+  },
   onTranscribeProgress(cb) {
     progressListeners.add(cb);
     return () => progressListeners.delete(cb);
