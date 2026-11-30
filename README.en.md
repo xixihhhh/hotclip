@@ -320,6 +320,8 @@ One-click hands-off mode + 24/7 watch folder + headless CLI + local MCP server â
 
 ## What's new
 
+**[v0.36.0](docs/releases/v0.36.0.md)** (2026-11-30) adds **Export full SRT** and **Copy SRT** to the Transcript panel. Both retain edited text and source timecodes across search and speaker filters.
+
 **[v0.35.2](docs/releases/v0.35.2.md)** (2026-11-21): a production workspace for media, episode recipes, source/output monitors, the timeline and export inspector. Supports system light/dark appearance and keyboard navigation. [See the workstation](docs/media/workspace-v0.35.2.webp).
 
 **[v0.35.1](docs/releases/v0.35.1.md)** (2026-11-21): start a recipe from the import screen. Bind music and watermarks individually and see both the requested and actual file names.
