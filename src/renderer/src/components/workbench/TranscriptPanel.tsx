@@ -6,7 +6,7 @@ import { AlignmentReview } from "./AlignmentReview";
  * 与旧 TranscribeView 结果态同一套逻辑,但住进工作台面板,不再是独占一屏。
  */
 import { useMemo, useState } from "react";
-import { LuBookOpen, LuPencil, LuReplaceAll, LuTriangleAlert, LuX } from "react-icons/lu";
+import { LuBookOpen, LuCopy, LuDownload, LuPencil, LuReplaceAll, LuTriangleAlert, LuX } from "react-icons/lu";
 import { useT } from "../../i18n/store";
 import { getApi } from "../../api/provider";
 import { useSession } from "../../stores/session-store";
@@ -17,6 +17,7 @@ import { evidenceContext, evidenceResults, nextEvidenceIndex, type EvidenceSourc
 import { diffReplacement, applyGlossaryToTranscript, countGlossaryHits, upsertGlossaryEntry } from "../../../../shared/glossary";
 import { GlossaryModal } from "../GlossaryModal";
 import type { GlossaryEntry, Transcript } from "../../../../shared/api-types";
+import { buildTranscriptSrt } from "../../../../core/srt";
 
 const SPEAKER_COLORS = [
   "text-sky-400 border-sky-400/40",
@@ -38,7 +39,8 @@ function formatClock(totalSeconds: number): string {
 
 export function TranscriptPanel({ transcript, visualNotes, onSeek, onAudition, onPick }: { transcript: Transcript; visualNotes?: readonly VisualEvidenceNote[]; onSeek: (sec: number) => void; onAudition: (start: number, end: number) => void; onPick: (segmentIds: number[]) => void }): React.JSX.Element {
   const t = useT("transcribe");
-  const { editTranscript } = useSession();
+  const { editTranscript, file } = useSession();
+  const [srtStatus, setSrtStatus] = useState<"srtSaving" | "srtSaved" | "srtCopied" | "srtSaveFailed" | "srtCopyFailed" | null>(null);
   const [editingSeg, setEditingSeg] = useState<number | null>(null);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [pending, setPending] = useState<{ entry: GlossaryEntry; count: number } | null>(null);
@@ -106,13 +108,43 @@ export function TranscriptPanel({ transcript, visualNotes, onSeek, onAudition, o
     setPending(null);
   };
 
+  const outputSrt = async (action: "save" | "copy"): Promise<void> => {
+    setSrtStatus(action === "save" ? "srtSaving" : null);
+    try {
+      const srt = buildTranscriptSrt(transcript.segments);
+      if (!srt) throw new Error("No transcript cues");
+      if (action === "save") {
+        const saved = await getApi().saveTranscriptSrt(file?.path ?? "", srt);
+        setSrtStatus(saved ? "srtSaved" : null);
+      } else {
+        await navigator.clipboard.writeText(srt);
+        setSrtStatus("srtCopied");
+      }
+    } catch {
+      setSrtStatus(action === "save" ? "srtSaveFailed" : "srtCopyFailed");
+    }
+  };
+
+  const srtDisabled = !transcript.segments.length || srtStatus === "srtSaving";
+  const srtError = srtStatus === "srtSaveFailed" || srtStatus === "srtCopyFailed";
+  const srtButtonClass = "inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 text-[11px] font-semibold text-fg transition-colors hover:border-mut disabled:opacity-40";
+
   return (
     <div className={`flex flex-1 flex-col overflow-hidden rounded-xl border border-line/60 bg-panel/60 ${alignmentOpen ? "min-h-[520px]" : "min-h-[260px]"}`}>
-      <div className="flex h-8 shrink-0 items-center gap-2 border-b border-line/60 px-3">
+      <div className="flex min-h-8 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line/60 px-3 py-1">
         <span className="text-[11px] text-mut">{transcript.engine.startsWith("subtitle-")
           ? t("subtitleResultCount", { n: transcript.segments.length, format: transcript.engine.slice(9).toUpperCase() })
           : t("resultCount", { n: transcript.segments.length, lang: transcript.language })}</span>
+        <span role="status" className={`text-[11px] ${srtError ? "text-red-400" : "text-mut"}`}>{srtStatus && t(srtStatus)}</span>
         <span className="flex-1" />
+        <button type="button" disabled={srtDisabled} className={srtButtonClass} onClick={() => void outputSrt("save")}>
+          <LuDownload aria-hidden className="h-3 w-3" />
+          {t("srtExport")}
+        </button>
+        <button type="button" disabled={srtDisabled} className={srtButtonClass} onClick={() => void outputSrt("copy")}>
+          <LuCopy aria-hidden className="h-3 w-3" />
+          {t("srtCopy")}
+        </button>
         {timingReviewIds.size > 0 && (
           <button
             type="button"

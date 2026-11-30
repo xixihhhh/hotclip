@@ -881,6 +881,8 @@ export interface HotClipApi {
   cancelAlignment: () => void;
   /** Import existing subtitle text against the source duration, without ASR. */
   importSubtitle: (filePath: string, text: string, format: "srt" | "vtt") => Promise<Transcript>;
+  /** Save the current full transcript as SRT. False means the save dialog was canceled. */
+  saveTranscriptSrt: (sourcePath: string, srt: string) => Promise<boolean>;
   /** Subscribe to transcription progress; returns an unsubscribe function. */
   onTranscribeProgress: (cb: (p: TranscribeProgressEvent) => void) => () => void;
   /** Detect highlight candidates via the configured LLM; filePath enables audiovisual-signal evidence. */

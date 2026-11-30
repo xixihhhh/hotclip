@@ -33,6 +33,7 @@ const api: HotClipApi = {
   previewAlignment: (filePath, transcript, request) => ipcRenderer.invoke("hotclip:alignment-preview", filePath, transcript, request),
   cancelAlignment: () => ipcRenderer.send("hotclip:alignment-cancel"),
   importSubtitle: (filePath, text, format) => ipcRenderer.invoke("hotclip:import-subtitle", filePath, text, format),
+  saveTranscriptSrt: (sourcePath, srt) => ipcRenderer.invoke("hotclip:save-transcript-srt", sourcePath, srt),
   onTranscribeProgress: (cb) => {
     const listener = (_e: IpcRendererEvent, p: TranscribeProgressEvent): void => cb(p);
     ipcRenderer.on("hotclip:transcribe-progress", listener);

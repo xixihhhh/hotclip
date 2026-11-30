@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatSrtTime, srtLinesFromWords, buildSrt, SRT_MAX_LINE_UNITS } from "../srt";
+import { formatSrtTime, srtLinesFromWords, buildSrt, buildTranscriptSrt, SRT_MAX_LINE_UNITS } from "../srt";
 import type { TranscriptWord } from "../../shared/api-types";
 
 const w = (text: string, startSec: number, endSec: number): TranscriptWord => ({ text, startSec, endSec });
@@ -61,6 +61,25 @@ describe("buildSrt", () => {
     expect(srt).toBe(
       "1\n00:00:00,000 --> 00:00:01,500\n你好世界\nHello world\n\n2\n00:00:02,000 --> 00:00:03,000\n第二条\n"
     );
+  });
+});
+
+describe("buildTranscriptSrt", () => {
+  it("uses every transcript segment's current text and absolute source times", () => {
+    const segments = [
+      { id: 3, startSec: 12.125, endSec: 14.5, text: "Corrected: café", words: [w("original", 13, 14)] },
+      { id: 9, startSec: 3661, endSec: 3663.25, text: "全部のテキスト", words: [] },
+    ];
+    expect(buildTranscriptSrt(segments)).toBe(
+      "1\n00:00:12,125 --> 00:00:14,500\nCorrected: café\n\n2\n01:01:01,000 --> 01:01:03,250\n全部のテキスト\n"
+    );
+  });
+
+  it("keeps a segment with rounded-equal times and removes blank lines inside its cue", () => {
+    expect(buildTranscriptSrt([
+      { startSec: 2, endSec: 3, text: " " },
+      { startSec: 4.0001, endSec: 4.0004, text: "First line\r\n  \r\nSecond line" },
+    ])).toBe("1\n00:00:04,000 --> 00:00:04,001\nFirst line\nSecond line\n");
   });
 });
 

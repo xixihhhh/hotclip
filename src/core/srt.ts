@@ -79,3 +79,16 @@ export function buildSrt(lines: SrtLine[]): string {
     })
     .join("\n");
 }
+
+/** Export the editable transcript on the original media timeline, one cue per sentence. */
+export function buildTranscriptSrt(segments: readonly SrtLine[]): string {
+  const lines: SrtLine[] = [];
+  for (const segment of segments) {
+    const text = segment.text.trim().replace(/\r\n?/g, "\n").replace(/\n(?:[^\S\n]*\n)+/g, "\n");
+    if (!text) continue;
+    const startMs = Math.max(0, Math.round(segment.startSec * 1000));
+    const endMs = Math.max(startMs + 1, Math.round(segment.endSec * 1000));
+    lines.push({ startSec: startMs / 1000, endSec: endMs / 1000, text });
+  }
+  return buildSrt(lines);
+}
