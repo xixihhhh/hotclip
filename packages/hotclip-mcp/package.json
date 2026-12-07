@@ -1,0 +1,48 @@
+{
+  "name": "hotclip-mcp",
+  "version": "0.37.0",
+  "description": "Zero-clone local AI video clipping MCP server for HotClip — 10 composable tools for URL/podcast ingest, on-device ASR, evidence search, highlight detection, 9:16 vertical clipping, segment stitching, Jianying/CapCut drafts, cross-repo shot-manifest.json export, deformation scoring, and performance feedback.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "bin": {
+    "hotclip-mcp": "./bin/hotclip-mcp.mjs"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "hotclip",
+    "video-clipping",
+    "ai-video",
+    "shorts",
+    "podcast",
+    "jianying",
+    "capcut",
+    "claude-code",
+    "cursor",
+    "codex",
+    "openclaw"
+  ],
+  "homepage": "https://github.com/xixihhhh/hotclip",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xixihhhh/hotclip.git",
+    "directory": "packages/hotclip-mcp"
+  },
+  "scripts": {
+    "build": "node ./build.mjs"
+  },
+  "optionalDependencies": {
+    "@ffprobe-installer/ffprobe": "^2.1.2",
+    "ffmpeg-static": "^5.3.0",
+    "onnxruntime-node": "^1.27.0",
+    "sherpa-onnx-node": "^1.13.3"
+  }
+}

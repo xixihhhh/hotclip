@@ -23,8 +23,9 @@ it("exposes and validates genre and duration on both detection tools", async () 
   }
 });
 
-it("exposes and validates the same optional subtitle path on all three tools", async () => {
-  for (const tool of MCP_TOOLS) {
+it("exposes and validates the same optional subtitle path on the core pipeline tools", async () => {
+  for (const name of ["clip_video", "detect_highlights", "transcribe_video"]) {
+    const tool = MCP_TOOLS.find((t) => t.name === name)!;
     expect((tool.inputSchema.properties as Record<string, unknown>).subtitlePath).toMatchObject({ type: "string" });
     expect(validateToolArgs(tool, { videoPath: "/v.mp4", subtitlePath: 5 })).toContain("subtitlePath");
     const result = await handleMcpMessage({ id: 42, method: "tools/call", params: {
@@ -48,10 +49,21 @@ describe("handleMcpMessage", () => {
     expect(await handleMcpMessage({ jsonrpc: "2.0", method: "notifications/initialized" }, noop, "0")).toBeNull();
   });
 
-  it("tools/list 列出三个工具且带 schema", async () => {
+  it("tools/list 列出十个工具且带 schema", async () => {
     const res = await handleMcpMessage({ id: 2, method: "tools/list" }, noop, "0");
     const tools = (res as { result: { tools: typeof MCP_TOOLS } }).result.tools;
-    expect(tools.map((t) => t.name)).toEqual(["clip_video", "detect_highlights", "transcribe_video"]);
+    expect(tools.map((t) => t.name)).toEqual([
+      "ingest_url",
+      "transcribe_video",
+      "search_evidence",
+      "detect_highlights",
+      "clip_video",
+      "stitch_segments",
+      "export_jianying",
+      "export_shot_manifest",
+      "score_deformation",
+      "ingest_feedback",
+    ]);
     for (const t of tools) expect(t.inputSchema).toHaveProperty("properties");
   });
 
@@ -101,7 +113,7 @@ describe("handleMcpMessage", () => {
 });
 
 describe("validateToolArgs", () => {
-  const tool = MCP_TOOLS[0]; // clip_video
+  const tool = MCP_TOOLS.find((t) => t.name === "clip_video")!;
 
   it("类型不匹配报具体参数名", () => {
     expect(validateToolArgs(tool, { videoPath: "/v.mp4", maxClips: "six" })).toContain("maxClips");

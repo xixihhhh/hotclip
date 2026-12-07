@@ -1,0 +1,66 @@
+{
+  "schema_version": "1.0",
+  "id": "xixihhhh/hotclip",
+  "name": "hotclip",
+  "display_name": "HotClip",
+  "version": "0.37.0",
+  "license": "AGPL-3.0-only",
+  "description": "Local-first AI video clipping pipeline and 10-tool MCP server — turn long videos, livestream replays, and podcasts into 9:16 vertical shorts, editable Jianying/CapCut drafts, and cross-repo shot-manifest.json handoffs.",
+  "homepage": "https://github.com/xixihhhh/hotclip",
+  "repository": "https://github.com/xixihhhh/hotclip",
+  "skills": [
+    {
+      "name": "hotclip",
+      "path": "skills/hotclip/SKILL.md"
+    }
+  ],
+  "mcp_servers": {
+    "hotclip": {
+      "transport": "stdio",
+      "command": "npx",
+      "args": ["-y", "hotclip-mcp"],
+      "tools": [
+        "ingest_url",
+        "transcribe_video",
+        "search_evidence",
+        "detect_highlights",
+        "clip_video",
+        "stitch_segments",
+        "export_jianying",
+        "export_shot_manifest",
+        "score_deformation",
+        "ingest_feedback"
+      ],
+      "env": {
+        "HOTCLIP_LLM_BASE_URL": {
+          "required": false,
+          "description": "OpenAI-compatible LLM base URL (required only for detect_highlights and clip_video)."
+        },
+        "HOTCLIP_LLM_MODEL": {
+          "required": false,
+          "description": "LLM model name (required only for detect_highlights and clip_video)."
+        },
+        "HOTCLIP_LLM_API_KEY": {
+          "required": false,
+          "description": "API key for cloud LLM endpoints (optional for local Ollama)."
+        }
+      }
+    }
+  },
+  "interop": {
+    "produces": ["shot-manifest@1.0", "jianying-draft@5.9"],
+    "compatible_with": ["clipforge", "dramake"]
+  },
+  "tags": [
+    "video",
+    "clipping",
+    "shorts",
+    "podcast",
+    "livestream",
+    "asr",
+    "jianying",
+    "capcut",
+    "mcp",
+    "local-first"
+  ]
+}

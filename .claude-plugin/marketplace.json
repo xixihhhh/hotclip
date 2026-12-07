@@ -1,0 +1,41 @@
+{
+  "name": "hotclip",
+  "owner": {
+    "name": "xixihhhh",
+    "url": "https://github.com/xixihhhh/hotclip"
+  },
+  "metadata": {
+    "description": "Local-first AI video clipping pipeline and 10-tool MCP server for long videos, livestream replays, and podcasts.",
+    "version": "0.37.0",
+    "homepage": "https://github.com/xixihhhh/hotclip",
+    "repository": "https://github.com/xixihhhh/hotclip",
+    "license": "AGPL-3.0-only"
+  },
+  "plugins": [
+    {
+      "name": "hotclip",
+      "description": "Turn long videos, livestream VODs, and podcasts into viral 9:16 vertical shorts, Jianying/CapCut drafts, and cross-repo shot-manifest.json handoffs — 100% locally via 10 composable MCP tools.",
+      "version": "0.37.0",
+      "source": "./",
+      "skills": ["./skills/hotclip"],
+      "mcpServers": {
+        "hotclip": {
+          "command": "npx",
+          "args": ["-y", "hotclip-mcp"]
+        }
+      },
+      "keywords": [
+        "video",
+        "clipping",
+        "shorts",
+        "podcast",
+        "livestream",
+        "jianying",
+        "capcut",
+        "shot-manifest",
+        "mcp",
+        "local-first"
+      ]
+    }
+  ]
+}

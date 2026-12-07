@@ -1,9 +1,9 @@
 /**
  * HotClip MCP 协议层(stdio JSON-RPC 2.0,零依赖手写):
- * 「本地 MCP 切片器」——让 Claude 等 Agent 直接驱动本地切片管线:
- * "给我这个 4 小时录播,切 10 条爆点" → 转写/检测/出片全在用户机器上跑。
+ * 「本地 MCP 切片器」——让 Claude / Codex / Cursor / OpenClaw 等 Agent
+ * 组合调用 10 个强类型本地视频管线工具,素材全程不出本机。
  *
- * 只实现 MCP 需要的最小面:initialize / tools/list / tools/call / ping。
+ * 实现 MCP 核心面:initialize / tools/list / tools/call / ping。
  * 本文件是纯逻辑(消息进→响应出,工具执行通过注入),可完整单测;
  * stdin/stdout 与真实管线在 server.ts。
  */
@@ -14,6 +14,9 @@ import { CLIP_LENGTH_RANGES } from "../shared/detection-options";
 
 /** MCP 协议版本(2024-11-05 基线,客户端普遍兼容)。 */
 export const MCP_PROTOCOL_VERSION = "2024-11-05";
+
+/** HotClip MCP Server 版本号。 */
+export const MCP_SERVER_VERSION = "0.37.0";
 
 export interface JsonRpcMessage {
   jsonrpc?: string;
@@ -31,88 +34,437 @@ export interface McpToolDef {
 /** 工具执行注入点:返回给 Agent 的文本(抛错→isError 响应)。 */
 export type ToolExecutor = (name: string, args: Record<string, unknown>) => Promise<string>;
 
+const asrProperties = {
+  engineId: {
+    type: "string",
+    enum: ["sensevoice", "paraformer", "fireredasr", "qwen3"],
+    description: "Local ASR engine (default: sensevoice). qwen3 requires a running local speech service.",
+  },
+  localServiceUrl: {
+    type: "string",
+    description: "Qwen3 local speech service URL (loopback 127.0.0.1 / ::1 only, default http://127.0.0.1:8766).",
+  },
+  restart: {
+    type: "boolean",
+    description: "Re-transcribe from scratch instead of resuming cached segment progress (default: false).",
+  },
+  subtitlePath: {
+    type: "string",
+    description:
+      "Optional absolute path to an aligned UTF-8 SRT/WebVTT subtitle file (max 5 MB, non-overlapping). Skips ASR and preserves original cue timestamps.",
+  },
+};
+
 const selectionProperties = {
-  genre: { type: "string", enum: GENRE_PRESETS.map((g) => g.id), description: "直播品类,默认 auto;同时用于检测证据与导出跳剪节奏" },
-  genreCustom: { type: "string", description: "自定义爆点判据;非空时覆盖内置判据,最多 1200 字" },
-  clipLength: { type: "string", enum: Object.keys(CLIP_LENGTH_RANGES), description: "目标时长:short 10-30s / standard 8-40s / long 40-90s / extended 60-120s;默认 standard" },
+  genre: {
+    type: "string",
+    enum: GENRE_PRESETS.map((g) => g.id),
+    description: "Content genre preset (default: auto). Guides both highlight evidence and jump-cut pacing.",
+  },
+  genreCustom: {
+    type: "string",
+    description: "Custom highlight criteria (up to 1200 chars); overrides built-in genre rubric when non-empty.",
+  },
+  clipLength: {
+    type: "string",
+    enum: Object.keys(CLIP_LENGTH_RANGES),
+    description: "Target clip duration: short (10-30s) / standard (8-40s) / long (40-90s) / extended (60-120s); default standard.",
+  },
+};
+
+const timeSegmentSchema = {
+  type: "object",
+  properties: {
+    startSec: { type: "number", minimum: 0, description: "Segment start time in source video (seconds)." },
+    endSec: { type: "number", minimum: 0, description: "Segment end time in source video (seconds, must be > startSec)." },
+  },
+  required: ["startSec", "endSec"],
 };
 
 export const MCP_TOOLS: McpToolDef[] = [
   {
-    name: "clip_video",
+    name: "ingest_url",
     description:
-      "全托管切片:把一个本地长视频(播客/直播回放/课程)转写、AI 找爆点并导出为可发布的竖屏短视频(烧字幕/跳剪/表情信号),返回输出目录与每条切片的标题/评分/时间码。未提供 subtitlePath 时,首次运行会自动下载本地 ASR 模型。需要环境变量 HOTCLIP_LLM_BASE_URL/HOTCLIP_LLM_MODEL(以及非本地端点的 HOTCLIP_LLM_API_KEY)。",
+      "Download a public video, livestream replay, or podcast URL (YouTube, Bilibili, Twitch, X, direct RSS media, etc.) into the local workspace via verified yt-dlp. Returns the downloaded local file path and probed media metadata. Rejects private/local network URLs and credentials.",
     inputSchema: {
       type: "object",
       properties: {
-        videoPath: { type: "string", description: "本地视频文件的绝对路径" },
-        engineId: { type: "string", enum: ["sensevoice", "paraformer", "fireredasr", "qwen3"], description: "本地 ASR 引擎，默认 sensevoice；qwen3 需要单独启动本地语音服务。" },
-        localServiceUrl: { type: "string", description: "Qwen3 本地服务地址，仅 127.0.0.1 / ::1，默认 http://127.0.0.1:8766。" },
-        restart: { type: "boolean", description: "重新转写，不复用本次素材的当前引擎分段进度；默认自动续跑。" },
-        subtitlePath: { type: "string", description: "可选:与当前素材对齐的 UTF-8 SRT/WebVTT 单轨原文字幕绝对路径(最大 5 MB、无重叠)。跳过 ASR,保留原句时间;句内字词时间为估算,需复核。" },
-        maxClips: { type: "number", description: "最多导出几条(1-12,默认 6)" },
-        ...selectionProperties,
-        vertical: { type: "boolean", description: "竖屏 9:16 输出(默认 true)" },
-        captions: { type: "boolean", description: "烧录动态字幕(默认 true)" },
-        autoEnhance: { type: "boolean", description: "本地测量最终保留画面并克制修正明显偏暗/灰/过饱和素材(默认 false;不下载模型)" },
-        denoiseMode: { type: "string", enum: ["basic", "smart"], description: "可选音频清理:basic 固定滤镜;smart 48kHz 本地人声模型(失败自动回退 basic)" },
-        outDir: { type: "string", description: "输出目录(默认源视频旁 <名>-hotclip/)" },
-        referencePath: { type: "string", description: "对标爆款视频的本地路径(可选):实测其时长/语速/句长/镜头频率/钩子形态,选段向对标节奏靠拢(偏好不是硬约束);分析失败按无参考继续" },
+        url: {
+          type: "string",
+          description: "Public HTTP(S) URL of the video, livestream VOD, or podcast episode to download.",
+        },
+        destDir: {
+          type: "string",
+          description: "Optional local directory to save the downloaded media (defaults to HotClip userData imports folder).",
+        },
       },
-      required: ["videoPath"],
-    },
-  },
-  {
-    name: "detect_highlights",
-    description:
-      "只找爆点不出片:转写并用 LLM 挑出爆点候选,返回每条的时间码/标题/钩子/评分/理由/AI复评意见 JSON。适合先审后剪的流程。需要 HOTCLIP_LLM_* 环境变量。",
-    inputSchema: {
-      type: "object",
-      properties: {
-        videoPath: { type: "string", description: "本地视频文件的绝对路径" },
-        engineId: { type: "string", enum: ["sensevoice", "paraformer", "fireredasr", "qwen3"], description: "本地 ASR 引擎，默认 sensevoice；qwen3 需要单独启动本地语音服务。" },
-        localServiceUrl: { type: "string", description: "Qwen3 本地服务地址，仅 127.0.0.1 / ::1，默认 http://127.0.0.1:8766。" },
-        restart: { type: "boolean", description: "重新转写，不复用本次素材的当前引擎分段进度；默认自动续跑。" },
-        subtitlePath: { type: "string", description: "可选:与当前素材对齐的 UTF-8 SRT/WebVTT 单轨原文字幕绝对路径(最大 5 MB、无重叠)。跳过 ASR,保留原句时间;句内字词时间为估算,需复核。" },
-        maxClips: { type: "number", description: "最多几条候选(1-12,默认 6)" },
-        ...selectionProperties,
-        referencePath: { type: "string", description: "对标爆款视频的本地路径(可选):实测其节奏画像,候选向对标节奏靠拢;分析失败按无参考继续" },
-      },
-      required: ["videoPath"],
+      required: ["url"],
     },
   },
   {
     name: "transcribe_video",
     description:
-      "字幕接入或本地转写:提供 subtitlePath 时导入已有字幕并估算字词时间;否则用端侧 ASR(SenseVoice,首次自动下载)把视频/音频转成带时间戳的逐句稿。结果有缓存,同一文件二次调用秒回。不需要 LLM 配置。",
+      "Local on-device ASR transcription (SenseVoice / Paraformer / FireRedASR / Qwen3) or SRT/WebVTT subtitle import. Results are cached by file fingerprint so repeat calls return instantly. No LLM configuration required.",
     inputSchema: {
       type: "object",
       properties: {
-        videoPath: { type: "string", description: "本地视频/音频文件的绝对路径" },
-        engineId: { type: "string", enum: ["sensevoice", "paraformer", "fireredasr", "qwen3"], description: "本地 ASR 引擎，默认 sensevoice；qwen3 需要单独启动本地语音服务。" },
-        localServiceUrl: { type: "string", description: "Qwen3 本地服务地址，仅 127.0.0.1 / ::1，默认 http://127.0.0.1:8766。" },
-        restart: { type: "boolean", description: "重新转写，不复用本次素材的当前引擎分段进度；默认自动续跑。" },
-        subtitlePath: { type: "string", description: "可选:导入已有 UTF-8 SRT/WebVTT 原文字幕,跳过 ASR(最大 5 MB、无重叠)。句内字词时间为估算,需复核。" },
+        videoPath: { type: "string", description: "Absolute path to the local video or audio file." },
+        ...asrProperties,
+        format: {
+          type: "string",
+          enum: ["text", "json"],
+          description: "Output format: 'text' (default timestamped lines) or 'json' (structured transcript with segments and words).",
+        },
       },
       required: ["videoPath"],
     },
   },
+  {
+    name: "search_evidence",
+    description:
+      "Search a video's cached transcript and cached visual/OCR notes for a keyword or phrase. Returns exact (and optionally 1-edit fuzzy) timestamped transcript hits plus matching screen-text/visual evidence hits.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        videoPath: { type: "string", description: "Absolute path to the local video or audio file." },
+        query: { type: "string", description: "Keyword or phrase to search for in spoken dialogue and cached visual/OCR evidence." },
+        fuzzy: {
+          type: "boolean",
+          description: "Include 1-character approximate transcript matches (for 4-32 char queries, default: false).",
+        },
+        limit: {
+          type: "number",
+          minimum: 1,
+          maximum: 200,
+          description: "Maximum number of hits returned per channel (1-200, default: 50).",
+        },
+        engineId: asrProperties.engineId,
+        localServiceUrl: asrProperties.localServiceUrl,
+        subtitlePath: asrProperties.subtitlePath,
+      },
+      required: ["videoPath", "query"],
+    },
+  },
+  {
+    name: "detect_highlights",
+    description:
+      "Find highlight candidates without rendering: transcribes (from cache) and scores viral moments using multi-signal evidence + LLM. Returns candidate JSON with timestamps, title, hook, score, reason, recommendation, and review note. Requires HOTCLIP_LLM_* env vars.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        videoPath: { type: "string", description: "Absolute path to the local video or audio file." },
+        ...asrProperties,
+        maxClips: { type: "number", minimum: 1, maximum: 12, description: "Maximum number of highlight candidates (1-12, default: 6)." },
+        ...selectionProperties,
+        referencePath: {
+          type: "string",
+          description:
+            "Optional local path to a viral reference clip whose measured pacing (duration, speech rate, cut frequency, hook shape) guides candidate selection.",
+        },
+      },
+      required: ["videoPath"],
+    },
+  },
+  {
+    name: "clip_video",
+    description:
+      "End-to-end local clipping pipeline: transcribes a long video/podcast/VOD, detects AI highlights, reframes to 9:16 vertical with burned-in captions, runs render-QA and self-repair, and exports ready-to-publish MP4s + covers + clips.json. Requires HOTCLIP_LLM_* env vars.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        videoPath: { type: "string", description: "Absolute path to the local video or audio file." },
+        ...asrProperties,
+        maxClips: { type: "number", minimum: 1, maximum: 12, description: "Maximum number of clips to export (1-12, default: 6)." },
+        ...selectionProperties,
+        vertical: { type: "boolean", description: "Reframe output to 9:16 vertical 1080x1920 (default: true)." },
+        captions: { type: "boolean", description: "Burn in dynamic karaoke captions (default: true)." },
+        autoEnhance: {
+          type: "boolean",
+          description: "Locally measure retained frames and apply conservative exposure/saturation correction when needed (default: false).",
+        },
+        denoiseMode: {
+          type: "string",
+          enum: ["basic", "smart"],
+          description: "Optional dialogue cleanup: 'basic' fixed filter or 'smart' 48kHz local vocal model (falls back to basic).",
+        },
+        outDir: { type: "string", description: "Optional output directory (defaults to <source>-hotclip/ next to videoPath)." },
+        referencePath: {
+          type: "string",
+          description:
+            "Optional local path to a viral reference clip whose pacing profile guides candidate selection.",
+        },
+      },
+      required: ["videoPath"],
+    },
+  },
+  {
+    name: "stitch_segments",
+    description:
+      "Cut and concatenate explicit non-contiguous [startSec, endSec] segments from a local video into a single output MP4 with 30ms anti-pop edge fades, optional 9:16 reframe, denoise, and -14 LUFS loudness normalization. No LLM required.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        videoPath: { type: "string", description: "Absolute path to the source video file." },
+        segments: {
+          type: "array",
+          minItems: 1,
+          items: timeSegmentSchema,
+          description: "Ordered list of non-contiguous source ranges [{ startSec, endSec }] to cut and concatenate.",
+        },
+        outputPath: {
+          type: "string",
+          description: "Optional absolute path for the stitched output MP4 (defaults next to source video).",
+        },
+        vertical: { type: "boolean", description: "Center-crop and scale output to 9:16 1080x1920 vertical (default: false)." },
+        normalizeLoudness: { type: "boolean", description: "Normalize stitched audio to -14 LUFS EBU R128 target (default: true)." },
+        denoise: { type: "boolean", description: "Apply basic dialogue denoise before loudness normalization (default: false)." },
+      },
+      required: ["videoPath", "segments"],
+    },
+  },
+  {
+    name: "export_jianying",
+    description:
+      "Export one or more multi-segment clips (with optional editable captions/title cues) directly into editable Jianying / CapCut desktop draft folders (draft_content.json + draft_meta_info.json) linked to the source video.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        videoPath: { type: "string", description: "Absolute path to the source video file." },
+        clips: {
+          type: "array",
+          minItems: 1,
+          description: "Clips to export as individual Jianying/CapCut draft folders.",
+          items: {
+            type: "object",
+            properties: {
+              title: { type: "string", description: "Draft title (used for folder naming and clip label)." },
+              segments: {
+                type: "array",
+                minItems: 1,
+                items: timeSegmentSchema,
+                description: "Retained source time segments for this draft timeline.",
+              },
+              captions: {
+                type: "array",
+                description: "Optional timeline-relative editable text cues.",
+                items: {
+                  type: "object",
+                  properties: {
+                    startSec: { type: "number", minimum: 0 },
+                    endSec: { type: "number", minimum: 0 },
+                    text: { type: "string" },
+                    role: { type: "string", enum: ["Title", "Caption", "Hook", "Trans", "Aigc"] },
+                  },
+                  required: ["startSec", "endSec", "text"],
+                },
+              },
+            },
+            required: ["title", "segments"],
+          },
+        },
+        outDir: {
+          type: "string",
+          description: "Optional root directory for exported draft folders (defaults to <source>-jianying-drafts/).",
+        },
+        vertical: { type: "boolean", description: "Configure draft canvas for 1080x1920 vertical (default: true)." },
+      },
+      required: ["videoPath", "clips"],
+    },
+  },
+  {
+    name: "export_shot_manifest",
+    description:
+      "Serialize a list of clips/segments (with optional title, hook, score, reason, and subtitles) into the unified cross-repo shot-manifest.json (schema_version '1.0', source_tool 'hotclip') for seamless handoff to ClipForge, DraMake, or other video agents.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        videoPath: { type: "string", description: "Absolute path to the source media file." },
+        clips: {
+          type: "array",
+          minItems: 1,
+          description: "Clips to include in the shot manifest; each clip specifies either startSec/endSec or a segments array.",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              title: { type: "string" },
+              hook: { type: "string" },
+              score: { type: "number" },
+              reason: { type: "string" },
+              startSec: { type: "number", minimum: 0 },
+              endSec: { type: "number", minimum: 0 },
+              segments: { type: "array", minItems: 1, items: timeSegmentSchema },
+              aspectRatio: { type: "string" },
+              subtitles: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    startSec: { type: "number", minimum: 0 },
+                    endSec: { type: "number", minimum: 0 },
+                    text: { type: "string" },
+                    speaker: { type: "string" },
+                  },
+                  required: ["startSec", "endSec", "text"],
+                },
+              },
+            },
+          },
+        },
+        outputPath: {
+          type: "string",
+          description: "Optional file path to write shot-manifest.json on disk. Always returns the serialized manifest JSON.",
+        },
+        projectTitle: { type: "string", description: "Optional human-readable project title." },
+        aspectRatio: {
+          type: "string",
+          enum: ["9:16", "16:9", "1:1", "4:5"],
+          description: "Default aspect ratio for shots in the manifest (default: '9:16').",
+        },
+        fps: { type: "number", minimum: 1, description: "Optional source/target frame rate." },
+      },
+      required: ["videoPath", "clips"],
+    },
+  },
+  {
+    name: "score_deformation",
+    description:
+      "Compute HotClip's anti-repost transformation / deformation score (0-100) for a set of clip edits (vertical reframe, captions, jump-cuts, cold open, title overlay, auto-zoom, BGM, multi-segment stitch, SFX, translation, watermark) and return top actionable upgrades if below threshold.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        vertical: { type: "boolean", description: "9:16 vertical reframe (+26)." },
+        captions: { type: "boolean", description: "Burned-in dynamic captions (+20)." },
+        recut: { type: "boolean", description: "Timeline recut: jump-cut, filler removal, or retake trim (+15)." },
+        reopened: { type: "boolean", description: "Narrative reorder: cold open or hook-first flash (+10)." },
+        titleOverlay: { type: "boolean", description: "Title card or opening hook headline (+8)." },
+        autoZoom: { type: "boolean", description: "Dynamic camera motion / auto-zoom (+7)." },
+        bgm: { type: "boolean", description: "Background music mix (+6)." },
+        stitched: { type: "boolean", description: "Multi-segment narrative stitch (>=2 segments) (+6)." },
+        sfx: { type: "boolean", description: "Sound effect accents (+3)." },
+        translated: { type: "boolean", description: "Bilingual or translated captions (+3)." },
+        watermark: { type: "boolean", description: "Brand watermark overlay (+2)." },
+      },
+      required: [],
+    },
+  },
+  {
+    name: "ingest_feedback",
+    description:
+      "Import real platform post-performance metrics from a CSV/JSON file or an inline metrics array into HotClip's local performance memory so future highlight detection learns from what actually performed well.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        filePath: {
+          type: "string",
+          description: "Absolute path to a platform-exported CSV or JSON performance metrics file.",
+        },
+        metrics: {
+          type: "array",
+          minItems: 1,
+          description: "Inline array of post metric objects (each requiring at least 'title' and 'views').",
+          items: {
+            type: "object",
+            properties: {
+              title: { type: "string" },
+              views: { type: "number", minimum: 0 },
+              likes: { type: "number", minimum: 0 },
+              comments: { type: "number", minimum: 0 },
+              shares: { type: "number", minimum: 0 },
+              saves: { type: "number", minimum: 0 },
+              platform: { type: "string" },
+              hook: { type: "string" },
+              durationSec: { type: "number", minimum: 0 },
+              id: { type: "string" },
+              contentId: { type: "string" },
+              publishedAt: { type: "string" },
+            },
+            required: ["title", "views"],
+          },
+        },
+        platform: {
+          type: "string",
+          description: "Optional default platform label (e.g. 'tiktok', 'youtube', 'douyin', 'bilibili') for inline rows without a platform field.",
+        },
+      },
+      required: [],
+    },
+  },
 ];
 
-/** 参数校验:必填与类型(浅校验够用——工具实现里还有业务检查)。 */
+interface SchemaNode {
+  type?: string;
+  enum?: unknown[];
+  minimum?: number;
+  maximum?: number;
+  minItems?: number;
+  items?: SchemaNode;
+  properties?: Record<string, SchemaNode>;
+  required?: string[];
+}
+
+function validateValue(name: string, value: unknown, spec: SchemaNode): string | null {
+  if (value === undefined) return null;
+  if (spec.type === "number") {
+    if (typeof value !== "number" || !Number.isFinite(value)) return `参数 ${name} 应为 number`;
+    if (spec.minimum !== undefined && value < spec.minimum) return `参数 ${name} 不能小于 ${spec.minimum}`;
+    if (spec.maximum !== undefined && value > spec.maximum) return `参数 ${name} 不能大于 ${spec.maximum}`;
+  } else if (spec.type === "string") {
+    if (typeof value !== "string") return `参数 ${name} 应为 string`;
+  } else if (spec.type === "boolean") {
+    if (typeof value !== "boolean") return `参数 ${name} 应为 boolean`;
+  } else if (spec.type === "array") {
+    if (!Array.isArray(value)) return `参数 ${name} 应为 array`;
+    if (spec.minItems !== undefined && value.length < spec.minItems) {
+      return `参数 ${name} 至少需要 ${spec.minItems} 项`;
+    }
+    if (spec.items) {
+      for (let i = 0; i < value.length; i++) {
+        const err = validateValue(`${name}[${i}]`, value[i], spec.items);
+        if (err) return err;
+      }
+    }
+  } else if (spec.type === "object") {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      return `参数 ${name} 应为 object`;
+    }
+    const obj = value as Record<string, unknown>;
+    for (const req of spec.required ?? []) {
+      const v = obj[req];
+      if (v === undefined || v === null || v === "") return `缺少必填参数 ${name}.${req}`;
+    }
+    if (spec.properties) {
+      for (const [k, v] of Object.entries(obj)) {
+        const childSpec = spec.properties[k];
+        if (!childSpec) continue;
+        const err = validateValue(`${name}.${k}`, v, childSpec);
+        if (err) return err;
+      }
+    }
+  }
+  if (spec.enum && !spec.enum.includes(value)) return `参数 ${name} 应为 ${spec.enum.join("|")}`;
+  return null;
+}
+
+/** 参数校验:必填、类型、枚举与嵌套数组/对象项校验。 */
 export function validateToolArgs(tool: McpToolDef, args: Record<string, unknown>): string | null {
-  const schema = tool.inputSchema as { properties?: Record<string, { type?: string; enum?: unknown[] }>; required?: string[] };
+  const schema = tool.inputSchema as SchemaNode;
   for (const key of schema.required ?? []) {
-    if (args[key] === undefined || args[key] === null || args[key] === "") return `缺少必填参数 ${key}`;
+    const val = args[key];
+    if (val === undefined || val === null || val === "") return `缺少必填参数 ${key}`;
   }
   for (const [key, value] of Object.entries(args)) {
     const spec = schema.properties?.[key];
-    if (!spec?.type || value === undefined) continue;
-    const actual = typeof value;
-    if (spec.type === "number" && actual !== "number") return `参数 ${key} 应为 number`;
-    if (spec.type === "string" && actual !== "string") return `参数 ${key} 应为 string`;
-    if (spec.type === "boolean" && actual !== "boolean") return `参数 ${key} 应为 boolean`;
-    if (spec.enum && !spec.enum.includes(value)) return `参数 ${key} 应为 ${spec.enum.join("|")}`;
+    if (!spec || value === undefined) continue;
+    const err = validateValue(key, value, spec);
+    if (err) return err;
+  }
+  if (tool.name === "ingest_feedback") {
+    const hasFile = typeof args.filePath === "string" && args.filePath.trim().length > 0;
+    const hasMetrics = Array.isArray(args.metrics) && args.metrics.length > 0;
+    if (!hasFile && !hasMetrics) {
+      return "缺少必填参数 filePath 或 metrics（至少提供一个）";
+    }
   }
   return null;
 }
@@ -135,7 +487,7 @@ function toolText(text: string, isError = false): Record<string, unknown> {
 export async function handleMcpMessage(
   msg: JsonRpcMessage,
   execute: ToolExecutor,
-  serverVersion: string
+  serverVersion: string = MCP_SERVER_VERSION
 ): Promise<Record<string, unknown> | null> {
   const method = msg.method ?? "";
   // 通知不需要响应(initialized / cancelled 等)
@@ -153,8 +505,15 @@ export async function handleMcpMessage(
     case "tools/list":
       return result(msg.id, { tools: MCP_TOOLS });
     case "tools/call": {
-      const name = String(msg.params?.name ?? "");
-      const args = (msg.params?.arguments ?? {}) as Record<string, unknown>;
+      if (!msg.params || typeof msg.params !== "object" || Array.isArray(msg.params)) {
+        return rpcError(msg.id, -32602, "invalid params: expected object with tool name and arguments");
+      }
+      const rawArgs = msg.params.arguments;
+      if (rawArgs !== undefined && (typeof rawArgs !== "object" || rawArgs === null || Array.isArray(rawArgs))) {
+        return rpcError(msg.id, -32602, "invalid params: arguments must be an object");
+      }
+      const name = String(msg.params.name ?? "");
+      const args = (rawArgs ?? {}) as Record<string, unknown>;
       const tool = MCP_TOOLS.find((t) => t.name === name);
       if (!tool) return result(msg.id, toolText(`未知工具: ${name}`, true));
       const invalid = validateToolArgs(tool, args);

@@ -1,0 +1,341 @@
+import { describe, it, expect } from "vitest";
+import { mkdtemp, readFile, rm } from "fs/promises";
+import { tmpdir } from "os";
+import { join } from "path";
+import {
+  handleMcpMessage,
+  validateToolArgs,
+  MCP_TOOLS,
+  MCP_PROTOCOL_VERSION,
+  MCP_SERVER_VERSION,
+  type ToolExecutor,
+} from "../protocol";
+import { executeTool } from "../server";
+import {
+  buildHotClipShotManifest,
+  writeHotClipShotManifest,
+  normalizeMcpShotClips,
+  SHOT_MANIFEST_SCHEMA_VERSION,
+} from "../shot-manifest-tool";
+
+const noop: ToolExecutor = async () => "ok";
+
+const EXPECTED_TOOL_NAMES = [
+  "ingest_url",
+  "transcribe_video",
+  "search_evidence",
+  "detect_highlights",
+  "clip_video",
+  "stitch_segments",
+  "export_jianying",
+  "export_shot_manifest",
+  "score_deformation",
+  "ingest_feedback",
+];
+
+describe("HotClip MCP protocol v0.37.0", () => {
+  it("initialize reports protocol version, capabilities, and default server version 0.37.0", async () => {
+    const res = await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }, noop);
+    expect(res).toEqual({
+      jsonrpc: "2.0",
+      id: 1,
+      result: {
+        protocolVersion: MCP_PROTOCOL_VERSION,
+        capabilities: { tools: {} },
+        serverInfo: { name: "hotclip", version: "0.37.0" },
+      },
+    });
+    expect(MCP_SERVER_VERSION).toBe("0.37.0");
+  });
+
+  it("notifications do not produce a response", async () => {
+    expect(await handleMcpMessage({ jsonrpc: "2.0", method: "notifications/initialized" }, noop)).toBeNull();
+    expect(await handleMcpMessage({ jsonrpc: "2.0", method: "notifications/cancelled" }, noop)).toBeNull();
+  });
+
+  it("tools/list exposes all 10 strongly-typed composable tools", async () => {
+    const res = await handleMcpMessage({ id: 2, method: "tools/list" }, noop);
+    const tools = (res as { result: { tools: typeof MCP_TOOLS } }).result.tools;
+    expect(tools).toHaveLength(10);
+    expect(tools.map((t) => t.name)).toEqual(EXPECTED_TOOL_NAMES);
+    for (const t of tools) {
+      expect(t.description.trim().length).toBeGreaterThan(20);
+      expect(t.inputSchema).toMatchObject({ type: "object" });
+      expect(t.inputSchema).toHaveProperty("properties");
+      expect(t.inputSchema).toHaveProperty("required");
+    }
+  });
+
+  it("ping returns empty result and unknown method returns -32601", async () => {
+    const pong = await handleMcpMessage({ id: 3, method: "ping" }, noop);
+    expect(pong).toEqual({ jsonrpc: "2.0", id: 3, result: {} });
+
+    const unknown = await handleMcpMessage({ id: 4, method: "resources/list" }, noop);
+    expect(unknown).toMatchObject({ jsonrpc: "2.0", id: 4, error: { code: -32601 } });
+  });
+
+  it("returns JSON-RPC -32602 when tools/call params or arguments are malformed", async () => {
+    const noParams = await handleMcpMessage({ id: 5, method: "tools/call" }, noop);
+    expect(noParams).toMatchObject({ jsonrpc: "2.0", id: 5, error: { code: -32602 } });
+
+    const arrayArgs = await handleMcpMessage(
+      { id: 6, method: "tools/call", params: { name: "clip_video", arguments: [] as unknown as Record<string, unknown> } },
+      noop
+    );
+    expect(arrayArgs).toMatchObject({ jsonrpc: "2.0", id: 6, error: { code: -32602 } });
+  });
+
+  it("returns isError for unknown tool names and thrown executor errors", async () => {
+    const unknown = await handleMcpMessage(
+      { id: 7, method: "tools/call", params: { name: "does_not_exist", arguments: {} } },
+      noop
+    );
+    expect(unknown).toMatchObject({ result: { isError: true } });
+
+    const boom: ToolExecutor = async () => {
+      throw new Error("boom: disk full");
+    };
+    const failed = await handleMcpMessage(
+      { id: 8, method: "tools/call", params: { name: "ingest_url", arguments: { url: "https://example.com/v.mp4" } } },
+      boom
+    );
+    expect(failed).toMatchObject({
+      result: { isError: true, content: [{ type: "text", text: expect.stringContaining("disk full") }] },
+    });
+  });
+});
+
+describe("validateToolArgs across all 10 tools", () => {
+  const toolByName = (name: string) => MCP_TOOLS.find((t) => t.name === name)!;
+
+  it("validates ingest_url", () => {
+    const t = toolByName("ingest_url");
+    expect(validateToolArgs(t, {})).toContain("url");
+    expect(validateToolArgs(t, { url: 123 })).toContain("string");
+    expect(validateToolArgs(t, { url: "https://youtube.com/watch?v=abc", destDir: "/tmp/in" })).toBeNull();
+  });
+
+  it("validates transcribe_video including format option", () => {
+    const t = toolByName("transcribe_video");
+    expect(validateToolArgs(t, {})).toContain("videoPath");
+    expect(validateToolArgs(t, { videoPath: "/v.mp4", format: "text" })).toBeNull();
+    expect(validateToolArgs(t, { videoPath: "/v.mp4", format: "json" })).toBeNull();
+    expect(validateToolArgs(t, { videoPath: "/v.mp4", format: "xml" })).toContain("text|json");
+    expect(validateToolArgs(t, { videoPath: "/v.mp4", subtitlePath: "/subs.srt" })).toBeNull();
+  });
+
+  it("validates search_evidence", () => {
+    const t = toolByName("search_evidence");
+    expect(validateToolArgs(t, { videoPath: "/v.mp4" })).toContain("query");
+    expect(validateToolArgs(t, { query: "launch" })).toContain("videoPath");
+    expect(validateToolArgs(t, { videoPath: "/v.mp4", query: "launch", limit: 500 })).toContain("200");
+    expect(validateToolArgs(t, { videoPath: "/v.mp4", query: "launch", fuzzy: true, limit: 20 })).toBeNull();
+  });
+
+  it("preserves detect_highlights and clip_video backward compatibility", () => {
+    for (const name of ["detect_highlights", "clip_video"]) {
+      const t = toolByName(name);
+      expect(validateToolArgs(t, {})).toContain("videoPath");
+      expect(
+        validateToolArgs(t, {
+          videoPath: "/v.mp4",
+          genre: "game",
+          genreCustom: "clutch plays only",
+          clipLength: "extended",
+          maxClips: 8,
+          referencePath: "/ref.mp4",
+          subtitlePath: "/orig.vtt",
+        })
+      ).toBeNull();
+      expect(validateToolArgs(t, { videoPath: "/v.mp4", genre: "unknown-genre" })).toMatch(/auto.*game/);
+    }
+    expect(validateToolArgs(toolByName("clip_video"), { videoPath: "/v.mp4", denoiseMode: "smart" })).toBeNull();
+    expect(validateToolArgs(toolByName("clip_video"), { videoPath: "/v.mp4", denoiseMode: "ultra" })).toContain("basic|smart");
+  });
+
+  it("validates stitch_segments with nested segment objects", () => {
+    const t = toolByName("stitch_segments");
+    expect(validateToolArgs(t, { videoPath: "/v.mp4" })).toContain("segments");
+    expect(validateToolArgs(t, { videoPath: "/v.mp4", segments: [] })).toContain("1");
+    expect(validateToolArgs(t, { videoPath: "/v.mp4", segments: [{ startSec: "0", endSec: 5 }] })).toContain("segments[0].startSec");
+    expect(validateToolArgs(t, { videoPath: "/v.mp4", segments: [{ startSec: 10 }] })).toContain("segments[0].endSec");
+    expect(
+      validateToolArgs(t, {
+        videoPath: "/v.mp4",
+        segments: [
+          { startSec: 10, endSec: 22 },
+          { startSec: 120, endSec: 145 },
+        ],
+        vertical: true,
+        normalizeLoudness: true,
+      })
+    ).toBeNull();
+  });
+
+  it("validates export_jianying", () => {
+    const t = toolByName("export_jianying");
+    expect(validateToolArgs(t, { videoPath: "/v.mp4" })).toContain("clips");
+    expect(validateToolArgs(t, { videoPath: "/v.mp4", clips: [] })).toContain("1");
+    expect(validateToolArgs(t, { videoPath: "/v.mp4", clips: [{ title: "Clip 1" }] })).toContain("clips[0].segments");
+    expect(
+      validateToolArgs(t, {
+        videoPath: "/v.mp4",
+        clips: [
+          {
+            title: "Opening Hook",
+            segments: [{ startSec: 5, endSec: 25 }],
+            captions: [{ startSec: 0, endSec: 3, text: "Watch this", role: "Hook" }],
+          },
+        ],
+        vertical: true,
+      })
+    ).toBeNull();
+  });
+
+  it("validates export_shot_manifest", () => {
+    const t = toolByName("export_shot_manifest");
+    expect(validateToolArgs(t, { videoPath: "/v.mp4" })).toContain("clips");
+    expect(validateToolArgs(t, { videoPath: "/v.mp4", clips: [{ startSec: 0, endSec: 10 }], aspectRatio: "21:9" })).toContain("9:16");
+    expect(
+      validateToolArgs(t, {
+        videoPath: "/v.mp4",
+        clips: [{ id: "c1", title: "Hook", startSec: 12, endSec: 34, score: 92 }],
+        aspectRatio: "9:16",
+        fps: 30,
+      })
+    ).toBeNull();
+  });
+
+  it("validates score_deformation", () => {
+    const t = toolByName("score_deformation");
+    expect(validateToolArgs(t, {})).toBeNull();
+    expect(validateToolArgs(t, { vertical: "yes" })).toContain("vertical");
+    expect(validateToolArgs(t, { vertical: true, captions: true, recut: true, bgm: true })).toBeNull();
+  });
+
+  it("validates ingest_feedback requiring either filePath or metrics", () => {
+    const t = toolByName("ingest_feedback");
+    expect(validateToolArgs(t, {})).toContain("filePath");
+    expect(validateToolArgs(t, { filePath: "/tmp/perf.csv" })).toBeNull();
+    expect(validateToolArgs(t, { metrics: [{ title: "Clip A" }] })).toContain("metrics[0].views");
+    expect(
+      validateToolArgs(t, {
+        platform: "tiktok",
+        metrics: [{ title: "Clip A", views: 45000, likes: 3200, shares: 410 }],
+      })
+    ).toBeNull();
+  });
+});
+
+describe("executable MCP tools (pure & local)", () => {
+  it("score_deformation computes anti-repost score and actionable missingTop hints", async () => {
+    const lowRaw = await executeTool("score_deformation", { vertical: true });
+    const low = JSON.parse(lowRaw) as { score: number; level: string; missingTop: string[]; recommendations: unknown[] };
+    expect(low.score).toBe(26);
+    expect(low.level).toBe("warn");
+    expect(low.missingTop[0]).toBe("captions");
+    expect(low.recommendations).toHaveLength(3);
+
+    const strongRaw = await executeTool("score_deformation", {
+      vertical: true,
+      captions: true,
+      recut: true,
+      reopened: true,
+      bgm: true,
+    });
+    const strong = JSON.parse(strongRaw) as { score: number; level: string };
+    expect(strong.score).toBe(77);
+    expect(strong.level).toBe("strong");
+  });
+
+  it("export_shot_manifest builds unified schema_version 1.0 manifest and writes to disk", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "hotclip-manifest-test-"));
+    try {
+      const outputPath = join(dir, "handoff", "shot-manifest.json");
+      const raw = await executeTool("export_shot_manifest", {
+        videoPath: "/tmp/podcast.mp4",
+        outputPath,
+        aspectRatio: "9:16",
+        fps: 30,
+        clips: [
+          {
+            id: "hook-01",
+            title: "Why local AI wins",
+            hook: "Nobody talks about latency",
+            score: 94,
+            startSec: 12.5,
+            endSec: 42.5,
+            subtitles: [{ startSec: 12.5, endSec: 15.0, text: "Nobody talks about latency" }],
+          },
+          {
+            id: "recap-02",
+            title: "Jump-cut recap",
+            segments: [
+              { startSec: 100, endSec: 112 },
+              { startSec: 130, endSec: 145 },
+            ],
+          },
+        ],
+      });
+      const parsed = JSON.parse(raw) as {
+        outputPath: string;
+        shotCount: number;
+        manifest: ReturnType<typeof buildHotClipShotManifest>;
+      };
+      expect(parsed.outputPath).toBe(outputPath);
+      expect(parsed.shotCount).toBe(3); // 1 single-range clip + 2 expanded jump-cut segments
+      expect(parsed.manifest.schema_version).toBe(SHOT_MANIFEST_SCHEMA_VERSION);
+      expect(parsed.manifest.source_tool).toBe("hotclip");
+      expect(parsed.manifest.fps).toBe(30);
+      expect(parsed.manifest.aspect_ratio).toBe("9:16");
+      expect(parsed.manifest.tracks).toEqual([
+        { id: "v1", type: "video" },
+        { id: "a1", type: "audio" },
+        { id: "s1", type: "subtitle" },
+      ]);
+      expect(parsed.manifest.shots[0]).toMatchObject({
+        id: "hook-01",
+        source_in_s: 12.5,
+        source_out_s: 42.5,
+        timeline_in_s: 0,
+        timeline_out_s: 30,
+        speed: 1,
+        transition_in: "cut",
+        transition_out: "cut",
+        title: "Why local AI wins",
+        hook: "Nobody talks about latency",
+        score: 94,
+        subtitles: [{ start_s: 12.5, end_s: 15, text: "Nobody talks about latency" }],
+      });
+      expect(parsed.manifest.shots[1]).toMatchObject({
+        id: "recap-02_seg_1",
+        source_in_s: 100,
+        source_out_s: 112,
+        timeline_in_s: 30,
+        timeline_out_s: 42,
+      });
+      expect(parsed.manifest.shots[2]).toMatchObject({
+        id: "recap-02_seg_2",
+        source_in_s: 130,
+        source_out_s: 145,
+        timeline_in_s: 42,
+        timeline_out_s: 57,
+      });
+
+      const onDisk = JSON.parse(await readFile(outputPath, "utf8")) as ReturnType<typeof buildHotClipShotManifest>;
+      expect(onDisk.schema_version).toBe("1.0");
+      expect(onDisk.shots).toHaveLength(3);
+
+      // Direct helper check
+      const directPath = join(dir, "direct.json");
+      const normalized = normalizeMcpShotClips("/tmp/podcast.mp4", [{ id: "c1", startSec: 0, endSec: 5 }]);
+      await writeHotClipShotManifest(directPath, normalized, { fps: 24, aspectRatio: "16:9" });
+      const directDisk = JSON.parse(await readFile(directPath, "utf8")) as ReturnType<typeof buildHotClipShotManifest>;
+      expect(directDisk.fps).toBe(24);
+      expect(directDisk.aspect_ratio).toBe("16:9");
+      expect(directDisk.shots[0].id).toBe("c1");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

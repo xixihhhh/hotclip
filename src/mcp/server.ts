@@ -1,34 +1,130 @@
 /**
  * HotClip MCP Server 入口(stdio):
- *   npx tsx src/mcp/server.ts
- * 在 Claude Code / Claude Desktop 里注册后,Agent 可直接调用本地切片管线
- * (转写/找爆点/出片全在本机,素材不出电脑)。协议逻辑见 protocol.ts,
- * 管线实现与桌面端/录播监听共用 core/pipeline.ts。
+ *   npx -y hotclip-mcp   (或仓库内 npx tsx src/mcp/server.ts)
+ * 在 Claude Code / Claude Desktop / Cursor / Codex / OpenClaw 注册后,
+ * Agent 可直接组合调用 10 个本地视频管线工具(素材全程不出电脑)。
+ * 协议逻辑见 protocol.ts,管线实现与桌面端/录播监听共用 core/pipeline.ts。
  *
  * LLM 配置走环境变量:HOTCLIP_LLM_BASE_URL / HOTCLIP_LLM_MODEL /
  * HOTCLIP_LLM_API_KEY(本地 Ollama 端点可省 key)。
  * 模型与转写缓存目录与桌面 App 共享(下载一次两边都能用)。
  */
 import { createInterface } from "readline";
-import { join, basename } from "path";
+import { existsSync } from "fs";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "fs/promises";
+import { tmpdir } from "os";
+import { basename, dirname, extname, join, resolve } from "path";
 import { transcribeCached, detectForPipeline, autoClip, analyzeReferenceVideo } from "../core/pipeline";
 import type { ReferenceProfile } from "../core/reference";
 import { loadGlossary } from "../core/glossary-store";
 import { userDataDir, modelsRoot, cacheDir, renderCacheDir, evidenceCacheDir, llmFromEnv } from "../core/appenv";
 import { loadReviewMemory } from "../core/review-memory";
-import { loadPerformanceMemory } from "../core/performance-memory";
-import { handleMcpMessage, type JsonRpcMessage } from "./protocol";
+import {
+  importPerformanceFile,
+  loadPerformanceMemory,
+  normalizePerformanceRows,
+  performanceReport,
+  savePerformanceMemory,
+} from "../core/performance-memory";
+import { correlatePerformanceEntries } from "../core/publish-ledger";
+import { importMediaUrl } from "../core/url-import";
+import { fingerprintEvidenceSource } from "../core/evidence-index";
+import { probeMedia } from "../core/probe";
+import { planColorRender } from "../core/color";
+import { cutClip, cutJumpClip, concatClips, type CutOptions } from "../core/cut";
+import { buildDraftContent, buildDraftMetaInfo } from "../core/jianying";
+import type { DraftCue, DraftRole } from "../core/draft-cues";
+import { sanitizeFilename } from "../core/export";
 import { parseGenre } from "../core/genre";
 import { isClipLength } from "../shared/detection-options";
+import { indexTranscript, searchSimilarTranscript, searchTranscript } from "../shared/transcript-search";
+import { searchVisualEvidence, type VisualEvidenceNote } from "../shared/evidence-search";
+import {
+  transformScore,
+  TRANSFORM_WARN_BELOW,
+  TRANSFORM_WEIGHTS,
+  type TransformInputs,
+} from "../shared/transform-score";
+import {
+  buildHotClipShotManifest,
+  writeHotClipShotManifest,
+  normalizeMcpShotClips,
+  type McpShotClipInput,
+} from "./shot-manifest-tool";
+import { handleMcpMessage, MCP_SERVER_VERSION, type JsonRpcMessage } from "./protocol";
 
 function fmtClock(sec: number): string {
-  const m = Math.floor(sec / 60);
-  return `${String(m).padStart(2, "0")}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+  const s = Math.max(0, sec);
+  const m = Math.floor(s / 60);
+  return `${String(m).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 }
 
 function clampClips(n: unknown): number | undefined {
   const v = Number(n);
   return Number.isFinite(v) ? Math.max(1, Math.min(12, Math.round(v))) : undefined;
+}
+
+function clampLimit(n: unknown, fallback = 50): number {
+  const v = Number(n);
+  return Number.isFinite(v) ? Math.max(1, Math.min(200, Math.round(v))) : fallback;
+}
+
+function parseTimeSegments(raw: unknown, label: string): Array<{ startSec: number; endSec: number }> {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    throw new Error(`${label} must be a non-empty array of { startSec, endSec }`);
+  }
+  return raw.map((item, i) => {
+    const obj = item as { startSec?: unknown; endSec?: unknown } | null;
+    const startSec = Number(obj?.startSec);
+    const endSec = Number(obj?.endSec);
+    if (!Number.isFinite(startSec) || !Number.isFinite(endSec) || startSec < 0 || endSec <= startSec) {
+      throw new Error(`${label}[${i}] has invalid time range (startSec=${String(obj?.startSec)}, endSec=${String(obj?.endSec)})`);
+    }
+    return { startSec, endSec };
+  });
+}
+
+function isAscendingWithBoundedSpan(segments: Array<{ startSec: number; endSec: number }>, maxSpanSec = 180): boolean {
+  if (segments.length <= 1) return true;
+  for (let i = 1; i < segments.length; i++) {
+    if (segments[i].startSec < segments[i - 1].endSec) return false;
+  }
+  return segments[segments.length - 1].endSec - segments[0].startSec <= maxSpanSec;
+}
+
+async function loadCachedVisualNotes(videoPath: string): Promise<VisualEvidenceNote[]> {
+  const dir = evidenceCacheDir();
+  const source = await fingerprintEvidenceSource(videoPath).catch(() => null);
+  if (!source) return [];
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+  const notes: VisualEvidenceNote[] = [];
+  const canonicalPath = resolve(source.path);
+  const roundedMtime = Math.round(source.mtimeMs);
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
+    try {
+      const parsed = JSON.parse(await readFile(join(dir, entry.name), "utf8")) as {
+        capability?: string;
+        source?: { path?: string; size?: number; mtimeMs?: number };
+        value?: { visualNotes?: VisualEvidenceNote[] };
+      };
+      if (!parsed.capability?.startsWith("vision:")) continue;
+      if (
+        !parsed.source ||
+        resolve(String(parsed.source.path ?? "")) !== canonicalPath ||
+        parsed.source.size !== source.size ||
+        Math.round(Number(parsed.source.mtimeMs ?? -1)) !== roundedMtime
+      ) {
+        continue;
+      }
+      if (Array.isArray(parsed.value?.visualNotes)) {
+        notes.push(...parsed.value.visualNotes);
+      }
+    } catch {
+      // Ignore unreadable/corrupt cache entries.
+    }
+  }
+  return notes;
 }
 
 /**
@@ -55,27 +151,246 @@ async function loadReference(refPath: unknown): Promise<{ profile?: ReferencePro
   }
 }
 
+const DEFORMATION_HINTS: Record<keyof TransformInputs, string> = {
+  vertical: "Enable 9:16 vertical reframe (+26) to change composition and visual fingerprint.",
+  captions: "Burn in dynamic karaoke captions (+20) to add a continuous information layer.",
+  recut: "Apply jump-cuts, filler removal, or retake trimming (+15) to restructure timeline pacing.",
+  reopened: "Add a cold-open or hook-first flash (+10) to reorder narrative entry.",
+  titleOverlay: "Add an opening title card or hook headline overlay (+8).",
+  autoZoom: "Enable subtle auto-zoom motion (+7) to vary camera framing.",
+  bgm: "Mix subtle background music (+6) to transform the audio bed.",
+  stitched: "Stitch 2+ narrative segments (+6) instead of posting a single raw cut.",
+  sfx: "Add subtle sound effect accents on emphasis moments (+3).",
+  translated: "Add bilingual or translated captions (+3).",
+  watermark: "Overlay a clean brand watermark (+2).",
+};
+
 /** 工具实现:返回给 Agent 的文本。 */
-async function executeTool(name: string, args: Record<string, unknown>): Promise<string> {
+export async function executeTool(name: string, args: Record<string, unknown>): Promise<string> {
+  if (name === "ingest_url") {
+    const url = String(args.url);
+    const destDir =
+      typeof args.destDir === "string" && args.destDir.trim()
+        ? resolve(args.destDir.trim())
+        : join(userDataDir(), "imports");
+    const toolsDir = join(userDataDir(), "tools", "yt-dlp");
+    const imported = await importMediaUrl(url, { toolsDir, destDir });
+    const media = await probeMedia(imported.filePath).catch(() => null);
+    return JSON.stringify(
+      {
+        filePath: imported.filePath,
+        sourceUrl: url,
+        destDir,
+        ...(imported.platform ? { platform: imported.platform } : {}),
+        ...(imported.title ? { title: imported.title } : {}),
+        ...(imported.liveChatPath ? { liveChatPath: imported.liveChatPath } : {}),
+        ...(imported.danmakuEvents ? { danmakuEventCount: imported.danmakuEvents.length } : {}),
+        media: media
+          ? {
+              durationSec: Math.round(media.durationSec * 100) / 100,
+              hasVideo: media.hasVideo,
+              hasAudio: media.hasAudio,
+              width: media.width,
+              height: media.height,
+              fps: media.fps,
+              videoCodec: media.videoCodec,
+              audioCodec: media.audioCodec,
+            }
+          : null,
+      },
+      null,
+      2
+    );
+  }
+
+  if (name === "score_deformation") {
+    const inputs: TransformInputs = {
+      vertical: args.vertical === true,
+      captions: args.captions === true,
+      recut: args.recut === true,
+      reopened: args.reopened === true,
+      titleOverlay: args.titleOverlay === true,
+      autoZoom: args.autoZoom === true,
+      bgm: args.bgm === true,
+      sfx: args.sfx === true,
+      stitched: args.stitched === true,
+      translated: args.translated === true,
+      watermark: args.watermark === true,
+    };
+    const result = transformScore(inputs);
+    const applied = TRANSFORM_WEIGHTS.filter(({ key }) => inputs[key]).map(({ key, weight }) => ({ key, weight }));
+    return JSON.stringify(
+      {
+        score: result.score,
+        level: result.level,
+        warnBelow: TRANSFORM_WARN_BELOW,
+        applied,
+        missingTop: result.missingTop,
+        recommendations: result.missingTop.map((key) => ({ key, suggestion: DEFORMATION_HINTS[key] })),
+      },
+      null,
+      2
+    );
+  }
+
+  if (name === "ingest_feedback") {
+    const dataDir = userDataDir();
+    if (typeof args.filePath === "string" && args.filePath.trim()) {
+      const outcome = await importPerformanceFile(dataDir, resolve(args.filePath.trim()));
+      return JSON.stringify(
+        {
+          source: "file",
+          filePath: resolve(args.filePath.trim()),
+          imported: outcome.imported,
+          skipped: outcome.skipped,
+          total: outcome.total,
+          correlation: outcome.correlation,
+          summary: performanceReport(outcome.entries, false),
+        },
+        null,
+        2
+      );
+    }
+    const rows = (Array.isArray(args.metrics) ? args.metrics : []) as Array<Record<string, unknown>>;
+    const defaultPlatform =
+      typeof args.platform === "string" && args.platform.trim() ? args.platform.trim() : "unknown";
+    const normalized = normalizePerformanceRows(rows, defaultPlatform);
+    const correlated = await correlatePerformanceEntries(dataDir, normalized.entries);
+    const entries = await savePerformanceMemory(dataDir, correlated.entries);
+    return JSON.stringify(
+      {
+        source: "inline",
+        imported: normalized.entries.length,
+        skipped: normalized.skipped,
+        total: entries.length,
+        correlation: correlated.summary,
+        summary: performanceReport(entries, false),
+      },
+      null,
+      2
+    );
+  }
+
   const videoPath = String(args.videoPath);
 
   if (name === "transcribe_video") {
-    const t = await transcribeCached(videoPath, modelsRoot(), cacheDir(), await loadGlossary(userDataDir()), undefined, typeof args.subtitlePath === "string" ? args.subtitlePath : undefined, { engineId: typeof args.engineId === "string" ? args.engineId : undefined, localServiceUrl: typeof args.localServiceUrl === "string" ? args.localServiceUrl : undefined, restart: args.restart === true });
+    const t = await transcribeCached(
+      videoPath,
+      modelsRoot(),
+      cacheDir(),
+      await loadGlossary(userDataDir()),
+      undefined,
+      typeof args.subtitlePath === "string" ? args.subtitlePath : undefined,
+      {
+        engineId: typeof args.engineId === "string" ? args.engineId : undefined,
+        localServiceUrl: typeof args.localServiceUrl === "string" ? args.localServiceUrl : undefined,
+        restart: args.restart === true,
+      }
+    );
+    if (args.format === "json") {
+      return JSON.stringify(
+        {
+          engine: t.engine,
+          language: t.language,
+          durationSec: t.durationSec,
+          segmentCount: t.segments.length,
+          estimatedWordTiming: Boolean(args.subtitlePath),
+          segments: t.segments,
+        },
+        null,
+        2
+      );
+    }
     const lines = t.segments.map((s) => `[${fmtClock(s.startSec)}] ${s.text}`).join("\n");
     const capped = lines.length > 60_000 ? `${lines.slice(0, 60_000)}\n…(截断)` : lines;
     return `来源:${t.engine} 语言:${t.language} 时长:${fmtClock(t.durationSec)} 共 ${t.segments.length} 句\n${args.subtitlePath ? "已导入字幕;句内字词时间为估算,需复核。\n" : ""}${capped}`;
   }
 
+  if (name === "search_evidence") {
+    const query = String(args.query).trim();
+    if (!query) throw new Error("query must be a non-empty string");
+    const limit = clampLimit(args.limit, 50);
+    const transcript = await transcribeCached(
+      videoPath,
+      modelsRoot(),
+      cacheDir(),
+      await loadGlossary(userDataDir()),
+      undefined,
+      typeof args.subtitlePath === "string" ? args.subtitlePath : undefined,
+      {
+        engineId: typeof args.engineId === "string" ? args.engineId : undefined,
+        localServiceUrl: typeof args.localServiceUrl === "string" ? args.localServiceUrl : undefined,
+      }
+    );
+    const index = indexTranscript(transcript.segments);
+    const exactHits = searchTranscript(index, query, limit);
+    const fuzzyHits =
+      args.fuzzy === true && exactHits.length < limit
+        ? searchSimilarTranscript(index, query, limit - exactHits.length)
+        : [];
+    const segById = new Map(transcript.segments.map((s) => [s.id, s]));
+    const transcriptHits = [...exactHits, ...fuzzyHits].slice(0, limit).map((hit) => ({
+      match: hit.match,
+      start: fmtClock(hit.startSec),
+      end: fmtClock(hit.endSec),
+      startSec: hit.startSec,
+      endSec: hit.endSec,
+      timing: hit.timing,
+      segmentIds: hit.segmentIds,
+      text: hit.segmentIds
+        .map((id) => segById.get(id)?.text ?? "")
+        .filter(Boolean)
+        .join(" "),
+    }));
+    const visualNotes = await loadCachedVisualNotes(videoPath);
+    const visualHits = searchVisualEvidence(visualNotes, query, limit).map((hit) => ({
+      t: hit.t,
+      time: fmtClock(hit.t),
+      energy: hit.energy,
+      match: hit.match,
+      note: hit.note,
+      visibleText: hit.visibleText,
+    }));
+    return JSON.stringify(
+      {
+        videoPath,
+        query,
+        transcriptHitCount: transcriptHits.length,
+        visualHitCount: visualHits.length,
+        totalHits: transcriptHits.length + visualHits.length,
+        transcriptHits,
+        visualHits,
+      },
+      null,
+      2
+    );
+  }
+
   if (name === "detect_highlights") {
     const llm = llmFromEnv();
     const ref = await loadReference(args.referencePath);
-    const transcript = await transcribeCached(videoPath, modelsRoot(), cacheDir(), await loadGlossary(userDataDir()), undefined, typeof args.subtitlePath === "string" ? args.subtitlePath : undefined, { engineId: typeof args.engineId === "string" ? args.engineId : undefined, localServiceUrl: typeof args.localServiceUrl === "string" ? args.localServiceUrl : undefined, restart: args.restart === true });
+    const transcript = await transcribeCached(
+      videoPath,
+      modelsRoot(),
+      cacheDir(),
+      await loadGlossary(userDataDir()),
+      undefined,
+      typeof args.subtitlePath === "string" ? args.subtitlePath : undefined,
+      {
+        engineId: typeof args.engineId === "string" ? args.engineId : undefined,
+        localServiceUrl: typeof args.localServiceUrl === "string" ? args.localServiceUrl : undefined,
+        restart: args.restart === true,
+      }
+    );
     const candidates = await detectForPipeline(videoPath, transcript, {
       modelsRoot: modelsRoot(),
       evidenceCacheDir: evidenceCacheDir(),
       llm,
       maxClips: clampClips(args.maxClips),
-      genre: parseGenre(typeof args.genre === "string" ? args.genre : undefined, typeof args.genreCustom === "string" ? args.genreCustom : undefined),
+      genre: parseGenre(
+        typeof args.genre === "string" ? args.genre : undefined,
+        typeof args.genreCustom === "string" ? args.genreCustom : undefined
+      ),
       clipLength: isClipLength(args.clipLength) ? args.clipLength : undefined,
       reference: ref.profile,
       // 桌面审阅台积累的本机偏好,MCP 检测同享(只读)
@@ -83,29 +398,33 @@ async function executeTool(name: string, args: Record<string, unknown>): Promise
       performanceMemory: await loadPerformanceMemory(userDataDir()),
     });
     if (candidates.length === 0) return `${ref.note}没有找到值得切的爆点候选。`;
-    return ref.note + JSON.stringify(
-      candidates.map((c) => ({
-        id: c.id,
-        start: fmtClock(c.startSec),
-        end: fmtClock(c.endSec),
-        startSec: c.startSec,
-        endSec: c.endSec,
-        title: c.title,
-        hook: c.hook,
-        score: c.score,
-        reason: c.reason,
-        recommended: c.recommended,
-        reviewNote: c.reviewNote || undefined,
-        visualEvidence: c.visualEvidence,
-      })),
-      null,
-      2
+    return (
+      ref.note +
+      JSON.stringify(
+        candidates.map((c) => ({
+          id: c.id,
+          start: fmtClock(c.startSec),
+          end: fmtClock(c.endSec),
+          startSec: c.startSec,
+          endSec: c.endSec,
+          title: c.title,
+          hook: c.hook,
+          score: c.score,
+          reason: c.reason,
+          recommended: c.recommended,
+          reviewNote: c.reviewNote || undefined,
+          visualEvidence: c.visualEvidence,
+        })),
+        null,
+        2
+      )
     );
   }
 
   if (name === "clip_video") {
     const llm = llmFromEnv();
     const ref = await loadReference(args.referencePath);
+    const defaultFontsDir = join(process.cwd(), "resources", "fonts");
     const outcome = await autoClip(videoPath, {
       modelsRoot: modelsRoot(),
       cacheDir: cacheDir(),
@@ -113,16 +432,23 @@ async function executeTool(name: string, args: Record<string, unknown>): Promise
       evidenceCacheDir: evidenceCacheDir(),
       llm,
       maxClips: clampClips(args.maxClips),
-      genre: parseGenre(typeof args.genre === "string" ? args.genre : undefined, typeof args.genreCustom === "string" ? args.genreCustom : undefined),
+      genre: parseGenre(
+        typeof args.genre === "string" ? args.genre : undefined,
+        typeof args.genreCustom === "string" ? args.genreCustom : undefined
+      ),
       clipLength: isClipLength(args.clipLength) ? args.clipLength : undefined,
       vertical: args.vertical !== false,
       captions: args.captions !== false,
       autoEnhance: args.autoEnhance === true,
       denoiseMode: args.denoiseMode === "smart" ? "smart" : args.denoiseMode === "basic" ? "basic" : undefined,
       subtitlePath: typeof args.subtitlePath === "string" ? args.subtitlePath : undefined,
-      asr: { engineId: typeof args.engineId === "string" ? args.engineId : undefined, localServiceUrl: typeof args.localServiceUrl === "string" ? args.localServiceUrl : undefined, restart: args.restart === true },
+      asr: {
+        engineId: typeof args.engineId === "string" ? args.engineId : undefined,
+        localServiceUrl: typeof args.localServiceUrl === "string" ? args.localServiceUrl : undefined,
+        restart: args.restart === true,
+      },
       outDir: typeof args.outDir === "string" && args.outDir.trim() ? args.outDir : undefined,
-      fontsDir: join(process.cwd(), "resources", "fonts"),
+      fontsDir: existsSync(defaultFontsDir) ? defaultFontsDir : undefined,
       glossary: await loadGlossary(userDataDir()),
       reference: ref.profile,
       reviewMemory: await loadReviewMemory(userDataDir()),
@@ -157,13 +483,164 @@ async function executeTool(name: string, args: Record<string, unknown>): Promise
     return `${ref.note}已导出 ${outcome.exported.length} 条切片到 ${outcome.outDir}\n${list}\n${qaLine}\n附带 clips.json(标题/评分/时间码/回执/质检)与每条封面 JPG。`;
   }
 
+  if (name === "stitch_segments") {
+    const segments = parseTimeSegments(args.segments, "segments");
+    const media = await probeMedia(videoPath);
+    if (!media.hasVideo) throw new Error("stitch_segments requires a video file with a video stream");
+    const stem = basename(videoPath, extname(videoPath));
+    const outputPath =
+      typeof args.outputPath === "string" && args.outputPath.trim()
+        ? resolve(args.outputPath.trim())
+        : join(dirname(resolve(videoPath)), `${stem}-stitched-${Date.now()}.mp4`);
+    await mkdir(dirname(outputPath), { recursive: true });
+    const cutOptions: CutOptions = {
+      mode: "accurate",
+      videoStreamIndex: media.videoStreamIndex,
+      audioStreamIndex: media.audioStreamIndex,
+      color: planColorRender(media),
+      vertical: args.vertical === true,
+      normalizeLoudness: args.normalizeLoudness !== false,
+      denoise: args.denoise === true,
+    };
+
+    if (segments.length === 1) {
+      await cutClip(videoPath, outputPath, segments[0].startSec, segments[0].endSec, cutOptions);
+    } else if (isAscendingWithBoundedSpan(segments)) {
+      await cutJumpClip(videoPath, outputPath, segments[0].startSec, segments, cutOptions);
+    } else {
+      const workDir = await mkdtemp(join(tmpdir(), "hotclip-stitch-"));
+      try {
+        const parts: string[] = [];
+        for (let i = 0; i < segments.length; i++) {
+          const partPath = join(workDir, `seg-${String(i + 1).padStart(3, "0")}.mp4`);
+          await cutClip(videoPath, partPath, segments[i].startSec, segments[i].endSec, cutOptions);
+          parts.push(partPath);
+        }
+        await concatClips(parts, outputPath);
+      } finally {
+        await rm(workDir, { recursive: true, force: true }).catch(() => undefined);
+      }
+    }
+
+    const totalDurationSec = Math.round(segments.reduce((sum, s) => sum + (s.endSec - s.startSec), 0) * 1000) / 1000;
+    return JSON.stringify(
+      {
+        outputPath,
+        segmentCount: segments.length,
+        totalDurationSec,
+        vertical: cutOptions.vertical,
+        segments,
+      },
+      null,
+      2
+    );
+  }
+
+  if (name === "export_jianying") {
+    const rawClips = args.clips;
+    if (!Array.isArray(rawClips) || rawClips.length === 0) {
+      throw new Error("clips must be a non-empty array");
+    }
+    const media = await probeMedia(videoPath);
+    if (!media.hasVideo) throw new Error("export_jianying requires a video file with a video stream");
+    const stem = basename(videoPath, extname(videoPath));
+    const outDir =
+      typeof args.outDir === "string" && args.outDir.trim()
+        ? resolve(args.outDir.trim())
+        : join(dirname(resolve(videoPath)), `${stem}-jianying-drafts`);
+    await mkdir(outDir, { recursive: true });
+    const fps = media.fps > 0 ? Math.round(media.fps) : 30;
+    const vertical = args.vertical !== false;
+    const drafts: Array<{
+      title: string;
+      draftDir: string;
+      segmentCount: number;
+      captionCount: number;
+      durationSec: number;
+    }> = [];
+
+    for (let i = 0; i < rawClips.length; i++) {
+      const raw = rawClips[i] as {
+        title?: unknown;
+        segments?: unknown;
+        captions?: Array<{ startSec?: unknown; endSec?: unknown; text?: unknown; role?: unknown }>;
+      };
+      const title = String(raw?.title ?? `clip-${i + 1}`).trim() || `clip-${i + 1}`;
+      const segments = parseTimeSegments(raw?.segments, `clips[${i}].segments`);
+      const cues: DraftCue[] = (Array.isArray(raw?.captions) ? raw.captions : [])
+        .map((c) => {
+          const startSec = Number(c?.startSec);
+          const endSec = Number(c?.endSec);
+          const text = String(c?.text ?? "").trim();
+          const role: DraftRole =
+            c?.role === "Title" || c?.role === "Caption" || c?.role === "Hook" || c?.role === "Trans" || c?.role === "Aigc"
+              ? c.role
+              : "Caption";
+          if (!text || !Number.isFinite(startSec) || !Number.isFinite(endSec) || endSec <= startSec) return null;
+          return { role, startSec, endSec, text };
+        })
+        .filter((c): c is DraftCue => c !== null);
+
+      const draftDir = join(outDir, `${String(i + 1).padStart(2, "0")}-${sanitizeFilename(title)}`);
+      await mkdir(draftDir, { recursive: true });
+      const content = buildDraftContent({
+        sourcePath: resolve(videoPath),
+        sourceName: basename(videoPath),
+        sourceDurationSec: media.durationSec,
+        width: media.width,
+        height: media.height,
+        fps,
+        clip: { title, segments },
+        cues: cues.length > 0 ? cues : undefined,
+        canvas: vertical ? { width: 1080, height: 1920 } : undefined,
+      });
+      await writeFile(join(draftDir, "draft_content.json"), JSON.stringify(content, null, 4), "utf8");
+      await writeFile(join(draftDir, "draft_meta_info.json"), JSON.stringify(buildDraftMetaInfo(), null, 4), "utf8");
+      const durationSec = Math.round(segments.reduce((sum, s) => sum + (s.endSec - s.startSec), 0) * 1000) / 1000;
+      drafts.push({
+        title,
+        draftDir,
+        segmentCount: segments.length,
+        captionCount: cues.length,
+        durationSec,
+      });
+    }
+
+    return JSON.stringify({ outDir, count: drafts.length, vertical, drafts }, null, 2);
+  }
+
+  if (name === "export_shot_manifest") {
+    const rawClips = (Array.isArray(args.clips) ? args.clips : []) as McpShotClipInput[];
+    const clips = normalizeMcpShotClips(videoPath, rawClips);
+    const opts = {
+      aspectRatio: typeof args.aspectRatio === "string" ? args.aspectRatio : undefined,
+      fps: typeof args.fps === "number" ? args.fps : undefined,
+    };
+    let writtenPath: string | null = null;
+    let manifest;
+    if (typeof args.outputPath === "string" && args.outputPath.trim()) {
+      writtenPath = resolve(args.outputPath.trim());
+      manifest = await writeHotClipShotManifest(writtenPath, clips, opts);
+    } else {
+      manifest = buildHotClipShotManifest(clips, opts);
+    }
+    return JSON.stringify(
+      {
+        outputPath: writtenPath,
+        shotCount: manifest.shots.length,
+        manifest,
+      },
+      null,
+      2
+    );
+  }
+
   throw new Error(`未实现的工具: ${name}`);
 }
 
 // ---- stdio 主循环:一行一条 JSON-RPC ----
 export function startServer(): void {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const version = (require("../../package.json") as { version: string }).version;
+  const version = MCP_SERVER_VERSION;
   const rl = createInterface({ input: process.stdin });
   rl.on("line", (line) => {
     const text = line.trim();
@@ -179,7 +656,11 @@ export function startServer(): void {
       if (res) process.stdout.write(`${JSON.stringify(res)}\n`);
     });
   });
-  process.stderr.write("hotclip mcp server ready (stdio)\n");
+  process.stderr.write(`hotclip mcp server v${version} ready (stdio, 10 tools)\n`);
 }
 
-startServer();
+const entry = process.argv[1] ? basename(process.argv[1]) : "";
+const isDirectEntry = entry === "server.ts" || entry === "server.cjs" || entry === "server.js" || entry === "hotclip-mcp.mjs";
+if (process.env.HOTCLIP_MCP_NO_AUTOSTART !== "1" && (isDirectEntry || !process.env.VITEST)) {
+  startServer();
+}
