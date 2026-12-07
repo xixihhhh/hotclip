@@ -48,7 +48,7 @@
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-icons": "^5.7.0",
-    "sherpa-onnx-node": "^1.13.3",
+    "sherpa-onnx-node": "^2.0.3",
     "tailwindcss": "^4.3.2",
     "tar": "^7.5.22",
     "unbzip2-stream": "^1.4.3",
