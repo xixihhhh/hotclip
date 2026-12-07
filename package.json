@@ -34,7 +34,7 @@
     "@vitejs/plugin-react": "^6.0.3",
     "electron": "^43.0.0",
     "electron-builder": "^26.15.3",
-    "electron-vite": "^5.0.0",
+    "electron-vite": "^6.0.0",
     "tsx": "^4.23.0",
     "typescript": "^6.0.3",
     "vite": "^8.1.3",
