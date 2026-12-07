@@ -52,7 +52,7 @@
     "tailwindcss": "^4.3.2",
     "tar": "^7.5.22",
     "unbzip2-stream": "^1.4.3",
-    "zustand": "^5.0.14"
+    "zustand": "^5.1.0"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
