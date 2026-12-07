@@ -69,35 +69,48 @@ export function proposeCoverTimes(
   return proposed.slice(0, MAX_CANDIDATES);
 }
 
+const STRICT_METRIC_NUMBER_RE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+function parseMetricNumber(raw: string): number | undefined {
+  const token = raw.trim();
+  if (!STRICT_METRIC_NUMBER_RE.test(token)) return undefined;
+  const value = Number(token);
+  return Number.isFinite(value) ? value : undefined;
+}
+
 /** Parse every complete frame block printed by FFmpeg's metadata filter. */
 export function parseCoverMetricFrames(stderr: string): CoverFrameMetrics[] {
   const frames: CoverFrameMetrics[] = [];
   let values: Partial<CoverFrameMetrics> = {};
   const commit = (): void => {
-    // blurdetect omits `lavfi.blur` on perfectly flat black/white frames. Keep
-    // those frames with a deliberately poor sharpness value so exposure/flat
-    // guards can reject them instead of turning the whole candidate into a
-    // probe failure.
+    // blurdetect omits `lavfi.blur` or prints NaN (`nan`, `-nan(ind)`, `-1.#IND00`
+    // on Windows CRT) on perfectly flat black/white frames. Keep those frames with
+    // a deliberately poor sharpness value so exposure/flat guards can reject them
+    // instead of turning the whole candidate into a probe failure.
     const required: Array<keyof CoverFrameMetrics> = ["entropy", "yLow", "yAvg", "yHigh", "satAvg", "yDif"];
     if (required.every((key) => Number.isFinite(values[key]))) {
-      frames.push({ ...values, blur: Number.isFinite(values.blur) ? values.blur! : 100 } as CoverFrameMetrics);
+      const blur = Number.isFinite(values.blur) && values.blur! >= 0 ? values.blur! : 100;
+      frames.push({ ...values, blur } as CoverFrameMetrics);
     }
     values = {};
   };
   const keys: Array<[RegExp, keyof CoverFrameMetrics]> = [
-    [/lavfi\.blur=([\d.eE+-]+)/, "blur"],
-    [/lavfi\.entropy\.normalized_entropy\.normal\.Y=([\d.eE+-]+)/, "entropy"],
-    [/lavfi\.signalstats\.YLOW=([\d.eE+-]+)/, "yLow"],
-    [/lavfi\.signalstats\.YAVG=([\d.eE+-]+)/, "yAvg"],
-    [/lavfi\.signalstats\.YHIGH=([\d.eE+-]+)/, "yHigh"],
-    [/lavfi\.signalstats\.SATAVG=([\d.eE+-]+)/, "satAvg"],
-    [/lavfi\.signalstats\.YDIF=([\d.eE+-]+)/, "yDif"],
+    [/lavfi\.blur=([^\s]+)/, "blur"],
+    [/lavfi\.entropy\.normalized_entropy\.normal\.Y=([^\s]+)/, "entropy"],
+    [/lavfi\.signalstats\.YLOW=([^\s]+)/, "yLow"],
+    [/lavfi\.signalstats\.YAVG=([^\s]+)/, "yAvg"],
+    [/lavfi\.signalstats\.YHIGH=([^\s]+)/, "yHigh"],
+    [/lavfi\.signalstats\.SATAVG=([^\s]+)/, "satAvg"],
+    [/lavfi\.signalstats\.YDIF=([^\s]+)/, "yDif"],
   ];
-  for (const line of stderr.split(/\r?\n/)) {
+  for (const line of stderr.split(/\r\n|\r|\n/)) {
     if (/\bframe:\s*\d+\b/.test(line)) commit();
     for (const [pattern, key] of keys) {
       const match = line.match(pattern);
-      if (match) values[key] = Number(match[1]);
+      if (match) {
+        const parsed = parseMetricNumber(match[1]);
+        if (parsed !== undefined) values[key] = parsed;
+      }
     }
   }
   commit();
@@ -115,11 +128,12 @@ export const probeCoverFrameMetrics: CoverMetricProbe = async (videoPath, atSec,
     const { stderr } = await execFileAsync(
       resolveFfmpegPath(),
       [
-        "-hide_banner", "-v", "info", "-ss", start.toFixed(3), "-i", videoPath,
+        "-hide_banner", "-nostats", "-v", "info", "-ss", start.toFixed(3), "-i", videoPath,
         "-t", "0.24", "-an",
         "-vf", [
           "fps=12",
           "scale=640:-2",
+          "format=yuv420p",
           "blurdetect=block_width=32:block_height=32:block_pct=80",
           "entropy",
           "signalstats",
@@ -127,7 +141,7 @@ export const probeCoverFrameMetrics: CoverMetricProbe = async (videoPath, atSec,
         ].join(","),
         "-f", "null", "-",
       ],
-      { maxBuffer: 2 * 1024 * 1024, signal }
+      { maxBuffer: 2 * 1024 * 1024, signal, windowsHide: true }
     );
     const frames = parseCoverMetricFrames(stderr);
     if (frames.length === 0) return null;
@@ -155,7 +169,7 @@ function normalized(values: number[], value: number, inverse = false): number {
 
 function unsafe(metrics: CoverFrameMetrics): boolean {
   const tonalRange = metrics.yHigh - metrics.yLow;
-  return metrics.yAvg < 20 || metrics.yAvg > 235 ||
+  return metrics.yAvg < 20 || metrics.yAvg >= 235 ||
     (tonalRange < 12 && metrics.entropy < 0.12);
 }
 

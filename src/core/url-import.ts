@@ -8,12 +8,52 @@ import { createHash } from "crypto";
 import { spawn } from "child_process";
 import { chmod, mkdir, open, readFile, rename, rm, stat, writeFile } from "fs/promises";
 import { isIP } from "net";
-import { basename, join, relative, resolve, sep } from "path";
+import { basename, extname, join, relative, resolve, sep } from "path";
 import { resolveFfmpegPath } from "./binaries";
+import type { DanmakuItem } from "./danmaku";
 import type { UrlImportProgressEvent, UrlImportResult } from "../shared/api-types";
 
 const RELEASE_BASE = "https://github.com/yt-dlp/yt-dlp/releases/latest/download";
 const SHA_FILE = "SHA2-256SUMS";
+const MAX_LIVE_CHAT_TIME_SEC = 48 * 3600;
+
+/** High-energy global + CJK livestream chat markers (double weight in danmaku heat). */
+const GLOBAL_HYPE_RE =
+  /\b(?:lmao+|lmfao+|lol+|pog+|poggers|kekw|omegalul|lul+|gg+|wtf|omg|goat|insane|crazy|sheesh|clip\s+it|no\s+way|hype|fire|clutched?|w+)\b|哈哈|233|666|hhh|草+$|艹|www|泪目|awsl|牛[逼比bB]|离谱|绷不住|笑死|卧槽|[!?]{3,}/i;
+
+export type MediaSourcePlatform =
+  | "youtube"
+  | "twitch"
+  | "kick"
+  | "bilibili"
+  | "douyin"
+  | "podcast-rss"
+  | "generic";
+
+export interface PodcastEnclosure {
+  /** Validated public HTTP(S) enclosure media URL. */
+  url: string;
+  /** MIME type declared on the enclosure (e.g. "audio/mpeg", "video/mp4"). */
+  type?: string;
+  /** Episode title (falls back to feed title when absent). */
+  title?: string;
+  /** Feed / channel title when present. */
+  feedTitle?: string;
+}
+
+export interface LiveChatDanmakuEvent {
+  timeSec: number;
+  text: string;
+  weight: number;
+  userId?: string;
+}
+
+export interface MediaUrlImportResult extends UrlImportResult {
+  platform?: MediaSourcePlatform;
+  title?: string;
+  liveChatPath?: string;
+  danmakuEvents?: LiveChatDanmakuEvent[];
+}
 
 export interface UrlImportOptions {
   toolsDir: string;
@@ -21,6 +61,8 @@ export interface UrlImportOptions {
   signal?: AbortSignal;
   onProgress?: (event: UrlImportProgressEvent) => void;
   fetchImpl?: typeof fetch;
+  /** Request live-chat replay sidecars via yt-dlp (`--write-subs --sub-langs live_chat`). */
+  includeLiveChat?: boolean;
 }
 
 export function ytDlpAsset(platform = process.platform, arch = process.arch): string {
@@ -69,6 +111,405 @@ export function validateMediaUrl(input: string): string {
     throw new Error("Local network video URLs are not supported");
   }
   return url.toString();
+}
+
+const PODCAST_FEED_HOST_PREFIXES = ["feeds.", "rss.", "feed."];
+const PODCAST_FEED_HOSTS = new Set([
+  "anchor.fm",
+  "rss.buzzsprout.com",
+  "feeds.transistor.fm",
+  "feeds.megaphone.fm",
+  "feeds.simplecast.com",
+  "feeds.acast.com",
+  "feeds.fireside.fm",
+  "feeds.captivate.fm",
+  "feeds.libsyn.com",
+  "feeds.soundcloud.com",
+  "feeds.npr.org",
+  "omnycontent.com",
+]);
+const PODCAST_MEDIA_EXTS = new Set([
+  ".mp3", ".m4a", ".aac", ".wav", ".ogg", ".opus", ".flac",
+  ".mp4", ".m4v", ".mov", ".webm", ".mkv",
+]);
+
+function hostMatches(host: string, root: string): boolean {
+  return host === root || host.endsWith(`.${root}`);
+}
+
+/** Classify a media URL into its source platform for tailored ingestion & chat replay support. */
+export function detectMediaSourcePlatform(input: string): MediaSourcePlatform {
+  let url: URL;
+  try {
+    url = new URL(input.trim());
+  } catch {
+    return "generic";
+  }
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  const path = url.pathname.toLowerCase();
+
+  if (
+    hostMatches(host, "youtube.com") ||
+    hostMatches(host, "youtu.be") ||
+    hostMatches(host, "youtube-nocookie.com")
+  ) {
+    return "youtube";
+  }
+  if (hostMatches(host, "twitch.tv")) return "twitch";
+  if (hostMatches(host, "kick.com")) return "kick";
+  if (hostMatches(host, "bilibili.com") || hostMatches(host, "b23.tv")) return "bilibili";
+  if (hostMatches(host, "douyin.com") || hostMatches(host, "iesdouyin.com")) return "douyin";
+
+  const formatParam = (url.searchParams.get("format") ?? url.searchParams.get("feed") ?? url.searchParams.get("type") ?? "").toLowerCase();
+  const isRssExt = /\.(?:rss|xml|atom)$/.test(path);
+  const isRssPath = /(?:^|\/)(?:rss|feed|feeds|atom)(?:\/|$|\.)/.test(path) || /\/podcast\/rss(?:\/|$)/.test(path);
+  const isPodcastHost =
+    PODCAST_FEED_HOSTS.has(host) ||
+    PODCAST_FEED_HOST_PREFIXES.some((prefix) => host.startsWith(prefix));
+  const isRssParam = formatParam === "rss" || formatParam === "rss2" || formatParam === "atom" || formatParam === "xml";
+  if (isRssExt || isRssPath || isPodcastHost || isRssParam) {
+    return "podcast-rss";
+  }
+
+  return "generic";
+}
+
+function decodeXmlEntities(raw: string): string {
+  const unCdata = raw.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
+  return unCdata
+    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) => {
+      const cp = parseInt(hex, 16);
+      return Number.isFinite(cp) ? String.fromCodePoint(cp) : "";
+    })
+    .replace(/&#(\d+);/g, (_m, dec) => {
+      const cp = parseInt(dec, 10);
+      return Number.isFinite(cp) ? String.fromCodePoint(cp) : "";
+    })
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/<[^>]+>/g, "")
+    .trim();
+}
+
+function extractXmlAttr(tag: string, name: string): string | undefined {
+  const re = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i");
+  const match = tag.match(re);
+  if (!match) return undefined;
+  return decodeXmlEntities(match[1] ?? match[2] ?? "");
+}
+
+function extractFirstTagText(xml: string, tagName: string): string | undefined {
+  const re = new RegExp(`<${tagName}\\b[^>]*>([\\s\\S]*?)<\\/${tagName}>`, "i");
+  const match = xml.match(re);
+  if (!match) return undefined;
+  const text = decodeXmlEntities(match[1]);
+  return text || undefined;
+}
+
+function isAudioOrVideoEnclosure(url: string, mimeType?: string): boolean {
+  if (mimeType) {
+    const normalized = mimeType.toLowerCase().trim();
+    if (normalized.startsWith("audio/") || normalized.startsWith("video/")) return true;
+    return false;
+  }
+  try {
+    const ext = extname(new URL(url).pathname).toLowerCase();
+    return PODCAST_MEDIA_EXTS.has(ext);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Parse the latest audio/video enclosure URL and title from an RSS 2.0 or Atom podcast feed.
+ * Always validates the extracted enclosure URL through `validateMediaUrl` to prevent SSRF.
+ */
+export function extractPodcastEnclosureFromRss(xml: string): PodcastEnclosure | null {
+  if (!xml || typeof xml !== "string") return null;
+
+  const isAtom = /<feed\b/i.test(xml) && /<entry\b/i.test(xml);
+  const blockTag = isAtom ? "entry" : "item";
+  const firstBlockIdx = xml.search(new RegExp(`<${blockTag}\\b`, "i"));
+  const headerSlice = firstBlockIdx >= 0 ? xml.slice(0, firstBlockIdx) : xml;
+  const feedTitle = extractFirstTagText(headerSlice, "title");
+
+  const blocks: string[] = [];
+  const blockRe = new RegExp(`<${blockTag}\\b[^>]*>[\\s\\S]*?<\\/${blockTag}>`, "gi");
+  for (const m of xml.matchAll(blockRe)) blocks.push(m[0]);
+  if (blocks.length === 0) blocks.push(xml);
+
+  for (const block of blocks) {
+    const episodeTitle = extractFirstTagText(block, "title");
+    const candidates: Array<{ rawUrl: string; type?: string }> = [];
+
+    for (const m of block.matchAll(/<enclosure\b([^>]*?)\/?\s*>/gi)) {
+      const rawUrl = extractXmlAttr(m[1], "url");
+      const type = extractXmlAttr(m[1], "type");
+      if (rawUrl) candidates.push({ rawUrl, type });
+    }
+    for (const m of block.matchAll(/<link\b([^>]*?)\/?\s*>/gi)) {
+      const rel = (extractXmlAttr(m[1], "rel") ?? "").toLowerCase();
+      if (rel !== "enclosure") continue;
+      const rawUrl = extractXmlAttr(m[1], "href") ?? extractXmlAttr(m[1], "url");
+      const type = extractXmlAttr(m[1], "type");
+      if (rawUrl) candidates.push({ rawUrl, type });
+    }
+    for (const m of block.matchAll(/<media:content\b([^>]*?)\/?\s*>/gi)) {
+      const rawUrl = extractXmlAttr(m[1], "url");
+      const type = extractXmlAttr(m[1], "type");
+      if (rawUrl) candidates.push({ rawUrl, type });
+    }
+
+    for (const candidate of candidates) {
+      if (!isAudioOrVideoEnclosure(candidate.rawUrl, candidate.type)) continue;
+      const validatedUrl = validateMediaUrl(candidate.rawUrl);
+      return {
+        url: validatedUrl,
+        ...(candidate.type ? { type: candidate.type } : {}),
+        ...(episodeTitle || feedTitle ? { title: episodeTitle ?? feedTitle } : {}),
+        ...(feedTitle ? { feedTitle } : {}),
+      };
+    }
+  }
+  return null;
+}
+
+function extractYoutubeRunsText(messageObj: unknown): string {
+  if (!messageObj || typeof messageObj !== "object") return "";
+  const msg = messageObj as Record<string, unknown>;
+  if (typeof msg.simpleText === "string") return msg.simpleText.trim();
+  if (!Array.isArray(msg.runs)) return "";
+  const parts: string[] = [];
+  for (const run of msg.runs) {
+    if (!run || typeof run !== "object") continue;
+    const r = run as Record<string, unknown>;
+    if (typeof r.text === "string") {
+      parts.push(r.text);
+    } else if (r.emoji && typeof r.emoji === "object") {
+      const emoji = r.emoji as Record<string, unknown>;
+      if (Array.isArray(emoji.shortcuts) && typeof emoji.shortcuts[0] === "string") {
+        parts.push(emoji.shortcuts[0]);
+      } else if (typeof emoji.emojiId === "string") {
+        parts.push(emoji.emojiId);
+      }
+    }
+  }
+  return parts.join("").trim();
+}
+
+function chatMessageWeight(text: string, paid = false, membership = false): number {
+  if (paid) return 6;
+  if (membership) return 4;
+  return GLOBAL_HYPE_RE.test(text) ? 2 : 1;
+}
+
+function parseFiniteNonNegativeSec(value: unknown, divisor = 1): number | null {
+  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  if (!Number.isFinite(n)) return null;
+  const sec = n / divisor;
+  if (sec < 0 || sec > MAX_LIVE_CHAT_TIME_SEC) return null;
+  return Number(sec.toFixed(3));
+}
+
+function strOrUndefined(value: unknown): string | undefined {
+  if (typeof value === "string" && value.trim()) return value.trim();
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return undefined;
+}
+
+function pushChatRecord(record: unknown, out: LiveChatDanmakuEvent[]): void {
+  if (!record || typeof record !== "object" || Array.isArray(record)) return;
+  const obj = record as Record<string, unknown>;
+
+  // 1) YouTube live_chat.json (yt-dlp --write-subs --sub-langs live_chat)
+  const replayAction = obj.replayChatItemAction as Record<string, unknown> | undefined;
+  if (replayAction && typeof replayAction === "object") {
+    const timeSec =
+      parseFiniteNonNegativeSec(replayAction.videoOffsetTimeMsec, 1000) ??
+      parseFiniteNonNegativeSec(obj.videoOffsetTimeMsec, 1000);
+    if (timeSec === null) return;
+    const actions = Array.isArray(replayAction.actions) ? replayAction.actions : [];
+    for (const act of actions) {
+      if (!act || typeof act !== "object") continue;
+      const addAction = (act as Record<string, unknown>).addChatItemAction as Record<string, unknown> | undefined;
+      const item = addAction?.item as Record<string, unknown> | undefined;
+      if (!item || typeof item !== "object") continue;
+
+      const textRenderer = item.liveChatTextMessageRenderer as Record<string, unknown> | undefined;
+      if (textRenderer) {
+        const text = extractYoutubeRunsText(textRenderer.message);
+        if (!text) continue;
+        const userId =
+          strOrUndefined(textRenderer.authorExternalChannelId) ??
+          strOrUndefined((textRenderer.authorName as Record<string, unknown> | undefined)?.simpleText);
+        out.push({ timeSec, text, weight: chatMessageWeight(text), ...(userId ? { userId } : {}) });
+        continue;
+      }
+
+      const paidRenderer = item.liveChatPaidMessageRenderer as Record<string, unknown> | undefined;
+      if (paidRenderer) {
+        const msg = extractYoutubeRunsText(paidRenderer.message);
+        const amount = extractYoutubeRunsText(paidRenderer.purchaseAmountText);
+        const text = [amount, msg].filter(Boolean).join(" ").trim() || "Super Chat";
+        const userId =
+          strOrUndefined(paidRenderer.authorExternalChannelId) ??
+          strOrUndefined((paidRenderer.authorName as Record<string, unknown> | undefined)?.simpleText);
+        out.push({ timeSec, text, weight: chatMessageWeight(text, true), ...(userId ? { userId } : {}) });
+        continue;
+      }
+
+      const stickerRenderer = item.liveChatPaidStickerRenderer as Record<string, unknown> | undefined;
+      if (stickerRenderer) {
+        const amount = extractYoutubeRunsText(stickerRenderer.purchaseAmountText);
+        const text = amount ? `Super Sticker ${amount}` : "Super Sticker";
+        const userId =
+          strOrUndefined(stickerRenderer.authorExternalChannelId) ??
+          strOrUndefined((stickerRenderer.authorName as Record<string, unknown> | undefined)?.simpleText);
+        out.push({ timeSec, text, weight: chatMessageWeight(text, true), ...(userId ? { userId } : {}) });
+        continue;
+      }
+
+      const memberRenderer = item.liveChatMembershipItemRenderer as Record<string, unknown> | undefined;
+      if (memberRenderer) {
+        const text =
+          extractYoutubeRunsText(memberRenderer.headerSubtext) ||
+          extractYoutubeRunsText(memberRenderer.message) ||
+          "Member";
+        const userId =
+          strOrUndefined(memberRenderer.authorExternalChannelId) ??
+          strOrUndefined((memberRenderer.authorName as Record<string, unknown> | undefined)?.simpleText);
+        out.push({ timeSec, text, weight: chatMessageWeight(text, false, true), ...(userId ? { userId } : {}) });
+      }
+    }
+    return;
+  }
+
+  // 2) Twitch chat comment (TwitchDownloader / Twitch GQL / ChatDownloader / generic)
+  const timeSec =
+    parseFiniteNonNegativeSec(obj.content_offset_seconds) ??
+    parseFiniteNonNegativeSec(obj.time_in_seconds) ??
+    parseFiniteNonNegativeSec(obj.offset_seconds) ??
+    parseFiniteNonNegativeSec(obj.timeSec) ??
+    parseFiniteNonNegativeSec(obj.videoOffsetTimeMsec, 1000);
+  if (timeSec === null) return;
+
+  let text = "";
+  let paid = false;
+  let membership = false;
+  if (typeof obj.message === "string") {
+    text = obj.message.trim();
+  } else if (obj.message && typeof obj.message === "object") {
+    const msg = obj.message as Record<string, unknown>;
+    if (typeof msg.body === "string") {
+      text = msg.body.trim();
+    } else if (Array.isArray(msg.fragments)) {
+      text = msg.fragments
+        .map((f) => (f && typeof f === "object" && typeof (f as Record<string, unknown>).text === "string" ? (f as Record<string, unknown>).text : ""))
+        .join("")
+        .trim();
+    }
+    const bits = Number(msg.bits_spent ?? 0);
+    if (Number.isFinite(bits) && bits > 0) paid = true;
+    const noticeParams = msg.user_notice_params as Record<string, unknown> | undefined;
+    const noticeId = strOrUndefined(noticeParams?.["msg-id"]);
+    if (noticeId && /sub|gift/i.test(noticeId)) membership = true;
+  }
+  if (!text) {
+    text = strOrUndefined(obj.text) ?? strOrUndefined(obj.content) ?? "";
+  }
+  if (!text) return;
+
+  if (obj.money && typeof obj.money === "object") paid = true;
+  const bitsTop = Number(obj.bits ?? obj.bits_spent ?? 0);
+  if (Number.isFinite(bitsTop) && bitsTop > 0) paid = true;
+
+  const commenter = obj.commenter as Record<string, unknown> | undefined;
+  const author = obj.author as Record<string, unknown> | undefined;
+  const userId =
+    strOrUndefined(commenter?._id) ??
+    strOrUndefined(commenter?.name) ??
+    strOrUndefined(commenter?.display_name) ??
+    strOrUndefined(author?.id) ??
+    strOrUndefined(author?.name) ??
+    strOrUndefined(obj.userId) ??
+    strOrUndefined(obj.user_id);
+
+  out.push({
+    timeSec,
+    text,
+    weight: chatMessageWeight(text, paid, membership),
+    ...(userId ? { userId } : {}),
+  });
+}
+
+/**
+ * Convert YouTube `live_chat.json` (yt-dlp NDJSON) or Twitch chat JSON/JSONL into
+ * HotClip's danmaku event format (`{ timeSec, text, weight, userId? }`).
+ * Tolerates truncated trailing lines and mixed schemas.
+ */
+export function convertLiveChatJsonToDanmakuEvents(rawJsonlOrJson: string): LiveChatDanmakuEvent[] {
+  const trimmed = rawJsonlOrJson.trim();
+  if (!trimmed) return [];
+
+  const out: LiveChatDanmakuEvent[] = [];
+  // First try parsing the full payload as a single JSON value (Twitch JSON object or array).
+  let parsedFull = false;
+  if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      parsedFull = true;
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) pushChatRecord(item, out);
+      } else if (parsed && typeof parsed === "object") {
+        const root = parsed as Record<string, unknown>;
+        const container = Array.isArray(root.comments)
+          ? root.comments
+          : Array.isArray(root.events)
+            ? root.events
+            : Array.isArray(root.messages)
+              ? root.messages
+              : null;
+        if (container) {
+          for (const item of container) pushChatRecord(item, out);
+        } else {
+          pushChatRecord(root, out);
+        }
+      }
+    } catch {
+      parsedFull = false;
+    }
+  }
+
+  // Fall back to NDJSON / JSONL (YouTube live_chat.json, ChatDownloader jsonl).
+  if (!parsedFull) {
+    for (const line of trimmed.split(/\r?\n/)) {
+      const s = line.trim();
+      if (!s) continue;
+      try {
+        pushChatRecord(JSON.parse(s), out);
+      } catch {
+        // Ignore truncated/corrupt lines
+      }
+    }
+  }
+
+  return out.sort((a, b) => a.timeSec - b.timeSec);
+}
+
+/** Adapt `LiveChatDanmakuEvent` records directly to `danmaku.ts`'s `DanmakuItem[]` for `danmakuPeaks()`. */
+export function toHotClipDanmakuItems(events: LiveChatDanmakuEvent[]): DanmakuItem[] {
+  return events
+    .filter((e) => Number.isFinite(e.timeSec) && e.timeSec >= 0 && e.text.trim().length > 0)
+    .map((e) => ({
+      t: e.timeSec,
+      text: e.text,
+      ...(e.weight > 1 ? { boost: e.weight } : {}),
+      ...(e.userId ? { uid: e.userId } : {}),
+    }))
+    .sort((a, b) => a.t - b.t);
 }
 
 async function sha256(path: string): Promise<string> {
@@ -200,15 +641,54 @@ export function parseYtDlpProgress(line: string): UrlImportProgressEvent | null 
   };
 }
 
-/** Download one URL (never a playlist), merge to MP4 when needed, and return its verified local path. */
-export async function importMediaUrl(input: string, opts: UrlImportOptions): Promise<UrlImportResult> {
-  const url = validateMediaUrl(input);
-  await mkdir(opts.destDir, { recursive: true });
-  const binary = await ensureYtDlp(opts);
-  if (opts.signal?.aborted) throw new DOMException("Aborted", "AbortError");
-  opts.onProgress?.({ stage: "resolving" });
+function inferPodcastExtension(enclosureUrl: string, mimeType?: string): string {
+  try {
+    const ext = extname(new URL(enclosureUrl).pathname).toLowerCase();
+    if (PODCAST_MEDIA_EXTS.has(ext)) return ext;
+  } catch {
+    // ignore
+  }
+  const mime = (mimeType ?? "").toLowerCase();
+  if (mime.includes("mpeg") || mime.includes("mp3")) return ".mp3";
+  if (mime.includes("mp4") || mime.includes("m4a")) return mime.startsWith("video/") ? ".mp4" : ".m4a";
+  if (mime.includes("ogg")) return ".ogg";
+  if (mime.includes("opus")) return ".opus";
+  if (mime.includes("wav")) return ".wav";
+  if (mime.includes("webm")) return ".webm";
+  if (mime.includes("aac")) return ".aac";
+  return ".mp3";
+}
 
-  const outputTemplate = join(opts.destDir, "%(title).160B [%(id)s].%(ext)s");
+function sanitizePodcastBasename(title: string | undefined, enclosureUrl: string): string {
+  const raw =
+    title?.trim() ||
+    (() => {
+      try {
+        const name = basename(new URL(enclosureUrl).pathname);
+        return name.replace(/\.[^.]+$/, "");
+      } catch {
+        return "";
+      }
+    })() ||
+    "podcast-episode";
+  const cleaned = raw
+    .replace(/[<>:"/\\|?*\x00-\x1f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 120);
+  return cleaned || "podcast-episode";
+}
+
+/** Build the yt-dlp argument list (pure, testable). */
+export function buildYtDlpArgs(
+  url: string,
+  opts: {
+    outputTemplate: string;
+    includeLiveChat?: boolean;
+    platform?: MediaSourcePlatform;
+    ffmpegPath?: string;
+  }
+): string[] {
   const args = [
     "--newline",
     "--progress",
@@ -222,12 +702,103 @@ export async function importMediaUrl(input: string, opts: UrlImportOptions): Pro
     "--trim-filenames", "180",
     "--format", "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b",
     "--merge-output-format", "mp4",
-    "--ffmpeg-location", resolveFfmpegPath(),
+    "--ffmpeg-location", opts.ffmpegPath ?? resolveFfmpegPath(),
     "--progress-template", "download:hotclip-progress:%(progress._percent_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
     "--print", "after_move:hotclip-result:%(filepath)s",
-    "--output", outputTemplate,
-    url,
+    "--output", opts.outputTemplate,
   ];
+  if (opts.includeLiveChat) {
+    args.push("--write-subs", "--sub-langs", "live_chat");
+  }
+  args.push(url);
+  return args;
+}
+
+async function discoverLiveChatSidecar(mediaPath: string): Promise<{ liveChatPath: string; danmakuEvents: LiveChatDanmakuEvent[] } | null> {
+  const base = mediaPath.replace(/\.[^./\\]+$/, "");
+  const candidates = [`${base}.live_chat.json`, `${base}.live_chat.jsonl`, `${base}.rechat.json`];
+  for (const candidate of candidates) {
+    try {
+      const raw = await readFile(candidate, "utf8");
+      const events = convertLiveChatJsonToDanmakuEvents(raw);
+      if (events.length > 0) return { liveChatPath: candidate, danmakuEvents: events };
+    } catch {
+      // candidate absent or unreadable
+    }
+  }
+  return null;
+}
+
+/** Download one URL (never a playlist), resolve Podcast RSS enclosures directly, or invoke yt-dlp and return its verified local path. */
+export async function importMediaUrl(input: string, opts: UrlImportOptions): Promise<MediaUrlImportResult> {
+  const url = validateMediaUrl(input);
+  const platform = detectMediaSourcePlatform(url);
+  await mkdir(opts.destDir, { recursive: true });
+
+  if (platform === "podcast-rss") {
+    if (opts.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    opts.onProgress?.({ stage: "resolving" });
+    const fetchImpl = opts.fetchImpl ?? fetch;
+    const feedResponse = await fetchChecked(fetchImpl, url, opts.signal);
+    const xml = await feedResponse.text();
+    const enclosure = extractPodcastEnclosureFromRss(xml);
+    if (!enclosure) throw new Error("Podcast RSS feed does not contain an audio or video enclosure");
+
+    const ext = inferPodcastExtension(enclosure.url, enclosure.type);
+    const stem = sanitizePodcastBasename(enclosure.title, enclosure.url);
+    const hash = createHash("sha256").update(enclosure.url).digest("hex").slice(0, 8);
+    const destPath = join(opts.destDir, `${stem} [${hash}]${ext}`);
+    const tempPath = `${destPath}.part`;
+    let lastProgressAt = 0;
+    await rm(tempPath, { force: true });
+    try {
+      const mediaResponse = await fetchChecked(fetchImpl, enclosure.url, opts.signal);
+      await downloadFile(
+        mediaResponse,
+        tempPath,
+        (downloadedBytes, totalBytes) => {
+          const now = Date.now();
+          if (now - lastProgressAt < 100 && downloadedBytes !== totalBytes) return;
+          lastProgressAt = now;
+          opts.onProgress?.({
+            stage: "downloading-media",
+            downloadedBytes,
+            totalBytes,
+            fraction: totalBytes ? downloadedBytes / totalBytes : undefined,
+          });
+        },
+        opts.signal
+      );
+      await rename(tempPath, destPath);
+    } catch (error) {
+      await rm(tempPath, { force: true });
+      throw error;
+    }
+
+    const absolute = resolve(destPath);
+    const root = resolve(opts.destDir);
+    const within = relative(root, absolute);
+    if (!within || within.startsWith(`..${sep}`) || within === "..") throw new Error("Podcast download resolved to an unsafe path");
+    const info = await stat(absolute);
+    if (!info.isFile() || info.size === 0) throw new Error("Downloaded media file is empty");
+    opts.onProgress?.({ stage: "done", fraction: 1 });
+    return {
+      filePath: absolute,
+      platform: "podcast-rss",
+      ...(enclosure.title ? { title: enclosure.title } : {}),
+    };
+  }
+
+  const binary = await ensureYtDlp(opts);
+  if (opts.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+  opts.onProgress?.({ stage: "resolving" });
+
+  const outputTemplate = join(opts.destDir, "%(title).160B [%(id)s].%(ext)s");
+  const args = buildYtDlpArgs(url, {
+    outputTemplate,
+    includeLiveChat: opts.includeLiveChat,
+    platform,
+  });
 
   const child = spawn(binary, args, { stdio: ["ignore", "pipe", "pipe"] });
   let outputPath = "";
@@ -273,6 +844,14 @@ export async function importMediaUrl(input: string, opts: UrlImportOptions): Pro
   if (!within || within.startsWith(`..${sep}`) || within === "..") throw new Error("yt-dlp returned an unsafe media path");
   const info = await stat(absolute);
   if (!info.isFile() || info.size === 0) throw new Error("Downloaded media file is empty");
+  const liveChat = opts.includeLiveChat ? await discoverLiveChatSidecar(absolute) : null;
   opts.onProgress?.({ stage: "done", fraction: 1 });
-  return { filePath: absolute };
+  return {
+    filePath: absolute,
+    platform,
+    ...(liveChat ? { liveChatPath: liveChat.liveChatPath, danmakuEvents: liveChat.danmakuEvents } : {}),
+  };
 }
+
+/** Alias preserving naming parity across CLI/MCP/core callers. */
+export const importMediaFromUrl = importMediaUrl;

@@ -1,54 +1,99 @@
 ---
 name: hotclip
-description: Turn long videos & livestream VODs into viral vertical shorts, 100% locally — on-device transcription, LLM highlight detection, 9:16 reframe with karaoke captions, and a per-clip render-QA report. Use when the user asks to clip / cut / 切片 / 剪 a long video, podcast or stream replay into short clips, find highlights / 爆点 in a video, or transcribe a media file. Footage never leaves the machine.
+version: 0.37.0
+description: Turn long videos, livestream replays, and podcasts into viral 9:16 vertical shorts, editable Jianying/CapCut drafts, or cross-repo shot-manifest.json handoffs — 100% locally via 10 composable MCP tools (`npx -y hotclip-mcp`) or CLI. Covers URL/podcast ingest, on-device ASR, transcript & OCR evidence search, AI style cloner, multi-cam podcast auto-switch, highlight detection, anti-repost deformation scoring, render-QA self-repair, and performance feedback loops. Use when the user asks to clip / cut / 切片 / 剪 a long video, podcast, or stream replay into short clips, find highlights / 爆点, stitch segments, export Jianying/CapCut drafts, or hand off cuts to clipforge/dramake. Footage never leaves the machine.
 ---
 
-# HotClip — local AI clipping pipeline
+# HotClip v0.37.0 — Local AI Clipping Pipeline & 10-Tool MCP Server
 
-HotClip（AGPL-3.0 开源）把几小时的直播回放/播客/课程切成可直接发布的竖屏短视频,全程本地运行。You drive the same pipeline the desktop app uses, via a headless CLI (or the bundled MCP server). Everything — ASR, highlight detection, cutting, caption burn-in — runs on this machine; the footage is never uploaded.
+HotClip (AGPL-3.0) turns multi-hour livestream replays, podcasts, and long-form videos into publish-ready vertical shorts, editable Jianying/CapCut drafts, or unified `shot-manifest.json` handoffs — running 100% locally on the user's machine.
 
-## Setup (once)
+> 中文速览：HotClip 本地长视频/直播回放/播客切片管线。零克隆即可通过 `npx -y hotclip-mcp` 接入 10 个可组合 MCP 工具（公网链接/播客抓取、端侧转写、证据检索、AI 爆点检测与风格克隆、多机位播客自动切镜头、一键出片与质检自修复、多段拼接、剪映草稿导出、`shot-manifest.json` 跨仓交接给 `clipforge` / `dramake`、反搬运变形度评分、平台表现反馈闭环）。原片全程不出本机。
 
-1. Repo + deps (skip what already exists):
-   ```bash
-   git clone https://github.com/xixihhhh/hotclip.git && cd hotclip
-   pnpm install   # ffmpeg/ffprobe are bundled npm binaries — nothing else to install
-   ```
-2. LLM config for highlight detection, via env vars (any OpenAI-compatible endpoint):
-   ```bash
-   export HOTCLIP_LLM_BASE_URL=http://localhost:11434/v1   # local Ollama (no key needed)
-   export HOTCLIP_LLM_MODEL=qwen3:8b
-   # cloud endpoints additionally need: export HOTCLIP_LLM_API_KEY=sk-...
-   ```
-   If these are missing, ask the user which LLM endpoint to use — do not guess keys.
-3. First `transcribe`/`clip` run auto-downloads the ASR model (~1GB, CN mirror first). Warn the user it may take a few minutes once.
+## Zero-Clone Setup (Preferred: `npx -y hotclip-mcp`)
 
-## Commands (run from the repo root)
+Register the standalone MCP server without cloning the repo:
 
 ```bash
-pnpm cli transcribe <video>                    # on-device word-level ASR (cached; instant on re-run)
-pnpm cli highlights <video> [--max-clips N] [--reference REF] [--json]   # AI highlight candidates — review before cutting
-pnpm cli clip <video> [--max-clips N] [--reference REF] [--no-vertical] [--no-captions] [--out DIR] [--json]
-                                               # fully managed: transcribe → detect → export + render-QA
+# Claude Code
+claude mcp add hotclip -- npx -y hotclip-mcp
+
+# OpenAI Codex CLI
+codex mcp add hotclip -- npx -y hotclip-mcp
+
+# Print ready-to-paste JSON for Cursor / Claude Desktop, or run diagnostics
+npx -y hotclip-mcp --print-config
+npx -y hotclip-mcp --doctor
 ```
 
-`--reference <video>`: hand in a viral clip to model after — its pacing (duration / speech rate / shot-cut frequency / hook shape) is measured locally and steers candidate selection as a preference (never a hard rule). Use when the user says "切得像这条" / "learn from this clip".
+### LLM Configuration (only required for `detect_highlights` and `clip_video`)
 
-Input: MP4 / MKV / MOV / FLV / TS, or audio-only (podcasts get an auto-generated waveform video). Paths with spaces need quoting.
+Any OpenAI-compatible endpoint works; only transcript text is sent, never video:
 
-## Recommended workflow
+```bash
+export HOTCLIP_LLM_BASE_URL=http://localhost:11434/v1   # local Ollama (no key needed)
+export HOTCLIP_LLM_MODEL=qwen3:8b
+# Cloud endpoints additionally need:
+export HOTCLIP_LLM_API_KEY=sk-...
+```
 
-1. **Review-first (default for interactive sessions)**: run `highlights --json`, show the user the candidates (title / score / hook / recommended), let them pick, then run `clip` — the pipeline re-detects from cache so this is cheap. For "just do it" requests, run `clip` directly.
-2. **Read the output receipt**: the export folder contains one mp4 + cover JPG + `.post.txt` (publish copy) per clip, plus `clips.json` — per-clip evidence chain (`render`: what the pipeline did) and **`qa`: render-QA report** (`status: pass|warn` with issues like black frames, long silences, loudness deviation, duration mismatch, mid-word cuts, and **platform-risk words** in title/copy/captions via a local rule lint — `qa.contentHits` lists each term and where it appeared).
-3. **Self-repair is automatic**: fixable warnings (leading/trailing silence or black frames → edge-trim; loudness deviation → second normalize pass) are repaired and re-checked in one pass; `qa.repair` records what was done (`actions`, `applied`). A repair is only kept when the re-check strictly improves.
-4. **Surface QA warnings**: if any clip still has `qa.status === "warn"`, tell the user which clip and why; content-lint hits mean the copy/captions may be throttled or rejected by 抖音/小红书/视频号 — suggest rewording before publishing. Never silently ship a warned clip.
+If missing when calling `detect_highlights` or `clip_video`, ask the user which endpoint/model to use — never guess API keys. The other 8 tools work without any LLM configuration.
 
-## Hard rules
+First `transcribe_video` / `clip_video` run auto-downloads the on-device ASR model (~1 GB, CN mirror first). Warn the user once that initial model download may take a few minutes.
 
-- **Never guess timestamps.** Cut points come from word-aligned transcription (`highlights` output); do not invent start/end seconds or hand-roll ffmpeg cuts when the pipeline covers it.
-- **Local-first**: do not upload the footage or transcript to any service beyond the user-configured LLM endpoint (which only ever receives transcript text, never media).
-- Exports land next to the source video in `<name>-hotclip/` unless `--out` is given; tell the user the absolute path when done.
+## 10 Composable MCP Tools
 
-## MCP alternative
+1. **`ingest_url`** — Download a public HTTP(S) video, livestream replay, or podcast URL (YouTube, Bilibili, Twitch, X, RSS audio, etc.) into the local workspace via SHA-256-verified `yt-dlp`. Returns `{ filePath, media }`.
+2. **`transcribe_video`** — On-device word-aligned ASR (`sensevoice` / `paraformer` / `fireredasr` / `qwen3`, cached by file fingerprint) or SRT/WebVTT subtitle import. Supports `format: "text" | "json"`.
+3. **`search_evidence`** — Search cached transcript (exact + optional 1-edit `fuzzy` search) and cached visual/OCR notes for keywords, quotes, or on-screen text.
+4. **`detect_highlights`** — Score viral highlight candidates without rendering. Returns timestamps, title, hook, score, reason, `recommended`, and AI review notes. Supports **AI Style Cloner** via `referencePath`.
+5. **`clip_video`** — End-to-end local pipeline: transcribe → detect → 9:16 vertical reframe (including multi-cam podcast speaker auto-switch / face tracking) → karaoke captions → render-QA + automatic self-repair → export MP4 + cover JPG + `.post.txt` + `clips.json`.
+6. **`stitch_segments`** — Cut and concatenate explicit non-contiguous `segments: [{ startSec, endSec }]` from a source video into a single MP4 with 30 ms anti-pop edge fades, optional 9:16 reframe, denoise, and `-14 LUFS` loudness normalization.
+7. **`export_jianying`** — Export multi-segment clips + optional editable text cues (`Title` / `Caption` / `Hook` / `Trans` / `Aigc`) directly into Jianying / CapCut desktop draft folders (`draft_content.json` + `draft_meta_info.json`).
+8. **`export_shot_manifest`** — Serialize clips/segments (with optional `title`, `hook`, `score`, `reason`, `subtitles`) into the unified cross-repo `shot-manifest.json` (`schema_version: "1.0"`, `source_tool: "hotclip"`).
+9. **`score_deformation`** — Compute HotClip's anti-repost transformation score (`0–100`) across 11 edit signals (9:16 reframe, captions, jump-cuts, cold open, title overlay, auto-zoom, BGM, multi-segment stitch, SFX, translation, watermark) and return top upgrades when below `40`.
+10. **`ingest_feedback`** — Import real platform post-performance metrics (CSV/JSON file or inline `metrics` array) into local performance memory so future highlight detection learns what audiences actually watched.
 
-The same pipeline is exposed as a local stdio MCP server (`pnpm mcp`, tools: `clip_video` / `detect_highlights` / `transcribe_video`) — prefer it when the host supports MCP registration; the CLI is equivalent otherwise.
+## Key Capabilities & Composable Workflows
+
+### 1. Review-First Clipping (Default for Interactive Sessions)
+1. If given a public URL or podcast link, call `ingest_url` first to obtain a local `filePath`.
+2. Call `detect_highlights` (optionally passing `referencePath`, `genre`, `clipLength`, `maxClips`). Present candidates (title / timestamps / hook / score / `recommended`) for user approval.
+3. Call `clip_video` (or `stitch_segments` for custom segment assembly) and check `score_deformation` before publishing to avoid platform repost throttling.
+4. For "just do it" requests, call `clip_video` directly.
+
+### 2. AI Style Cloner (`referencePath` / `--reference`)
+Pass a viral reference clip in `referencePath` (MCP) or `--reference <video>` (CLI). HotClip measures its local pacing profile — duration, speech rate, sentence length, shot-cut frequency, and hook shape — and steers candidate selection toward that style as a preference (never a brittle hard rule). Use whenever the user says "cut it like this clip" / "切得像这条".
+
+### 3. Multi-Cam Podcast Auto-Switch & Audio-Only Podcasts
+- Multi-speaker video podcasts automatically track active speakers and frame switches during 9:16 reframing in `clip_video`, keeping faces centered without manual keyframing.
+- Audio-only podcasts (MP3/M4A/WAV or downloaded RSS episodes) automatically receive a waveform video render.
+
+### 4. Cross-Repo Handoff (`shot-manifest.json` → `clipforge` / `dramake`)
+Use `export_shot_manifest` to emit a deterministic `shot-manifest.json` (`schema_version: "1.0"`, `source_tool: "hotclip"`):
+- **HotClip → ClipForge**: hand off curated highlight timestamps, jump-cut segments, and subtitles to `clipforge` for timeline compositing, motion graphics, or Remotion/FFmpeg polish.
+- **HotClip → DraMake**: hand off extracted hooks/scenes and dialogue cues to `dramake` for dramatic storyboard remixing or multi-shot video generation.
+
+### 5. Render-QA & Self-Repair
+Every `clip_video` export writes `clips.json` containing `render` provenance and `qa` (`status: "pass" | "warn"`):
+- Checks black frames, long silences, loudness deviation, duration mismatch, mid-word cuts, and platform-risk words (`qa.contentHits` for Douyin / Xiaohongshu / WeChat Channels / TikTok).
+- Fixable issues (leading/trailing silence or black frames, loudness drift) are automatically repaired and re-verified (`qa.repair`).
+- **Always surface remaining `qa.status === "warn"` items** to the user before shipping.
+
+### 6. Performance Feedback Loop
+After clips are published, call `ingest_feedback` with the platform analytics CSV/JSON export (or inline metrics array). Future `detect_highlights` and `clip_video` calls automatically inject top winners and laggards as trend context.
+
+## CLI Alternative (Inside Monorepo)
+
+```bash
+pnpm cli transcribe <video>
+pnpm cli highlights <video> [--max-clips N] [--reference REF] [--json]
+pnpm cli clip <video> [--max-clips N] [--reference REF] [--no-vertical] [--no-captions] [--out DIR] [--json]
+```
+
+## Hard Rules
+
+- **Never guess timestamps.** Cut boundaries must come from `transcribe_video`, `search_evidence`, or `detect_highlights` — never invent `startSec`/`endSec` or hand-roll raw ffmpeg commands when the MCP tools cover it.
+- **Local-first privacy.** Never upload raw footage or full audio to any third-party service; only transcript text reaches the user's configured LLM endpoint.
+- **Never silently ship warned clips.** Always report `qa.status === "warn"` and `score_deformation.level === "warn"` with concrete fixes.
+- **Report absolute output paths** whenever clips, Jianying drafts, stitched MP4s, or `shot-manifest.json` files are created.
