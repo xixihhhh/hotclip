@@ -75,8 +75,39 @@ jobs:
           compression-level: 0
           retention-days: 3
 
+  mcp-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Bundle standalone MCP server
+        run: pnpm mcp:bundle
+
+      - name: Pack hotclip-mcp tarball
+        run: mkdir -p dist-mcp && (cd packages/hotclip-mcp && npm pack --ignore-scripts --pack-destination ../../dist-mcp)
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installers-mcp
+          path: dist-mcp/hotclip-mcp-*.tgz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
   publish:
-    needs: build
+    needs: [build, mcp-package]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -109,6 +140,7 @@ jobs:
             "assets/latest.yml"
             "assets/latest-mac.yml"
             "assets/latest-linux.yml"
+            "assets/hotclip-mcp-*.tgz"
           )
 
           for pattern in "${required_patterns[@]}"; do

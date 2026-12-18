@@ -3,9 +3,9 @@
   "id": "xixihhhh/hotclip",
   "name": "hotclip",
   "display_name": "HotClip",
-  "version": "0.37.0",
+  "version": "0.38.0",
   "license": "AGPL-3.0-only",
-  "description": "Local-first AI video clipping pipeline and 10-tool MCP server — turn long videos, livestream replays, and podcasts into 9:16 vertical shorts, editable Jianying/CapCut drafts, and cross-repo shot-manifest.json handoffs.",
+  "description": "Local-first AI video clipping pipeline and 12-tool MCP server — turn long videos, livestream replays, and podcasts into 9:16 vertical shorts, editable Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, offline phone-frame review pages, and cross-repo shot-manifest.json handoffs.",
   "homepage": "https://github.com/xixihhhh/hotclip",
   "repository": "https://github.com/xixihhhh/hotclip",
   "skills": [
@@ -18,7 +18,7 @@
     "hotclip": {
       "transport": "stdio",
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.37.0/hotclip-mcp-0.37.0.tgz"],
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.38.0/hotclip-mcp-0.38.0.tgz"],
       "tools": [
         "ingest_url",
         "transcribe_video",
@@ -29,7 +29,9 @@
         "export_jianying",
         "export_shot_manifest",
         "score_deformation",
-        "ingest_feedback"
+        "ingest_feedback",
+        "export_fcpxml",
+        "export_review_page"
       ],
       "env": {
         "HOTCLIP_LLM_BASE_URL": {
@@ -48,7 +50,7 @@
     }
   },
   "interop": {
-    "produces": ["shot-manifest@1.0", "jianying-draft@5.9"],
+    "produces": ["shot-manifest@1.0", "jianying-draft@5.9", "fcpxml@1.10"],
     "compatible_with": ["clipforge", "dramake"]
   },
   "tags": [

@@ -1,7 +1,7 @@
 /**
  * HotClip MCP 协议层(stdio JSON-RPC 2.0,零依赖手写):
  * 「本地 MCP 切片器」——让 Claude / Codex / Cursor / OpenClaw 等 Agent
- * 组合调用 10 个强类型本地视频管线工具,素材全程不出本机。
+ * 组合调用 12 个强类型本地视频管线工具,素材全程不出本机。
  *
  * 实现 MCP 核心面:initialize / tools/list / tools/call / ping。
  * 本文件是纯逻辑(消息进→响应出,工具执行通过注入),可完整单测;
@@ -18,7 +18,7 @@ import { SAFE_ZONE_PLATFORMS } from "../shared/safe-zones";
 export const MCP_PROTOCOL_VERSION = "2024-11-05";
 
 /** HotClip MCP Server 版本号。 */
-export const MCP_SERVER_VERSION = "0.37.0";
+export const MCP_SERVER_VERSION = "0.38.0";
 
 export interface JsonRpcMessage {
   jsonrpc?: string;

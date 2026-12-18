@@ -6,7 +6,7 @@ import { homedir } from "os";
 import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
 
-const VERSION = "0.37.0";
+const VERSION = "0.38.0";
 const RELEASE_TARBALL = `https://github.com/xixihhhh/hotclip/releases/download/v${VERSION}/hotclip-mcp-${VERSION}.tgz`;
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const pkgRoot = resolve(__dirname, "..");
@@ -25,6 +25,8 @@ const TOOLS = [
   "export_shot_manifest",
   "score_deformation",
   "ingest_feedback",
+  "export_fcpxml",
+  "export_review_page",
 ];
 
 function userDataDir() {
@@ -34,7 +36,7 @@ function userDataDir() {
 }
 
 function printHelp() {
-  process.stdout.write(`hotclip-mcp v${VERSION} — Local AI video clipping MCP server (10 composable tools)
+  process.stdout.write(`hotclip-mcp v${VERSION} — Local AI video clipping MCP server (12 composable tools)
 
 Usage:
   hotclip-mcp                 Start MCP server over stdio (default)
@@ -139,7 +141,7 @@ function runDoctor() {
     label: "LLM Env (HOTCLIP_LLM_*)",
     detail: llmOk
       ? `${model} @ ${baseUrl} (apiKey: ${hasKey ? "set" : "unset/local"})`
-      : "not set (required only for detect_highlights & clip_video; other 8 tools work without LLM)",
+      : "not set (required only for detect_highlights & clip_video; other 10 tools work without LLM)",
     fix: llmOk
       ? undefined
       : "Set HOTCLIP_LLM_BASE_URL and HOTCLIP_LLM_MODEL (plus HOTCLIP_LLM_API_KEY for cloud endpoints).",

@@ -35,8 +35,8 @@ const EXPECTED_TOOL_NAMES = [
   "export_review_page",
 ];
 
-describe("HotClip MCP protocol v0.37.0", () => {
-  it("initialize reports protocol version, capabilities, and default server version 0.37.0", async () => {
+describe("HotClip MCP protocol v0.38.0", () => {
+  it("initialize reports protocol version, capabilities, and default server version 0.38.0", async () => {
     const res = await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }, noop);
     expect(res).toEqual({
       jsonrpc: "2.0",
@@ -44,10 +44,10 @@ describe("HotClip MCP protocol v0.37.0", () => {
       result: {
         protocolVersion: MCP_PROTOCOL_VERSION,
         capabilities: { tools: {} },
-        serverInfo: { name: "hotclip", version: "0.37.0" },
+        serverInfo: { name: "hotclip", version: "0.38.0" },
       },
     });
-    expect(MCP_SERVER_VERSION).toBe("0.37.0");
+    expect(MCP_SERVER_VERSION).toBe("0.38.0");
   });
 
   it("notifications do not produce a response", async () => {
@@ -107,7 +107,7 @@ describe("HotClip MCP protocol v0.37.0", () => {
   });
 });
 
-describe("validateToolArgs across all 10 tools", () => {
+describe("validateToolArgs across all 12 tools", () => {
   const toolByName = (name: string) => MCP_TOOLS.find((t) => t.name === name)!;
 
   it("validates ingest_url", () => {
