@@ -8,12 +8,40 @@ updates:
     open-pull-requests-limit: 10
     labels:
       - "dependencies"
+    ignore:
+      - dependency-name: "tar"
+        versions:
+          - ">= 8.0.0"
     groups:
+      react:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
+      tailwindcss:
+        patterns:
+          - "tailwindcss"
+          - "@tailwindcss/vite"
       dev-dependencies:
         dependency-type: "development"
         update-types:
           - "minor"
           - "patch"
+        exclude-patterns:
+          - "@types/react"
+          - "@types/react-dom"
+          - "tailwindcss"
+          - "@tailwindcss/vite"
+
+  - package-ecosystem: "npm"
+    directory: "/packages/hotclip-mcp"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
 
   - package-ecosystem: "github-actions"
     directory: "/"
