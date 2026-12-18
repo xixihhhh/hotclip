@@ -1,6 +1,7 @@
 import { QwenLocalEngine } from "./transcribe/qwen-local";
 import { ParaformerEngine } from "./transcribe/paraformer";
 import { FireRedEngine } from "./transcribe/firered";
+import { ParakeetTdtV3Engine, WhisperTurboEngine } from "./transcribe/sherpa-offline";
 import type { SpeechRunOptions, DetectionOptions } from "../shared/api-types";
 import { parseGenre } from "./genre";
 import { isClipLength, normalizeMaxClips } from "../shared/detection-options";
@@ -94,10 +95,12 @@ export async function transcribeCached(
   const fileStat = { size: s.size, mtimeMs: s.mtimeMs };
   const applied = (t: Transcript): Transcript => applyGlossaryToTranscript(t, glossary ?? []).transcript;
   const engineId = asr.engineId ?? "sensevoice";
-  if (!["sensevoice", "paraformer", "fireredasr", "qwen3"].includes(engineId)) throw new Error("Unknown local ASR engine");
+  if (!["sensevoice", "parakeet-tdt-v3", "whisper-turbo", "paraformer", "fireredasr", "qwen3"].includes(engineId)) throw new Error("Unknown local ASR engine");
   const cached = !asr.restart && engineId !== "qwen3" ? await readTranscriptCache(cacheDir, videoPath, fileStat, engineId) : undefined;
   if (cached) return applied(cached);
   const engine = engineId === "qwen3" ? new QwenLocalEngine(asr.localServiceUrl)
+    : engineId === "parakeet-tdt-v3" ? new ParakeetTdtV3Engine(modelsRoot)
+    : engineId === "whisper-turbo" ? new WhisperTurboEngine(modelsRoot)
     : engineId === "paraformer" ? new ParaformerEngine(modelsRoot)
     : engineId === "fireredasr" ? new FireRedEngine(modelsRoot) : new SenseVoiceEngine(modelsRoot);
   const t = await engine.transcribe(videoPath, { ...asr, signal, cacheDir });

@@ -27,6 +27,11 @@ export interface ModelAsset {
   mirrors: string[];
   /** Directory name the archive extracts to (tar.bz2 top-level folder). */
   extractedDir: string;
+  /**
+   * Earlier extracted directory names still accepted as an installed match so
+   * existing users never re-download after an upstream archive upgrade.
+   */
+  legacyExtractedDirs?: string[];
   /** Approximate size for progress UI. */
   approxBytes: number;
   /**
@@ -45,20 +50,54 @@ export interface ModelAsset {
 }
 
 /**
- * SenseVoice-Small int8 (zh/yue/en/ja/ko ASR, Apache-2.0) via sherpa-onnx.
- * One model covers the MVP language set with per-token timestamps.
+ * SenseVoice-Small int8-only (zh/yue/en/ja/ko ASR, Apache-2.0) via sherpa-onnx.
+ * Upgraded from the legacy fp32+int8 1.05GB archive to the official int8-only
+ * 2025-09-09 release (165.8 MB, 84.2% smaller) while keeping backward detection
+ * of legacy extracted directories so existing installs never re-download.
  */
+export const SENSEVOICE_LEGACY_DIRS = [
+  "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17",
+  "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17",
+] as const;
+
 export const SENSEVOICE_MODEL: ModelAsset = {
-  id: "sensevoice-2024-07-17",
-  url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17.tar.bz2",
+  id: "sensevoice-int8-2025-09-09",
+  url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2",
   mirrors: [
     // gh proxy services commonly reachable from mainland China; tried in order
     "https://ghfast.top/",
     "https://gh-proxy.com/",
   ],
-  extractedDir: "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17",
-  // 实测归档体积(2026-07 本机下载验证):999MB,远大于模型本体——进度条按这个才准。
-  approxBytes: 1_047_870_769,
+  extractedDir: "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09",
+  legacyExtractedDirs: [...SENSEVOICE_LEGACY_DIRS],
+  // Verified upstream GitHub release asset size (asr-models): 165,783,878 B (~158 MiB).
+  approxBytes: 165_783_878,
+};
+
+/**
+ * NVIDIA NeMo Parakeet-TDT-0.6B-v3 int8 (English SOTA + 25 European languages,
+ * CC-BY-4.0) via sherpa-onnx offline transducer (`modelType: "nemo_transducer"`).
+ */
+export const PARAKEET_TDT_V3_MODEL: ModelAsset = {
+  id: "parakeet-tdt-0.6b-v3-int8",
+  url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
+  mirrors: ["https://ghfast.top/", "https://gh-proxy.com/"],
+  extractedDir: "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
+  // Verified upstream GitHub release asset size (asr-models): 488,251,891 B (~466 MiB).
+  approxBytes: 488_251_891,
+};
+
+/**
+ * OpenAI Whisper Large-v3-Turbo int8 (99 languages, MIT) via sherpa-onnx.
+ * Archive extracts `turbo-encoder.int8.onnx`, `turbo-decoder.int8.onnx`, and `turbo-tokens.txt`.
+ */
+export const WHISPER_TURBO_MODEL: ModelAsset = {
+  id: "whisper-turbo-int8",
+  url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-turbo.tar.bz2",
+  mirrors: ["https://ghfast.top/", "https://gh-proxy.com/"],
+  extractedDir: "sherpa-onnx-whisper-turbo",
+  // Verified upstream GitHub release asset size (asr-models): 563,790,207 B (~538 MiB).
+  approxBytes: 563_790_207,
 };
 
 /**
@@ -218,24 +257,42 @@ export function modelDir(modelsRoot: string, asset: ModelAsset): string {
   return join(modelsRoot, asset.extractedDir);
 }
 
-/** True when the model is already present on disk. */
-export async function isModelInstalled(modelsRoot: string, asset: ModelAsset): Promise<boolean> {
-  try {
-    if (asset.singleFile) {
-      const path = join(modelDir(modelsRoot, asset), asset.singleFile);
+/**
+ * Resolve the on-disk directory of an installed model, checking the primary
+ * `extractedDir` first and falling back to any declared `legacyExtractedDirs`.
+ * Returns null when not installed (or when a single-file checksum fails).
+ */
+export async function resolveInstalledModelDir(modelsRoot: string, asset: ModelAsset): Promise<string | null> {
+  const primary = modelDir(modelsRoot, asset);
+  if (asset.singleFile) {
+    try {
+      const path = join(primary, asset.singleFile);
       const s = await stat(path);
-      if (!s.isFile() || s.size <= 0) return false;
+      if (!s.isFile() || s.size <= 0) return null;
       if (asset.sha256) {
         const actual = createHash("sha256").update(await readFile(path)).digest("hex");
-        return actual === asset.sha256.toLowerCase();
+        return actual === asset.sha256.toLowerCase() ? primary : null;
       }
-      return true;
+      return primary;
+    } catch {
+      return null;
     }
-    const s = await stat(modelDir(modelsRoot, asset));
-    return s.isDirectory();
-  } catch {
-    return false;
   }
+  const candidates = [primary, ...(asset.legacyExtractedDirs ?? []).map((dir) => join(modelsRoot, dir))];
+  for (const dir of candidates) {
+    try {
+      const s = await stat(dir);
+      if (s.isDirectory()) return dir;
+    } catch {
+      // candidate absent; try next
+    }
+  }
+  return null;
+}
+
+/** True when the model is already present on disk (including legacy dirs). */
+export async function isModelInstalled(modelsRoot: string, asset: ModelAsset): Promise<boolean> {
+  return (await resolveInstalledModelDir(modelsRoot, asset)) !== null;
 }
 
 /** 每个 URL 的续传重试次数——大文件断流靠 Range 接着下,而不是从零重来。 */
@@ -377,8 +434,9 @@ export async function ensureModel(
   onProgress?: (p: DownloadProgress) => void,
   signal?: AbortSignal
 ): Promise<string> {
+  const existing = await resolveInstalledModelDir(modelsRoot, asset);
+  if (existing) return existing;
   const target = modelDir(modelsRoot, asset);
-  if (await isModelInstalled(modelsRoot, asset)) return target;
   await mkdir(modelsRoot, { recursive: true });
 
   const archivePath = join(modelsRoot, `${asset.id}.download.tar.bz2`);

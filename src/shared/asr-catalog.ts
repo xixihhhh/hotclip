@@ -22,17 +22,37 @@ export interface AsrEngineFacts {
 }
 
 /**
- * Order = display order. The first entry is the zero-config default:
- * smallest download, fully offline, five languages.
+ * Order = display order. The first entry is the zero-config CJK/multi default:
+ * smallest int8 download (~158 MiB), fully offline, five languages.
+ * Parakeet TDT v3 is the English + 25 European languages SOTA tier;
+ * Whisper Large-v3-Turbo covers 99 languages fully locally.
  */
 export const ASR_CATALOG: AsrEngineFacts[] = [
   {
     id: "sensevoice",
     kind: "local",
     langs: ["zh", "yue", "en", "ja", "ko"],
-    sizeMB: 170,
+    sizeMB: 158,
     speed: 3,
     accuracy: 1,
+    uploads: false,
+  },
+  {
+    id: "parakeet-tdt-v3",
+    kind: "local",
+    langs: ["en", "es", "fr", "de", "it", "pt", "nl", "pl", "ru", "uk", "25 EU"],
+    sizeMB: 466,
+    speed: 3,
+    accuracy: 3,
+    uploads: false,
+  },
+  {
+    id: "whisper-turbo",
+    kind: "local",
+    langs: ["99 languages", "en", "zh", "es", "fr", "de", "ja", "ko"],
+    sizeMB: 538,
+    speed: 2,
+    accuracy: 3,
     uploads: false,
   },
   {
@@ -66,3 +86,30 @@ export const ASR_CATALOG: AsrEngineFacts[] = [
     uploads: true,
   },
 ];
+
+export type RecommendedLocalAsrEngine = "sensevoice" | "parakeet-tdt-v3" | "whisper-turbo";
+
+/** CJK language subtags best served by the compact SenseVoice-Small int8 model. */
+const CJK_LANGS = new Set(["zh", "yue", "ja", "ko", "cmn", "wuu"]);
+
+/** Exact 25 languages supported by NVIDIA NeMo Parakeet-TDT-0.6B-v3. */
+const PARAKEET_V3_LANGS = new Set([
+  "bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu",
+  "it", "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk",
+]);
+
+/**
+ * Recommend the best zero-config local ASR engine for a BCP-47 locale or language code:
+ * - English + 25 European languages → `parakeet-tdt-v3` (SOTA accuracy & speed)
+ * - CJK (`zh`, `yue`, `ja`, `ko`) or omitted/empty → `sensevoice` (158 MiB int8 default)
+ * - Other explicit global locales (Arabic, Hindi, Thai, Turkish, Vietnamese, …) → `whisper-turbo` (99 langs)
+ */
+export function recommendLocalAsrEngine(locale?: string | null): RecommendedLocalAsrEngine {
+  const raw = (locale ?? "").trim().toLowerCase();
+  if (!raw || raw === "auto") return "sensevoice";
+  const primary = raw.split(/[-_]/)[0];
+  if (!primary) return "sensevoice";
+  if (CJK_LANGS.has(primary)) return "sensevoice";
+  if (PARAKEET_V3_LANGS.has(primary)) return "parakeet-tdt-v3";
+  return "whisper-turbo";
+}

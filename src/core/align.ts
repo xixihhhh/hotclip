@@ -26,7 +26,7 @@ import {
   PARAFORMER_MODEL,
 } from "./models";
 import { toAnsiSafeDir } from "./win-ansi-path";
-import { loadSherpa, tokensToWords, type SherpaResult } from "./transcribe/sherpa-offline";
+import { loadSherpa, SHERPA_ENABLE_EXTERNAL_BUFFER, tokensToWords, type SherpaResult } from "./transcribe/sherpa-offline";
 import type { AlignmentQualityReport, TranscriptWord } from "../shared/api-types";
 import type { ClipPiece } from "../shared/pieces";
 import { summarizeTimingQuality } from "../shared/transcript-quality";
@@ -208,6 +208,7 @@ export function createClipAligner(
           provider: "cpu",
           debug: 0,
         },
+        enableExternalBuffer: SHERPA_ENABLE_EXTERNAL_BUFFER,
       });
     }
   };

@@ -18,9 +18,9 @@ import { join } from "path";
 import { rm } from "fs/promises";
 import { tmpdir } from "os";
 import { resolveFfmpegPath } from "./binaries";
-import { extractPcmF32le16k, isModelInstalled, modelDir, readF32leSamples, SENSEVOICE_MODEL } from "./models";
+import { extractPcmF32le16k, isModelInstalled, modelDir, readF32leSamples, resolveInstalledModelDir, SENSEVOICE_MODEL } from "./models";
 import { toAnsiSafeDir } from "./win-ansi-path";
-import { loadSherpa, type SherpaResult } from "./transcribe/sherpa-offline";
+import { loadSherpa, SHERPA_ENABLE_EXTERNAL_BUFFER, type SherpaResult } from "./transcribe/sherpa-offline";
 import { planSignalGuidedTimes, type MediaSignals, type TimeRange } from "./signals";
 
 /** 单个扫描窗时长(SenseVoice 是整段分类,太短没上下文、太长会被中性稀释)。 */
@@ -177,7 +177,8 @@ export class VoiceTagger {
   async init(): Promise<void> {
     const sh = loadSherpa();
     // 模型文件由原生层自己打开(ANSI):Windows 中文路径先转 8.3 短路径(issue #4)
-    const dir = await toAnsiSafeDir(modelDir(this.modelsRoot, SENSEVOICE_MODEL));
+    const installedDir = (await resolveInstalledModelDir(this.modelsRoot, SENSEVOICE_MODEL)) ?? modelDir(this.modelsRoot, SENSEVOICE_MODEL);
+    const dir = await toAnsiSafeDir(installedDir);
     this.recognizer = new sh.OfflineRecognizer({
       featConfig: { sampleRate: 16000, featureDim: 80 },
       modelConfig: {
@@ -187,6 +188,7 @@ export class VoiceTagger {
         provider: "cpu",
         debug: 0,
       },
+      enableExternalBuffer: SHERPA_ENABLE_EXTERNAL_BUFFER,
     });
   }
 
