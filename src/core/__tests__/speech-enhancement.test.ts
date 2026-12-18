@@ -34,14 +34,17 @@ describe("speech enhancement PCM helpers", () => {
     const samples = new Float32Array(31 * 48_000);
     samples.fill(0.25);
     let calls = 0;
+    const externalBufferFlags: Array<boolean | undefined> = [];
     const output = enhancePcmChannel(samples, {
       sampleRate: 48_000,
-      run: ({ samples: chunk, sampleRate }) => {
+      run: ({ samples: chunk, sampleRate, enableExternalBuffer }) => {
         calls += 1;
+        externalBufferFlags.push(enableExternalBuffer);
         return { samples: new Float32Array(chunk.length).fill(calls), sampleRate };
       },
     });
     expect(calls).toBe(2);
+    expect(externalBufferFlags).toEqual([false, false]);
     expect(output).toHaveLength(samples.length);
     expect(output[0]).toBe(1);
     expect(output[30 * 48_000 - 1]).toBe(1);

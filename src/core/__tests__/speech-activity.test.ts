@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   assessSpeechActivity,
+  drainVadSpans,
   hasSpeechInRange,
   normalizeSpeechSpans,
   refineSpeechBoundaries,
@@ -68,5 +69,25 @@ describe("speech activity evidence", () => {
     expect(speechActivityRangeSupported(0, 180)).toBe(true);
     expect(speechActivityRangeSupported(0, 180.01)).toBe(false);
     expect(speechActivityRangeSupported(3, 3)).toBe(false);
+  });
+
+  it("drains VAD segments with external buffers disabled for Electron V8 safety", () => {
+    const flags: Array<boolean | undefined> = [];
+    const queue = [{ start: 16_000, samples: new Float32Array(8_000) }];
+    const spans = drainVadSpans(
+      {
+        isEmpty: () => queue.length === 0,
+        front: (enableExternalBuffer) => {
+          flags.push(enableExternalBuffer);
+          return queue[0];
+        },
+        pop: () => {
+          queue.shift();
+        },
+      },
+      10
+    );
+    expect(flags).toEqual([false]);
+    expect(spans).toEqual([{ startSec: 11, endSec: 11.5 }]);
   });
 });
