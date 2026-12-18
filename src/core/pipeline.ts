@@ -25,6 +25,8 @@ import type { PerformanceEntry } from "./performance-memory";
 import { collectEmotionSignal } from "./emotion";
 import { collectDanmakuSignal } from "./danmaku";
 import { collectVoiceEmotionSignal } from "./voice-emotion";
+import { discoverInfoJsonSidecar } from "./url-import";
+import { youtubeHeatmapPeaks } from "./signals";
 import { exportClips, sanitizeFilename, type ExportedClip } from "./export";
 import { sliceWords } from "./subtitle";
 import { wordsInPieces } from "../shared/pieces";
@@ -162,9 +164,24 @@ export async function detectForPipeline(
   // 主证据。它只是读个文件,先于贵信号采集:弹幕峰值(观众逐秒投的票)要
   // 参与引导表情/语音情绪的采样预算,笑声和表情最该去观众炸锅的地方找
   const danmaku = await collectDanmakuSignal(videoPath, transcript.durationSec);
-  const guided = danmaku
-    ? { loudPeaks: [], cutDense: [], ...signals, danmakuPeaks: danmaku.danmakuPeaks }
-    : signals;
+  // Signal #10 (fail-open): discover yt-dlp `.info.json` sidecar for YouTube Most-Replayed
+  // heatmap & chapters so audience replay peaks guide sampling & highlight scoring.
+  const ytMeta = await discoverInfoJsonSidecar(videoPath).catch(() => null);
+  const ytHeatmapPeaks = ytMeta?.heatmap
+    ? youtubeHeatmapPeaks(ytMeta.heatmap, transcript.durationSec)
+    : [];
+  const guided =
+    danmaku || ytHeatmapPeaks.length > 0 || (ytMeta?.chapters && ytMeta.chapters.length > 0)
+      ? {
+          loudPeaks: [],
+          cutDense: [],
+          ...signals,
+          ...(danmaku ? { danmakuPeaks: danmaku.danmakuPeaks } : {}),
+          ...(ytMeta?.heatmap ? { heatmapSamples: ytMeta.heatmap } : {}),
+          ...(ytHeatmapPeaks.length > 0 ? { heatmapPeaks: ytHeatmapPeaks } : {}),
+          ...(ytMeta?.chapters && ytMeta.chapters.length > 0 ? { chapters: ytMeta.chapters } : {}),
+        }
+      : signals;
   const emotion = await collectEmotionSignal({
     videoPath,
     durationSec: transcript.durationSec,
