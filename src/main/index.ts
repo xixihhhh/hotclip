@@ -177,9 +177,18 @@ async function serveMedia(request: Request): Promise<Response> {
   const nodeStream = createReadStream(filePath, { start: range.start, end: range.end });
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
-      nodeStream.on("data", (chunk) => controller.enqueue(chunk as Uint8Array));
+      nodeStream.on("data", (chunk) => {
+        controller.enqueue(chunk as Uint8Array);
+        // 背压：消费方(Chromium 的 <video>)读得慢时暂停磁盘流。
+        // 否则流泪式读盘会把整个开放式 Range(byte=0- 即整个 GB 级源文件)
+        // 全部堆进 ReadableStream 内部队列，几个 GB 的预览直接卡死主进程。
+        if (controller.desiredSize !== null && controller.desiredSize <= 0) nodeStream.pause();
+      });
       nodeStream.on("end", () => controller.close());
       nodeStream.on("error", (err) => controller.error(err));
+    },
+    pull() {
+      nodeStream.resume();
     },
     cancel() {
       nodeStream.destroy();
