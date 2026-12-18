@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { computeJumpCut, mergeShortCuts } from "../gaps";
-import { buildJumpCutArgs } from "../cut";
+import { computeJumpCut, mergeShortCuts, guardExcludedRanges, EXCLUDED_GUARD_PAD_SEC } from "../gaps";
+import { buildJumpCutArgs, resolveKeptSegments } from "../cut";
 import type { PeakTrack } from "../audio-peaks";
 import type { TranscriptWord } from "../../shared/api-types";
 
@@ -153,5 +153,66 @@ describe("buildJumpCutArgs", () => {
     });
     const fc = args[args.indexOf("-filter_complex") + 1];
     expect(fc).toMatch(/\[vc\]crop=.*scale=1080:1920.*subtitles=filename='\/tmp\/a\.ass'\[vout\]/);
+  });
+});
+
+describe("text-based cutting integration (excludedRanges + VAD/word-edge guard)", () => {
+  it("guards excluded cut edges so adjacent kept words are never clipped", () => {
+    const keptWords = [
+      w("Hello", 1.0, 1.4),
+      w("world", 2.0, 2.5),
+    ];
+    // Raw struck-through span touches both kept words directly [1.4, 2.0]
+    const guarded = guardExcludedRanges([{ startSec: 1.4, endSec: 2.0 }], keptWords);
+    expect(guarded).toHaveLength(1);
+    expect(guarded[0].startSec).toBeCloseTo(1.4 + EXCLUDED_GUARD_PAD_SEC, 5);
+    expect(guarded[0].endSec).toBeCloseTo(2.0 - EXCLUDED_GUARD_PAD_SEC, 5);
+  });
+
+  it("respects VAD phoneme tails when guarding text-cut edges", () => {
+    const keptWords = [
+      w("First", 1.0, 1.4),
+      w("Next", 2.5, 3.0),
+    ];
+    // VAD shows "First" actually decays at 1.48 and "Next" starts at 2.43
+    const guarded = guardExcludedRanges([{ startSec: 1.4, endSec: 2.5 }], keptWords, {
+      speechSpans: [
+        { startSec: 0.98, endSec: 1.48 },
+        { startSec: 2.43, endSec: 3.02 },
+      ],
+    });
+    expect(guarded).toHaveLength(1);
+    expect(guarded[0].startSec).toBeGreaterThanOrEqual(1.5);
+    expect(guarded[0].endSec).toBeLessThanOrEqual(2.41);
+  });
+
+  it("computeJumpCut removes excludedRanges and drops struck-through words from output captions", () => {
+    const words: TranscriptWord[] = [
+      w("Keep", 10.0, 10.5),
+      w("one", 10.5, 11.0),
+      { ...w("delete", 11.2, 12.0), excluded: true },
+      { ...w("this", 12.0, 12.8), excluded: true },
+      w("Keep", 13.0, 13.5),
+      w("two", 13.5, 14.0),
+    ];
+    const plan = computeJumpCut(words, 10.0, 14.2, { gapThresholdSec: Infinity });
+    expect(plan.segments).toHaveLength(2);
+    expect(plan.segments[0].endSec).toBeGreaterThanOrEqual(11.0 + EXCLUDED_GUARD_PAD_SEC);
+    expect(plan.segments[1].startSec).toBeLessThanOrEqual(13.0 - EXCLUDED_GUARD_PAD_SEC);
+    expect(plan.words.map((x) => x.text)).toEqual(["Keep", "one", "Keep", "two"]);
+    expect(plan.breaks).toHaveLength(1);
+    expect(plan.removedSec).toBeGreaterThan(1.4);
+  });
+
+  it("resolveKeptSegments cleanly splits a clip range around excludedRanges", () => {
+    const kept = resolveKeptSegments(10, 20, [
+      { startSec: 12, endSec: 14 },
+      { startSec: 17, endSec: 18 },
+    ]);
+    expect(kept).toEqual([
+      { startSec: 10, endSec: 12 },
+      { startSec: 14, endSec: 17 },
+      { startSec: 18, endSec: 20 },
+    ]);
   });
 });

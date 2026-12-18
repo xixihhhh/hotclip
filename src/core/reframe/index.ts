@@ -19,6 +19,8 @@ const execFileAsync = promisify(execFile);
 
 /** Detection sampling rate inside the clip. */
 const SAMPLE_FPS = 3;
+/** Aspect-ratio ceiling (width / height) for Vertical Live Passthrough (e.g. 9:16 = 0.5625, 3:5 = 0.60). */
+export const PORTRAIT_PASSTHROUGH_MAX_ASPECT = 0.65;
 
 export interface CropPlan {
   /** sendcmd keyframes (clip-relative time, crop-left-edge px). */
@@ -28,6 +30,12 @@ export interface CropPlan {
   cropY: number;
   /** First keyframe x — the crop's initial position. */
   x0: number;
+  /**
+   * True when source media is already portrait (`width / height <= 0.65`, e.g.,
+   * 9:16 vertical livestreams / Shorts), so face-tracking crop/panning was
+   * short-circuited to preserve full frame geometry.
+   */
+  passthrough?: boolean;
   /** Machine-readable composition receipt for this source range. */
   composition: CropPlanningStats;
   /** Sampled face visibility against the exact planned crop trajectory. */
@@ -35,6 +43,51 @@ export interface CropPlan {
 }
 
 export { renderSendcmd, renderCropXExpr };
+
+/** Detect whether source dimensions are already vertical/portrait (`width / height <= maxAspect`). */
+export function isPortraitSource(
+  width: number,
+  height: number,
+  maxAspect = PORTRAIT_PASSTHROUGH_MAX_ASPECT
+): boolean {
+  return Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0 && width / height <= maxAspect;
+}
+
+/**
+ * Build a zero-inference passthrough `CropPlan` for already-portrait media
+ * (`width / height <= 0.65`). Preserves full frame width (and full height
+ * unless an explicit `uiCrop` trim is active) with zero horizontal panning.
+ */
+export function buildPortraitPassthroughCropPlan(
+  width: number,
+  height: number,
+  uiCrop?: { topFrac: number; bottomFrac: number }
+): CropPlan | null {
+  if (!isPortraitSource(width, height)) return null;
+  const top = Math.max(0, Math.min(0.4, uiCrop?.topFrac ?? 0));
+  const bottom = Math.max(0, Math.min(0.4, uiCrop?.bottomFrac ?? 0));
+  const cropW = Math.max(2, Math.floor(width / 2) * 2);
+  const cropY = Math.round((height * top) / 2) * 2;
+  const cropBottom = Math.round((height * bottom) / 2) * 2;
+  const cropH = Math.max(2, Math.floor(Math.max(height * 0.2, height - cropY - cropBottom) / 2) * 2);
+  return {
+    keyframes: [{ t: 0, x: 0, hold: true }],
+    cropW,
+    cropH,
+    cropY,
+    x0: 0,
+    passthrough: true,
+    composition: {
+      totalShots: 1,
+      lockedShots: 1,
+      groupLockedShots: 0,
+      trackedShots: 0,
+      recoveryShots: 0,
+      centeredShots: 0,
+    },
+    coverageSamples: [],
+  };
+}
 
 /**
  * Build a face-tracking crop plan for one clip. `uiCrop` fractions (when the
@@ -51,6 +104,11 @@ export async function generateCropPlan(
 ): Promise<CropPlan | null> {
   const info = await probeMedia(inputPath);
   if (!info.hasVideo || info.width <= 0 || info.height <= 0) return null;
+  // Vertical Live Passthrough: already-portrait sources skip face-tracking crop/panning
+  // completely and preserve full frame geometry.
+  if (isPortraitSource(info.width, info.height)) {
+    return buildPortraitPassthroughCropPlan(info.width, info.height, uiCrop);
+  }
   const analysis = providedAnalysis ?? {
     videoStreamIndex: info.videoStreamIndex,
     color: planColorRender(info),

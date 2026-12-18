@@ -94,8 +94,10 @@ export interface CutOptions {
   /**
    * Face-tracking reframe: crop x follows a piecewise-linear expression in t.
    * Replaces uiCrop+vertical (their geometry is folded into the plan).
+   * When `passthrough` is true (already-portrait source, width/height <= 0.65),
+   * full frame geometry is preserved without horizontal panning or cropping.
    */
-  trackPlan?: { cropXExpr: string; cropW: number; cropH: number; cropY: number };
+  trackPlan?: { cropXExpr: string; cropW: number; cropH: number; cropY: number; passthrough?: boolean };
   /** Reframe to 9:16 vertical (center crop → 1080×1920). Requires re-encode. */
   vertical?: boolean;
   gameCamera?: CameraRegion;
@@ -250,8 +252,23 @@ export function buildVideoFilters(options: CutOptions): string[] {
   const toVertical = zoom ? [zoom, "setsar=1"] : ["scale=1080:1920:flags=lanczos", "setsar=1"];
   if (options.trackPlan) {
     const p = options.trackPlan;
-    filters.push(`crop=w=${p.cropW}:h=${p.cropH}:x='${p.cropXExpr}':y=${p.cropY}`);
-    filters.push(...toVertical);
+    if (p.passthrough) {
+      if (p.cropY > 0) {
+        filters.push(`crop=w=${p.cropW}:h=${p.cropH}:x=0:y=${p.cropY}`);
+      }
+      if (zoom) {
+        filters.push(zoom, "setsar=1");
+      } else if (p.cropW !== 1080 || p.cropH !== 1920 || p.cropY > 0) {
+        filters.push(
+          "scale=1080:1920:force_original_aspect_ratio=decrease:flags=lanczos",
+          "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black",
+          "setsar=1"
+        );
+      }
+    } else {
+      filters.push(`crop=w=${p.cropW}:h=${p.cropH}:x='${p.cropXExpr}':y=${p.cropY}`);
+      filters.push(...toVertical);
+    }
     if (enhance) filters.push(enhance);
     if (options.subtitlePath) {
       const fonts = options.fontsDir ? `:fontsdir='${escapeFilterPath(options.fontsDir)}'` : "";
@@ -285,6 +302,35 @@ export function buildVideoFilters(options: CutOptions): string[] {
     filters.push(`subtitles=filename='${escapeFilterPath(options.subtitlePath)}'${fonts}`);
   }
   return filters;
+}
+
+/** Subtract text-cut exclusion ranges from a [startSec, endSec] span to produce kept segments. */
+export function resolveKeptSegments(
+  startSec: number,
+  endSec: number,
+  excludedRanges?: Array<{ startSec: number; endSec: number }>,
+  minKeepSec = 0.12
+): Array<{ startSec: number; endSec: number }> {
+  if (!(endSec > startSec)) return [];
+  const base = [{ startSec: Math.max(0, startSec), endSec }];
+  if (!excludedRanges || excludedRanges.length === 0) return base;
+  const sorted = excludedRanges
+    .filter((r) => Number.isFinite(r.startSec) && Number.isFinite(r.endSec) && r.endSec > r.startSec)
+    .sort((a, b) => a.startSec - b.startSec || a.endSec - b.endSec);
+  let pieces = base;
+  for (const span of sorted) {
+    const next: Array<{ startSec: number; endSec: number }> = [];
+    for (const p of pieces) {
+      if (span.endSec <= p.startSec || span.startSec >= p.endSec) {
+        next.push(p);
+        continue;
+      }
+      if (span.startSec > p.startSec) next.push({ startSec: p.startSec, endSec: span.startSec });
+      if (span.endSec < p.endSec) next.push({ startSec: span.endSec, endSec: p.endSec });
+    }
+    pieces = next;
+  }
+  return pieces.filter((p) => p.endSec - p.startSec >= minKeepSec);
 }
 
 /** Build the ffmpeg argument list for one cut. Pure — no I/O. */

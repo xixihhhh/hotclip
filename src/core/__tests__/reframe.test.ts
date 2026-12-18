@@ -12,7 +12,14 @@ import {
   renderCropXExpr,
   type FaceSample,
 } from "../reframe/track";
-import { mapToOutputTime, remapCropKeyframes } from "../reframe";
+import {
+  mapToOutputTime,
+  remapCropKeyframes,
+  isPortraitSource,
+  buildPortraitPassthroughCropPlan,
+  PORTRAIT_PASSTHROUGH_MAX_ASPECT,
+} from "../reframe";
+import { buildVideoFilters } from "../cut";
 import { decodeYunet, pickMainFace, YUNET_INPUT, type FaceBox } from "../reframe/yunet";
 
 function samplesOf(cxs: Array<number | null>, fps = 3): FaceSample[] {
@@ -249,5 +256,57 @@ describe("pickMainFace continuity", () => {
   it("no previous → biggest face; empty → null", () => {
     expect(pickMainFace([box(50, 80), box(300, 120)], null)!.x).toBe(300);
     expect(pickMainFace([], null)).toBeNull();
+  });
+});
+
+describe("Vertical Live Passthrough (already-portrait sources)", () => {
+  it("detects portrait sources at or below the 0.65 aspect threshold", () => {
+    expect(PORTRAIT_PASSTHROUGH_MAX_ASPECT).toBe(0.65);
+    expect(isPortraitSource(1080, 1920)).toBe(true); // 9:16 = 0.5625
+    expect(isPortraitSource(720, 1280)).toBe(true); // 9:16
+    expect(isPortraitSource(1080, 1800)).toBe(true); // 0.60 <= 0.65
+    expect(isPortraitSource(650, 1000)).toBe(true); // 0.65 boundary
+    expect(isPortraitSource(1080, 1350)).toBe(false); // 4:5 = 0.80 > 0.65
+    expect(isPortraitSource(1920, 1080)).toBe(false); // 16:9 landscape
+    expect(isPortraitSource(0, 1920)).toBe(false);
+  });
+
+  it("builds a zero-panning passthrough CropPlan preserving full frame geometry", () => {
+    const plan = buildPortraitPassthroughCropPlan(1080, 1920)!;
+    expect(plan).not.toBeNull();
+    expect(plan.passthrough).toBe(true);
+    expect(plan.cropW).toBe(1080);
+    expect(plan.cropH).toBe(1920);
+    expect(plan.cropY).toBe(0);
+    expect(plan.x0).toBe(0);
+    expect(plan.keyframes).toEqual([{ t: 0, x: 0, hold: true }]);
+    expect(plan.composition).toMatchObject({ totalShots: 1, lockedShots: 1, trackedShots: 0 });
+    expect(plan.coverageSamples).toEqual([]);
+
+    // Honors optional uiCrop vertical trim while keeping full frame width
+    const trimmed = buildPortraitPassthroughCropPlan(1080, 1920, { topFrac: 0.05, bottomFrac: 0.05 })!;
+    expect(trimmed.passthrough).toBe(true);
+    expect(trimmed.cropW).toBe(1080);
+    expect(trimmed.cropY).toBe(96);
+    expect(trimmed.cropH).toBe(1728);
+
+    // Landscape returns null
+    expect(buildPortraitPassthroughCropPlan(1920, 1080)).toBeNull();
+  });
+
+  it("buildVideoFilters preserves full geometry for passthrough trackPlan without horizontal crop", () => {
+    // Exact 1080x1920 passthrough with no uiCrop → zero crop/scale filters!
+    const exactFilters = buildVideoFilters({
+      trackPlan: { cropXExpr: "0", cropW: 1080, cropH: 1920, cropY: 0, passthrough: true },
+    });
+    expect(exactFilters).toEqual([]);
+
+    // 720x1280 portrait passthrough scales cleanly preserving aspect ratio, never cropping horizontally
+    const scaledFilters = buildVideoFilters({
+      trackPlan: { cropXExpr: "0", cropW: 720, cropH: 1280, cropY: 0, passthrough: true },
+    });
+    expect(scaledFilters.join(",")).not.toContain("crop=");
+    expect(scaledFilters.join(",")).toContain("force_original_aspect_ratio=decrease");
+    expect(scaledFilters.join(",")).toContain("pad=1080:1920");
   });
 });
