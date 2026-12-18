@@ -18,7 +18,7 @@
     "hotclip": {
       "transport": "stdio",
       "command": "npx",
-      "args": ["-y", "hotclip-mcp"],
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.37.0/hotclip-mcp-0.37.0.tgz"],
       "tools": [
         "ingest_url",
         "transcribe_video",

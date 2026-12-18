@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
 
 const VERSION = "0.37.0";
+const RELEASE_TARBALL = `https://github.com/xixihhhh/hotclip/releases/download/v${VERSION}/hotclip-mcp-${VERSION}.tgz`;
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const pkgRoot = resolve(__dirname, "..");
 const bundlePath = join(pkgRoot, "dist", "server.cjs");
@@ -50,9 +51,9 @@ Environment variables (only required for detect_highlights & clip_video):
   HOTCLIP_LLM_MODEL           Model name (e.g. qwen3:8b, gpt-4.1-mini)
   HOTCLIP_LLM_API_KEY         API key (optional for local Ollama)
 
-Quick install:
-  claude mcp add hotclip -- npx -y hotclip-mcp
-  codex mcp add hotclip -- npx -y hotclip-mcp
+Quick install (zero-clone via GitHub Release tarball; \`npx -y hotclip-mcp\` once published to npm):
+  claude mcp add hotclip -- npx -y ${RELEASE_TARBALL}
+  codex mcp add hotclip -- npx -y ${RELEASE_TARBALL}
 `);
 }
 
@@ -61,7 +62,7 @@ function printConfig() {
     mcpServers: {
       hotclip: {
         command: "npx",
-        args: ["-y", "hotclip-mcp"],
+        args: ["-y", RELEASE_TARBALL],
         env: {
           HOTCLIP_LLM_BASE_URL: process.env.HOTCLIP_LLM_BASE_URL || "http://localhost:11434/v1",
           HOTCLIP_LLM_MODEL: process.env.HOTCLIP_LLM_MODEL || "qwen3:8b",
@@ -70,8 +71,8 @@ function printConfig() {
       },
     },
     quickCommands: {
-      claudeCode: "claude mcp add hotclip -- npx -y hotclip-mcp",
-      codex: "codex mcp add hotclip -- npx -y hotclip-mcp",
+      claudeCode: `claude mcp add hotclip -- npx -y ${RELEASE_TARBALL}`,
+      codex: `codex mcp add hotclip -- npx -y ${RELEASE_TARBALL}`,
       cursor: "Paste mcpServers.hotclip into ~/.cursor/mcp.json",
       claudeDesktop: "Paste mcpServers.hotclip into claude_desktop_config.json",
     },

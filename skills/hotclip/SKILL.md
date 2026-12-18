@@ -10,20 +10,20 @@ HotClip (AGPL-3.0) turns multi-hour livestream replays, podcasts, and long-form 
 
 > 中文速览：HotClip 本地长视频/直播回放/播客切片管线。零克隆即可通过 `npx -y hotclip-mcp` 接入 10 个可组合 MCP 工具（公网链接/播客抓取、端侧转写、证据检索、AI 爆点检测与风格克隆、多机位播客自动切镜头、一键出片与质检自修复、多段拼接、剪映草稿导出、`shot-manifest.json` 跨仓交接给 `clipforge` / `dramake`、反搬运变形度评分、平台表现反馈闭环）。原片全程不出本机。
 
-## Zero-Clone Setup (Preferred: `npx -y hotclip-mcp`)
+## Zero-Clone Setup (Preferred: GitHub Release Tarball)
 
-Register the standalone MCP server without cloning the repo:
+Register the standalone MCP server without cloning the repo (once `hotclip-mcp` is published to npm, you can shorten the URL to `npx -y hotclip-mcp`):
 
 ```bash
 # Claude Code
-claude mcp add hotclip -- npx -y hotclip-mcp
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.37.0/hotclip-mcp-0.37.0.tgz
 
 # OpenAI Codex CLI
-codex mcp add hotclip -- npx -y hotclip-mcp
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.37.0/hotclip-mcp-0.37.0.tgz
 
 # Print ready-to-paste JSON for Cursor / Claude Desktop, or run diagnostics
-npx -y hotclip-mcp --print-config
-npx -y hotclip-mcp --doctor
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.37.0/hotclip-mcp-0.37.0.tgz --print-config
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.37.0/hotclip-mcp-0.37.0.tgz --doctor
 ```
 
 ### LLM Configuration (only required for `detect_highlights` and `clip_video`)
