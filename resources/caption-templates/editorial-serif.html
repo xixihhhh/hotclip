@@ -1,0 +1,119 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  #stage { position: absolute; inset: 0; }
+  #line {
+    position: absolute;
+    left: 50%;
+    width: 86%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+    gap: 0.2em;
+    font-family: "Playfair Display", "Georgia", "Songti SC", "Noto Serif SC", "STSong", serif;
+    font-weight: 600;
+    line-height: 1.28;
+    letter-spacing: 0.02em;
+    text-shadow: 0 0.08em 0.36em rgba(0, 0, 0, 0.85), 0 0.02em 0.08em rgba(0, 0, 0, 0.92);
+  }
+  .word {
+    display: inline-block;
+    color: rgba(250, 247, 240, 0.72);
+    white-space: nowrap;
+    will-change: transform, opacity;
+  }
+  .word.spoken { color: #faf7f0; }
+  .word.active {
+    color: #ffffff;
+  }
+  .word.kw {
+    font-style: italic;
+    font-weight: 700;
+    color: var(--hl2, #ffd34d);
+    text-shadow: 0 0.06em 0.28em rgba(0, 0, 0, 0.9), 0 0 0.24em rgba(255, 211, 77, 0.35);
+  }
+</style>
+</head>
+<body>
+<div id="stage"><div id="line"></div></div>
+<script>
+/**
+ * Editorial Serif — magazine-grade serif typography with smooth rise-in and
+ * italic emphasis word pop. Deterministic from tMs.
+ */
+(function () {
+  "use strict";
+  var payload = null;
+  var lineEl = document.getElementById("line");
+  var currentLine = -1;
+  var wordEls = [];
+  var RISE_MS = 230;
+
+  function easeOutCubic(x) {
+    return 1 - Math.pow(1 - x, 3);
+  }
+
+  function buildLine(line) {
+    lineEl.innerHTML = "";
+    wordEls = line.words.map(function (w) {
+      var el = document.createElement("span");
+      el.className = "word" + (w.keyword ? " kw" : "");
+      el.textContent = w.text;
+      lineEl.appendChild(el);
+      return el;
+    });
+  }
+
+  window.__hotclip_load = function (data) {
+    payload = data;
+    if (data.highlightColor) {
+      document.documentElement.style.setProperty("--hl", data.highlightColor);
+      document.documentElement.style.setProperty("--hl2", data.highlightColor2 || data.highlightColor);
+    }
+    lineEl.style.top = data.height * data.baselineFrac + "px";
+    lineEl.style.fontSize = Math.round(data.fontSize * 0.96) + "px";
+    currentLine = -1;
+    document.title = "loaded";
+  };
+
+  window.__hotclip_seek = function (tMs) {
+    if (!payload) return;
+    var idx = -1;
+    for (var i = 0; i < payload.lines.length; i++) {
+      var L = payload.lines[i];
+      if (tMs >= L.startMs && tMs < L.endMs) { idx = i; break; }
+    }
+    if (idx !== currentLine) {
+      currentLine = idx;
+      if (idx >= 0) buildLine(payload.lines[idx]);
+      else lineEl.innerHTML = "";
+    }
+    if (idx < 0) return;
+    var line = payload.lines[idx];
+    for (var j = 0; j < line.words.length; j++) {
+      var w = line.words[j];
+      var el = wordEls[j];
+      if (!el) continue;
+      var active = tMs >= w.startMs && tMs < Math.max(w.endMs, w.startMs + 90);
+      var spoken = tMs >= w.startMs;
+      el.className = "word" + (w.keyword ? " kw" : "") + (spoken ? " spoken" : "") + (active ? " active" : "");
+      if (!spoken) {
+        el.style.opacity = "0.55";
+        el.style.transform = "translateY(6px)";
+      } else {
+        var p = easeOutCubic(Math.min(1, (tMs - w.startMs) / RISE_MS));
+        var scale = w.keyword && active ? 1.1 : active ? 1.04 : 1;
+        el.style.opacity = String((0.55 + 0.45 * p).toFixed(4));
+        el.style.transform = "translateY(" + ((1 - p) * 6).toFixed(2) + "px) scale(" + scale.toFixed(4) + ")";
+      }
+    }
+  };
+})();
+</script>
+</body>
+</html>

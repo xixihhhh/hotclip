@@ -13,8 +13,17 @@ import { useSchemes, BUILTIN_SCHEMES, matchesScheme } from "../../stores/scheme-
 import { PLATFORM_SPECS } from "../../../../shared/platform-specs";
 import { ModalShell, Segmented, SwitchRow } from "../ui";
 import type { CaptionStyleChoice } from "../../../../shared/api-types";
+import { WEB_CAPTION_STYLE_IDS, WEB_CAPTION_TEMPLATES } from "../../../../shared/caption-templates";
 
-const CAPTION_ORDER: CaptionStyleChoice[] = ["keyword", "pop", "bubble", "hormozi", "minimal", "karaoke", "none"];
+const CAPTION_ORDER: CaptionStyleChoice[] = [
+  "keyword",
+  "pop",
+  "hormozi",
+  "minimal",
+  "karaoke",
+  ...WEB_CAPTION_STYLE_IDS,
+  "none",
+];
 const CAPTION_KEY: Record<CaptionStyleChoice, string> = {
   none: "captionNone",
   karaoke: "captionKaraoke",
@@ -22,7 +31,10 @@ const CAPTION_KEY: Record<CaptionStyleChoice, string> = {
   pop: "captionPop",
   hormozi: "captionHormozi",
   minimal: "captionMinimal",
-  bubble: "captionBubble",
+  ...(Object.fromEntries(WEB_CAPTION_TEMPLATES.map((tpl) => [tpl.id, tpl.i18nKey])) as Record<
+    (typeof WEB_CAPTION_STYLE_IDS)[number],
+    string
+  >),
 };
 
 const PANELS = [

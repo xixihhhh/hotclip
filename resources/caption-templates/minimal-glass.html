@@ -1,0 +1,136 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  #stage { position: absolute; inset: 0; }
+  #glass-pill {
+    position: absolute;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    max-width: 88%;
+    padding: 0.34em 0.68em;
+    border-radius: 0.62em;
+    background: linear-gradient(135deg, rgba(20, 24, 34, 0.56) 0%, rgba(12, 15, 22, 0.44) 100%);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    border: 1.5px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 0.24em 0.9em rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Source Han Sans SC", "PingFang SC", sans-serif;
+    will-change: transform, opacity;
+  }
+  #line {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.18em;
+    font-weight: 600;
+    line-height: 1.28;
+    letter-spacing: 0.015em;
+  }
+  .word {
+    display: inline-block;
+    color: rgba(255, 255, 255, 0.6);
+    white-space: nowrap;
+    will-change: transform, opacity;
+  }
+  .word.spoken { color: rgba(255, 255, 255, 0.96); }
+  .word.active {
+    color: #ffffff;
+    text-shadow: 0 0 0.35em var(--hl, #ff6e0d);
+  }
+  .word.kw {
+    color: var(--hl2, #ffd34d);
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="glass-pill" style="opacity:0"><div id="line"></div></div>
+</div>
+<script>
+/**
+ * Minimal Glass — frosted translucent glassmorphic pill with refined typography
+ * and calm micro-glide word entry. Deterministic from tMs.
+ */
+(function () {
+  "use strict";
+  var payload = null;
+  var pillEl = document.getElementById("glass-pill");
+  var lineEl = document.getElementById("line");
+  var currentLine = -1;
+  var wordEls = [];
+  var ENTER_MS = 220;
+  var WORD_MS = 170;
+
+  function easeOutQuart(x) {
+    return 1 - Math.pow(1 - x, 4);
+  }
+
+  function buildLine(line) {
+    lineEl.innerHTML = "";
+    wordEls = line.words.map(function (w) {
+      var el = document.createElement("span");
+      el.className = "word" + (w.keyword ? " kw" : "");
+      el.textContent = w.text;
+      lineEl.appendChild(el);
+      return el;
+    });
+  }
+
+  window.__hotclip_load = function (data) {
+    payload = data;
+    if (data.highlightColor) {
+      document.documentElement.style.setProperty("--hl", data.highlightColor);
+      document.documentElement.style.setProperty("--hl2", data.highlightColor2 || data.highlightColor);
+    }
+    pillEl.style.top = data.height * data.baselineFrac + "px";
+    pillEl.style.fontSize = Math.round(data.fontSize * 0.84) + "px";
+    currentLine = -1;
+    document.title = "loaded";
+  };
+
+  window.__hotclip_seek = function (tMs) {
+    if (!payload) return;
+    var idx = -1;
+    for (var i = 0; i < payload.lines.length; i++) {
+      var L = payload.lines[i];
+      if (tMs >= L.startMs && tMs < L.endMs) { idx = i; break; }
+    }
+    if (idx !== currentLine) {
+      currentLine = idx;
+      if (idx >= 0) buildLine(payload.lines[idx]);
+      else lineEl.innerHTML = "";
+    }
+    if (idx < 0) {
+      pillEl.style.opacity = "0";
+      return;
+    }
+    var line = payload.lines[idx];
+    var p = easeOutQuart(Math.max(0, Math.min(1, (tMs - line.startMs) / ENTER_MS)));
+    pillEl.style.opacity = String(p.toFixed(4));
+    pillEl.style.transform = "translate(-50%, -50%) translateY(" + ((1 - p) * 14).toFixed(2) + "px)";
+
+    for (var j = 0; j < line.words.length; j++) {
+      var w = line.words[j];
+      var el = wordEls[j];
+      if (!el) continue;
+      var active = tMs >= w.startMs && tMs < Math.max(w.endMs, w.startMs + 80);
+      var spoken = tMs >= w.startMs;
+      el.className = "word" + (w.keyword ? " kw" : "") + (spoken ? " spoken" : "") + (active ? " active" : "");
+      if (tMs < w.startMs) {
+        el.style.opacity = "0.52";
+        el.style.transform = "translateY(2px)";
+      } else {
+        var wp = easeOutQuart(Math.min(1, (tMs - w.startMs) / WORD_MS));
+        el.style.opacity = String((0.52 + 0.48 * wp).toFixed(4));
+        el.style.transform = "translateY(" + ((1 - wp) * 2).toFixed(2) + "px)";
+      }
+    }
+  };
+})();
+</script>
+</body>
+</html>

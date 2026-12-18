@@ -1,0 +1,165 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  #stage { position: absolute; inset: 0; }
+  #line {
+    position: absolute;
+    left: 50%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+    gap: 0.22em;
+    width: 90%;
+    transform: translate(-50%, -50%);
+    font-family: "Impact", "Arial Black", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-weight: 900;
+    line-height: 1.15;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .word {
+    display: inline-block;
+    padding: 0.04em 0.14em;
+    border-radius: 0.16em;
+    color: #ffffff;
+    white-space: nowrap;
+    -webkit-text-stroke: 0.08em rgba(0, 0, 0, 0.94);
+    paint-order: stroke fill;
+    text-shadow: 0 0.1em 0 rgba(0, 0, 0, 0.92), 0 0.16em 0.34em rgba(0, 0, 0, 0.72);
+    transform-origin: 50% 65%;
+    will-change: transform, opacity;
+  }
+  .word.active {
+    color: var(--hl, #ffe600);
+    text-shadow: 0 0.11em 0 rgba(0, 0, 0, 0.96), 0 0 0.42em rgba(255, 214, 10, 0.45);
+  }
+  .word.kw {
+    color: var(--hl2, #5dff7a);
+  }
+  .word.active.kw {
+    background: var(--hl, #ff5c1a);
+    color: #0b0c0f;
+    -webkit-text-stroke: 0 transparent;
+    text-shadow: none;
+    box-shadow: 0 0.12em 0 rgba(0, 0, 0, 0.85);
+  }
+</style>
+</head>
+<body>
+<div id="stage"><div id="line"></div></div>
+<script>
+/**
+ * Hormozi Kinetic — bold uppercase impact typography with springy active-word pop,
+ * alternating micro-tilt, and high-contrast accent highlight. Deterministic from tMs.
+ */
+(function () {
+  "use strict";
+  var payload = null;
+  var lineEl = document.getElementById("line");
+  var currentLine = -1;
+  var wordEls = [];
+  var wordAnims = [];
+  var POP_MS = 190;
+  var SPEAKER_COLORS = ["#ffffff", "#7be3ff", "#ffe26a", "#9cff85", "#ffa3cf"];
+
+  function easeOutBack(x) {
+    var c1 = 2.05;
+    var c3 = c1 + 1;
+    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+  }
+
+  function clearAnims() {
+    for (var i = 0; i < wordAnims.length; i++) {
+      if (wordAnims[i]) wordAnims[i].cancel();
+    }
+    wordAnims = [];
+  }
+
+  function buildLine(line) {
+    clearAnims();
+    lineEl.innerHTML = "";
+    wordEls = line.words.map(function (w, idx) {
+      var el = document.createElement("span");
+      el.className = "word" + (w.keyword ? " kw" : "");
+      el.textContent = w.text;
+      if (!w.keyword && typeof w.speaker === "number") {
+        el.style.color = SPEAKER_COLORS[w.speaker % SPEAKER_COLORS.length];
+      }
+      lineEl.appendChild(el);
+      var tilt = (idx % 2 === 0 ? -2.2 : 2.2) + "deg";
+      if (typeof el.animate === "function") {
+        var anim = el.animate(
+          [
+            { opacity: 0, transform: "scale(0.65) translateY(0.2em) rotate(0deg)" },
+            { opacity: 1, transform: "scale(1.18) translateY(-0.06em) rotate(" + tilt + ")", offset: 0.65 },
+            { opacity: 1, transform: "scale(1) translateY(0em) rotate(0deg)" }
+          ],
+          { duration: POP_MS, fill: "both", easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+        );
+        anim.pause();
+        wordAnims.push(anim);
+      } else {
+        wordAnims.push(null);
+      }
+      return el;
+    });
+  }
+
+  window.__hotclip_load = function (data) {
+    payload = data;
+    if (data.highlightColor) {
+      document.documentElement.style.setProperty("--hl", data.highlightColor);
+      document.documentElement.style.setProperty("--hl2", data.highlightColor2 || data.highlightColor);
+    }
+    lineEl.style.top = data.height * data.baselineFrac + "px";
+    lineEl.style.fontSize = Math.round(data.fontSize * 1.12) + "px";
+    currentLine = -1;
+    document.title = "loaded";
+  };
+
+  window.__hotclip_seek = function (tMs) {
+    if (!payload) return;
+    var idx = -1;
+    for (var i = 0; i < payload.lines.length; i++) {
+      var L = payload.lines[i];
+      if (tMs >= L.startMs && tMs < L.endMs) { idx = i; break; }
+    }
+    if (idx !== currentLine) {
+      currentLine = idx;
+      if (idx >= 0) buildLine(payload.lines[idx]);
+      else { clearAnims(); lineEl.innerHTML = ""; }
+    }
+    if (idx < 0) return;
+    var line = payload.lines[idx];
+    for (var j = 0; j < line.words.length; j++) {
+      var w = line.words[j];
+      var el = wordEls[j];
+      if (!el) continue;
+      var active = tMs >= w.startMs && tMs < Math.max(w.endMs, w.startMs + 80);
+      el.className = "word" + (w.keyword ? " kw" : "") + (active ? " active" : "");
+      var local = tMs - w.startMs;
+      if (wordAnims[j]) {
+        wordAnims[j].currentTime = Math.max(0, Math.min(POP_MS, local));
+      }
+      if (local < 0) {
+        el.style.opacity = "0.28";
+        el.style.transform = "scale(0.92)";
+      } else {
+        var p = Math.min(1, local / POP_MS);
+        var e = easeOutBack(p);
+        var tiltDeg = active ? (j % 2 === 0 ? -2 : 2) : 0;
+        var activeBoost = active ? 1.16 : 1.0;
+        var s = (0.72 + 0.28 * e) * activeBoost;
+        el.style.opacity = "1";
+        el.style.transform = "scale(" + s.toFixed(4) + ") rotate(" + tiltDeg + "deg)";
+      }
+    }
+  };
+})();
+</script>
+</body>
+</html>

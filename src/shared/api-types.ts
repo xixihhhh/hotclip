@@ -444,8 +444,15 @@ export interface PerformanceSummary {
   };
 }
 
-/** Burned-in caption style choices (none = no captions; bubble = web-rendered). */
-export type CaptionStyleChoice = "none" | "karaoke" | "keyword" | "pop" | "hormozi" | "minimal" | "bubble";
+/** Burned-in caption style choices (none = no captions; web styles = Chromium overlay templates). */
+export type CaptionStyleChoice =
+  | "none"
+  | "karaoke"
+  | "keyword"
+  | "pop"
+  | "hormozi"
+  | "minimal"
+  | import("./caption-templates").WebCaptionStyle;
 
 /** 水印配置:PNG 烧进画面一角。 */
 export interface BrandWatermark {

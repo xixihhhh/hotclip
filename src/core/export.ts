@@ -845,7 +845,8 @@ export async function exportClips(
         ? clampTranslationLines(clip.translation, clip.startSec, clip.endSec)
         : [];
       if (plan && transLines.length > 0) transLines = remapTranslationLines(transLines, plan.segments);
-      if (assDir && needAss && ((wantCaptions && !webStyle) || options.titleCard || openingHook || transLines.length > 0 || options.aigcLabel)) {
+      const webHandlesTranslation = webStyle === "bilingual-cinema" && transLines.length > 0;
+      if (assDir && needAss && ((wantCaptions && !webStyle) || options.titleCard || openingHook || (transLines.length > 0 && !webHandlesTranslation) || options.aigcLabel)) {
         subtitlePath = join(assDir, `clip-${clip.id}.ass`);
         const ass = buildCaptionAss(
           wantCaptions && !webStyle ? captionWords! : [],
@@ -860,7 +861,7 @@ export async function exportClips(
             titleCard: options.titleCard ? { text: clip.title, durationSec: clipDuration, style: options.brand?.titleStyle } : undefined,
             openingHook,
             highlightHex: options.brand?.highlightColor,
-            translation: transLines.length > 0 ? transLines : undefined,
+            translation: transLines.length > 0 && !webHandlesTranslation ? transLines : undefined,
             aigcBadge: options.aigcLabel ? { durationSec: clipDuration } : undefined,
             speakerLabels: options.speakerLabels,
           }
@@ -1112,18 +1113,29 @@ export async function exportClips(
             endSec: w.endSec - captionShift,
             speaker: w.speaker, // keep per-word speaker so the overlay colors by talker
           }));
+          const relTrans = transLines.map((l) => ({
+            startSec: l.startSec - captionShift,
+            endSec: l.endSec - captionShift,
+            text: l.text,
+          }));
           const payload = buildOverlayPayload(relWords, overlayLayout, {
             readability: true,
             endSec: clipDuration,
+            durationSec: clipDuration,
             keywords: clip.keywords,
             forcedBreaks: plan?.breaks,
             highlightHex: options.brand?.highlightColor,
+            title: clip.title,
+            hook: clip.meta?.teaser?.trim() || clip.meta?.hook?.trim(),
+            translations: relTrans.length > 0 ? relTrans : undefined,
           });
           await options.renderOverlay!(cutTarget, outPath, payload, clipDuration, webStyle, {
             signal,
             color: activeColor,
             videoStreamIndex: info.videoStreamIndex,
             audioStreamIndex: info.audioStreamIndex,
+            encoder: videoEncoder,
+            crf: options.crf,
           });
           if (options.jianyingDraft) {
             bodyCues.push(...payload.lines.map((line): DraftCue => ({

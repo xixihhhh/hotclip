@@ -1,0 +1,199 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  #stage { position: absolute; inset: 0; }
+  #lower-third {
+    position: absolute;
+    left: 5%;
+    width: 90%;
+    transform: translateY(-50%);
+    font-family: "Source Han Sans SC", "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+    will-change: transform, opacity;
+  }
+  .meta-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45em;
+    margin-bottom: 0.28em;
+  }
+  .live-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.34em;
+    padding: 0.16em 0.54em;
+    border-radius: 0.16em;
+    background: var(--hl, #e11d48);
+    color: #ffffff;
+    font-size: 0.38em;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .live-dot {
+    width: 0.48em;
+    height: 0.48em;
+    border-radius: 50%;
+    background: #ffffff;
+  }
+  .headline {
+    padding: 0.14em 0.56em;
+    background: rgba(11, 14, 20, 0.88);
+    border-left: 0.18em solid var(--hl2, #ffd34d);
+    color: rgba(255, 255, 255, 0.94);
+    font-size: 0.38em;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    max-width: 72%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .bar {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.16em;
+    padding: 0.34em 0.55em 0.34em 0.68em;
+    background: linear-gradient(90deg, rgba(10, 14, 22, 0.94) 0%, rgba(18, 24, 38, 0.86) 100%);
+    border-radius: 0.14em;
+    box-shadow: 0 0.25em 0.8em rgba(0, 0, 0, 0.48);
+    overflow: hidden;
+  }
+  .accent-spine {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0.18em;
+    background: linear-gradient(180deg, var(--hl, #e11d48), var(--hl2, #ff9d47));
+  }
+  .word {
+    display: inline-block;
+    color: rgba(235, 240, 248, 0.78);
+    font-weight: 700;
+    line-height: 1.24;
+    white-space: nowrap;
+    will-change: opacity, transform;
+  }
+  .word.spoken { color: #ffffff; }
+  .word.active { color: var(--hl2, #ffd34d); }
+  .word.kw {
+    color: var(--hl, #ff5c1a);
+    font-weight: 900;
+  }
+  .ticker-rule {
+    height: 0.08em;
+    margin-top: 0.14em;
+    background: rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .ticker-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--hl, #e11d48), var(--hl2, #ffd34d));
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="lower-third" style="opacity:0">
+    <div class="meta-row">
+      <span class="live-tag"><span class="live-dot" id="dot"></span><span id="badge">LIVE</span></span>
+      <span class="headline" id="headline">NEWS BRIEF</span>
+    </div>
+    <div class="bar"><div class="accent-spine"></div><div id="line" style="display:flex;flex-wrap:wrap;gap:0.16em;"></div></div>
+    <div class="ticker-rule"><div class="ticker-fill" id="ticker"></div></div>
+  </div>
+</div>
+<script>
+/**
+ * News Lower Third — editorial broadcast lower-third bar with pulsing LIVE tag,
+ * topic strap, deterministic wipe-in, and line progress rule.
+ */
+(function () {
+  "use strict";
+  var payload = null;
+  var boxEl = document.getElementById("lower-third");
+  var lineEl = document.getElementById("line");
+  var dotEl = document.getElementById("dot");
+  var badgeEl = document.getElementById("badge");
+  var headlineEl = document.getElementById("headline");
+  var tickerEl = document.getElementById("ticker");
+  var currentLine = -1;
+  var wordEls = [];
+  var WIPE_MS = 220;
+
+  function easeOutCubic(x) {
+    return 1 - Math.pow(1 - x, 3);
+  }
+
+  function buildLine(line) {
+    lineEl.innerHTML = "";
+    wordEls = line.words.map(function (w) {
+      var el = document.createElement("span");
+      el.className = "word" + (w.keyword ? " kw" : "");
+      el.textContent = w.text;
+      lineEl.appendChild(el);
+      return el;
+    });
+  }
+
+  window.__hotclip_load = function (data) {
+    payload = data;
+    if (data.highlightColor) {
+      document.documentElement.style.setProperty("--hl", data.highlightColor);
+      document.documentElement.style.setProperty("--hl2", data.highlightColor2 || data.highlightColor);
+    }
+    boxEl.style.top = data.height * Math.min(0.84, data.baselineFrac + 0.03) + "px";
+    boxEl.style.fontSize = Math.round(data.fontSize * 0.86) + "px";
+    badgeEl.textContent = data.label || "LIVE";
+    headlineEl.textContent = data.title || data.hook || "BREAKING UPDATE";
+    currentLine = -1;
+    document.title = "loaded";
+  };
+
+  window.__hotclip_seek = function (tMs) {
+    if (!payload) return;
+    var idx = -1;
+    for (var i = 0; i < payload.lines.length; i++) {
+      var L = payload.lines[i];
+      if (tMs >= L.startMs && tMs < L.endMs) { idx = i; break; }
+    }
+    if (idx !== currentLine) {
+      currentLine = idx;
+      if (idx >= 0) buildLine(payload.lines[idx]);
+      else lineEl.innerHTML = "";
+    }
+    if (idx < 0) {
+      boxEl.style.opacity = "0";
+      return;
+    }
+    var line = payload.lines[idx];
+    var enterP = Math.max(0, Math.min(1, (tMs - line.startMs) / WIPE_MS));
+    var ease = easeOutCubic(enterP);
+    boxEl.style.opacity = String(ease.toFixed(4));
+    boxEl.style.transform = "translateY(-50%) translateX(" + ((1 - ease) * -28).toFixed(2) + "px)";
+    dotEl.style.opacity = String((0.45 + 0.55 * (0.5 + 0.5 * Math.sin(tMs / 240))).toFixed(3));
+    var span = Math.max(1, line.endMs - line.startMs);
+    var linePct = Math.max(0, Math.min(100, ((tMs - line.startMs) / span) * 100));
+    tickerEl.style.width = linePct.toFixed(2) + "%";
+
+    for (var j = 0; j < line.words.length; j++) {
+      var w = line.words[j];
+      var el = wordEls[j];
+      if (!el) continue;
+      var active = tMs >= w.startMs && tMs < Math.max(w.endMs, w.startMs + 60);
+      var spoken = tMs >= w.startMs;
+      el.className = "word" + (w.keyword ? " kw" : "") + (spoken ? " spoken" : "") + (active ? " active" : "");
+      el.style.transform = active ? "translateY(-0.04em)" : "translateY(0)";
+    }
+  };
+})();
+</script>
+</body>
+</html>
