@@ -42,7 +42,7 @@ describe("runDoctor", () => {
 
     // 默认管线五个核心模型都缺
     expect(report.missingCoreModels.map((a) => a.id)).toEqual([
-      "sensevoice-2024-07-17",
+      "sensevoice-int8-2025-09-09",
       "yunet-2023mar",
       "emotion-ferplus-8",
       "transnetv2-onnx",
@@ -90,7 +90,7 @@ describe("runDoctor", () => {
     await mkdir(join(modelsRoot, "yunet-2023mar"), { recursive: true });
     await writeFile(join(modelsRoot, "yunet-2023mar", "model.onnx"), Buffer.alloc(1024 * 1024));
     // SenseVoice 留一个断点文件
-    await writeFile(join(modelsRoot, "sensevoice-2024-07-17.download.tar.bz2"), Buffer.alloc(2 * 1024 * 1024));
+    await writeFile(join(modelsRoot, "sensevoice-int8-2025-09-09.download.tar.bz2"), Buffer.alloc(2 * 1024 * 1024));
 
     const report = await runDoctor({ modelsRoot, cacheDir, llm: null, resolveBinaries: fakeBins, probeBinaryVersion: fakeProbe });
     const yunet = report.checks.find((c) => c.name.includes("YuNet"));

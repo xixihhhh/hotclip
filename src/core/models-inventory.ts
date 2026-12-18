@@ -10,9 +10,10 @@ import { cp, mkdir, readdir, rename, rm, stat } from "fs/promises";
 import * as nodePath from "path";
 import { join, resolve } from "path";
 import {
-  isModelInstalled,
-  modelDir,
+  resolveInstalledModelDir,
   SENSEVOICE_MODEL,
+  PARAKEET_TDT_V3_MODEL,
+  WHISPER_TURBO_MODEL,
   PARAFORMER_MODEL,
   FIRERED_MODEL,
   YUNET_MODEL,
@@ -29,6 +30,8 @@ import {
 /** 全部可下载模型,按用户能理解的用途分组标签(界面直接展示这个顺序)。 */
 export const MODEL_CATALOG: Array<{ asset: ModelAsset; useKey: string }> = [
   { asset: SENSEVOICE_MODEL, useKey: "useAsrFast" },
+  { asset: PARAKEET_TDT_V3_MODEL, useKey: "useAsrParakeet" },
+  { asset: WHISPER_TURBO_MODEL, useKey: "useAsrWhisperTurbo" },
   { asset: PARAFORMER_MODEL, useKey: "useAsrAccurate" },
   { asset: FIRERED_MODEL, useKey: "useAsrDialect" },
   { asset: PUNCT_MODEL, useKey: "usePunct" },
@@ -81,12 +84,13 @@ export async function dirSize(path: string): Promise<number> {
 export async function inspectModels(root: string, defaultRoot: string): Promise<ModelsInfo> {
   const entries: ModelEntry[] = [];
   for (const { asset, useKey } of MODEL_CATALOG) {
-    const installed = await isModelInstalled(root, asset);
+    const installedDir = await resolveInstalledModelDir(root, asset);
+    const installed = installedDir !== null;
     entries.push({
       id: asset.id,
       useKey,
       installed,
-      bytes: installed ? await dirSize(modelDir(root, asset)) : 0,
+      bytes: installedDir ? await dirSize(installedDir) : 0,
       approxBytes: asset.approxBytes,
     });
   }

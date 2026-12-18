@@ -335,6 +335,24 @@ export function renderSignals(signals: MediaSignals | undefined, zh: boolean): s
   if (signals.danmakuPeaks && signals.danmakuPeaks.length > 0) {
     lines.push(zh ? `- 弹幕热度峰值时段(观众实时高能反应,证据力最强): ${fmt(signals.danmakuPeaks)}` : `- Live-chat density peaks (real-time audience hype, strongest evidence): ${fmt(signals.danmakuPeaks)}`);
   }
+  if (signals.heatmapPeaks && signals.heatmapPeaks.length > 0) {
+    lines.push(
+      zh
+        ? `- YouTube 回放热区峰值(Most-Replayed 观众反复回看时段): ${fmt(signals.heatmapPeaks)}`
+        : `- YouTube Most-Replayed peaks (segments viewers rewatched most): ${fmt(signals.heatmapPeaks)}`
+    );
+  }
+  if (signals.chapters && signals.chapters.length > 0) {
+    const chLines = signals.chapters
+      .slice(0, 24)
+      .map((ch) => `${fmtClock(ch.startSec)} ${ch.title}`)
+      .join(zh ? "；" : "; ");
+    lines.push(
+      zh
+        ? `- 章节边界提示(自然话题切分点，选段尽量贴合章节起止): ${chLines}`
+        : `- Video chapter boundaries (natural topic transitions; prefer clean boundaries): ${chLines}`
+    );
+  }
   if (signals.clipCommandMarks && signals.clipCommandMarks.length > 0) {
     const marks = signals.clipCommandMarks.map(fmtClock).join(", ");
     // 口令与笑声同理是滞后标记:被认证的内容在口令之前——用法必须写死在提示词里
@@ -460,6 +478,7 @@ export const EVIDENCE_LABELS: Record<string, { zh: string; en: string }> = {
   voice: { zh: "语气激动", en: "vocal-emotion peak" },
   audioEvent: { zh: "笑声/掌声", en: "laughter/applause" },
   danmaku: { zh: "弹幕峰值", en: "live-chat spike" },
+  heatmap: { zh: "YouTube 回放热区", en: "YouTube Most-Replayed peak" },
 };
 
 /**

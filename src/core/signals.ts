@@ -28,6 +28,21 @@ export interface MotionSample {
   score: number;
 }
 
+/** One YouTube "Most Replayed" heatmap bucket (normalized intensity 0..1). */
+export interface HeatmapPoint {
+  startSec: number;
+  endSec: number;
+  /** Normalized replay intensity in [0, 1]. */
+  value: number;
+}
+
+/** One video chapter interval (from yt-dlp `.info.json` or chapter metadata). */
+export interface MediaChapter {
+  startSec: number;
+  endSec: number;
+  title: string;
+}
+
 export interface MediaSignals {
   /** Sustained loudness bursts well above the programme's median. */
   loudPeaks: TimeRange[];
@@ -57,6 +72,12 @@ export interface MediaSignals {
   audioEventPeaks?: TimeRange[];
   /** 弹幕热度峰值时段(同名 .xml 自动发现;可选,见 danmaku.ts)。 */
   danmakuPeaks?: TimeRange[];
+  /** YouTube "Most Replayed" raw/sanitized heatmap buckets (Signal #10). */
+  heatmapSamples?: HeatmapPoint[];
+  /** YouTube "Most Replayed" audience replay peak windows, capped to MAX_RANGES (Signal #10). */
+  heatmapPeaks?: TimeRange[];
+  /** Video chapter intervals for candidate segmentation & boundary snapping hints. */
+  chapters?: MediaChapter[];
   /** 主播剪辑口令时刻(「这段剪下来/clip that」——主播自证的爆点,内容在口令之前;见 highlight/commands.ts)。 */
   clipCommandMarks?: number[];
   /** 全场扫描的画面时刻线;visibleText 只收画面中可逐字确认的短文字,不收推断。 */
@@ -229,11 +250,12 @@ export function planSignalGuidedTimes(
     const c = clamp(t);
     if (picked.length < maxCount && fits(c)) picked.push(c);
   };
-  // 信号窗口内步进采样(爆点就藏在响度峰值/镜头密集段/弹幕峰值里)
+  // 信号窗口内步进采样(爆点就藏在响度峰值/镜头密集段/弹幕峰值/YouTube回放热区里)
   const windows = [
     ...(signals?.loudPeaks ?? []),
     ...(signals?.cutDense ?? []),
     ...(signals?.danmakuPeaks ?? []),
+    ...(signals?.heatmapPeaks ?? []),
   ].sort((a, b) => a.startSec - b.startSec);
   for (const w of windows) {
     for (let t = w.startSec; t <= w.endSec; t += windowStepSec) tryPick(t);
@@ -335,4 +357,260 @@ export function motionCurve(samples: MotionSample[], durationSec: number, bins: 
   const hi = present[Math.min(present.length - 1, Math.floor(present.length * 0.98))];
   const span = Math.max(0.001, hi - lo);
   return [...out].map((value) => Math.min(1, Math.max(0, (value - lo) / span)));
+}
+
+// ---------- Signal #10: YouTube "Most Replayed" heatmap & chapter hints ----------
+
+/** Maximum Most-Replayed peaks surfaced into prompts/fusion (matches MAX_RANGES). */
+export const HEATMAP_MAX_PEAKS = MAX_RANGES;
+/** Default ceiling for audience heatmap engagement values (prevents curve saturation). */
+export const HEATMAP_DEFAULT_CAP = 0.85;
+/** Minimum normalized replay value to qualify as an audience peak. */
+export const HEATMAP_MIN_PEAK_VALUE = 0.45;
+/** Minimum spread (max - median) so flat heatmaps never yield false peaks. */
+export const HEATMAP_MIN_CONTRAST = 0.12;
+const MAX_HEATMAP_BUCKETS = 2000;
+const MAX_CHAPTERS = 200;
+const MAX_CHAPTER_TITLE_CHARS = 160;
+
+function toFiniteNumber(raw: unknown): number | null {
+  const n = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Parse yt-dlp's YouTube `heatmap` array (`[{ start_time, end_time, value }]`)
+ * or camelCase equivalents into sanitized, sorted, capped `HeatmapPoint[]`.
+ */
+export function parseYoutubeHeatmap(raw: unknown, maxBuckets = MAX_HEATMAP_BUCKETS): HeatmapPoint[] {
+  if (!Array.isArray(raw) || raw.length === 0) return [];
+  const cap = Math.max(1, Math.min(MAX_HEATMAP_BUCKETS, maxBuckets));
+  const out: HeatmapPoint[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const obj = item as Record<string, unknown>;
+    const startSec = toFiniteNumber(obj.start_time ?? obj.startSec);
+    const endSec = toFiniteNumber(obj.end_time ?? obj.endSec);
+    const value = toFiniteNumber(obj.value);
+    if (startSec === null || endSec === null || value === null) continue;
+    if (startSec < 0 || endSec <= startSec) continue;
+    out.push({
+      startSec: Number(startSec.toFixed(3)),
+      endSec: Number(endSec.toFixed(3)),
+      value: Number(Math.min(1, Math.max(0, value)).toFixed(4)),
+    });
+    if (out.length >= cap) break;
+  }
+  return out.sort((a, b) => a.startSec - b.startSec || a.endSec - b.endSec);
+}
+
+/**
+ * Parse yt-dlp's `chapters` array (`[{ start_time, end_time, title }]`) or
+ * camelCase equivalents into clean, chronologically ordered `MediaChapter[]`.
+ */
+export function parseMediaChapters(raw: unknown, maxChapters = MAX_CHAPTERS): MediaChapter[] {
+  if (!Array.isArray(raw) || raw.length === 0) return [];
+  const cap = Math.max(1, Math.min(MAX_CHAPTERS, maxChapters));
+  const out: MediaChapter[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const obj = item as Record<string, unknown>;
+    const startSec = toFiniteNumber(obj.start_time ?? obj.startSec);
+    const endSec = toFiniteNumber(obj.end_time ?? obj.endSec);
+    const title = typeof obj.title === "string" ? obj.title.replace(/\s+/g, " ").trim().slice(0, MAX_CHAPTER_TITLE_CHARS) : "";
+    if (startSec === null || endSec === null || !title) continue;
+    if (startSec < 0 || endSec <= startSec) continue;
+    out.push({
+      startSec: Number(startSec.toFixed(3)),
+      endSec: Number(endSec.toFixed(3)),
+      title,
+    });
+    if (out.length >= cap) break;
+  }
+  return out.sort((a, b) => a.startSec - b.startSec || a.endSec - b.endSec);
+}
+
+/**
+ * Project YouTube Most-Replayed heatmap intervals into a capped `0..cap`
+ * timeline bucket curve compatible with HotClip's `danmakuHeatCurve`.
+ */
+export function youtubeHeatmapCurve(
+  heatmap: HeatmapPoint[],
+  durationSec: number,
+  bins: number,
+  cap = HEATMAP_DEFAULT_CAP
+): number[] {
+  if (!(durationSec > 0) || bins < 1 || heatmap.length === 0) return [];
+  const ceiling = Math.min(1, Math.max(0, cap));
+  const out = new Float64Array(bins);
+  const binWidth = durationSec / bins;
+  for (const point of heatmap) {
+    if (!Number.isFinite(point.startSec) || !Number.isFinite(point.endSec) || !Number.isFinite(point.value)) continue;
+    const clampedStart = Math.max(0, Math.min(durationSec, point.startSec));
+    const clampedEnd = Math.max(clampedStart, Math.min(durationSec, point.endSec));
+    if (clampedEnd <= clampedStart) continue;
+    const intensity = Math.min(ceiling, Math.max(0, point.value) * ceiling);
+    const from = Math.min(bins - 1, Math.max(0, Math.floor(clampedStart / binWidth)));
+    const to = Math.min(bins - 1, Math.max(from, Math.ceil(clampedEnd / binWidth) - 1));
+    for (let i = from; i <= to; i++) {
+      if (intensity > out[i]) out[i] = intensity;
+    }
+  }
+  return [...out].map((v) => Number(Math.min(ceiling, Math.max(0, v)).toFixed(4)));
+}
+
+/**
+ * Blend live-chat/danmaku heat with YouTube Most-Replayed heatmap into one
+ * bounded `[0, 1]` audience engagement curve:
+ * - When live chat is absent or flat zero → YouTube heatmap acts as the primary audience heat curve (capped).
+ * - When heatmap is absent or flat zero → live chat curve is returned unchanged (clamped to `[0, 1]`).
+ * - When both exist → resamples heatmap onto the danmaku bin grid and blends with bounded weight.
+ */
+export function blendAudienceHeatCurves(
+  danmakuCurve: number[],
+  heatmapCurve: number[],
+  opts: { heatmapWeight?: number; heatmapCap?: number } = {}
+): number[] {
+  const clamp01 = (v: number): number => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
+  const cap = Math.min(1, Math.max(0, opts.heatmapCap ?? HEATMAP_DEFAULT_CAP));
+  const weight = Math.min(1, Math.max(0, opts.heatmapWeight ?? 0.4));
+  const hasDanmaku = danmakuCurve.some((v) => Number.isFinite(v) && v > 0);
+  const hasHeatmap = heatmapCurve.some((v) => Number.isFinite(v) && v > 0);
+
+  if (!hasDanmaku && !hasHeatmap) {
+    const len = Math.max(danmakuCurve.length, heatmapCurve.length);
+    return len > 0 ? new Array(len).fill(0) : [];
+  }
+  if (!hasDanmaku) {
+    return heatmapCurve.map((v) => Number(Math.min(cap, clamp01(v)).toFixed(4)));
+  }
+  if (!hasHeatmap) {
+    return danmakuCurve.map((v) => Number(clamp01(v).toFixed(4)));
+  }
+
+  const bins = danmakuCurve.length;
+  const out: number[] = new Array(bins);
+  for (let i = 0; i < bins; i++) {
+    const d = clamp01(danmakuCurve[i]);
+    const mappedIdx = Math.min(
+      heatmapCurve.length - 1,
+      Math.floor(((i + 0.5) / bins) * heatmapCurve.length)
+    );
+    const h = Math.min(cap, clamp01(heatmapCurve[mappedIdx]));
+    out[i] = Number(Math.min(1, d * (1 - weight) + h * weight).toFixed(4));
+  }
+  return out;
+}
+
+/**
+ * Extract capped audience-replay peak windows from a YouTube Most-Replayed heatmap.
+ * Adaptive baseline guards against flat heatmaps; peaks are merged, ranked by
+ * peak intensity, capped to `maxPeaks` (≤ HEATMAP_MAX_PEAKS), and returned in time order.
+ */
+export function youtubeHeatmapPeaks(
+  heatmap: HeatmapPoint[],
+  durationSec: number,
+  opts: { maxPeaks?: number; minValue?: number; mergeGapSec?: number } = {}
+): TimeRange[] {
+  if (!(durationSec > 0) || heatmap.length === 0) return [];
+  const maxPeaks = Math.min(HEATMAP_MAX_PEAKS, Math.max(0, opts.maxPeaks ?? HEATMAP_MAX_PEAKS));
+  if (maxPeaks === 0) return [];
+  const minValue = Math.min(1, Math.max(0, opts.minValue ?? HEATMAP_MIN_PEAK_VALUE));
+  const mergeGapSec = Math.max(0, opts.mergeGapSec ?? 8);
+
+  const usable = heatmap
+    .filter((p) => Number.isFinite(p.startSec) && Number.isFinite(p.endSec) && Number.isFinite(p.value))
+    .map((p) => ({
+      startSec: Math.max(0, Math.min(durationSec, p.startSec)),
+      endSec: Math.max(0, Math.min(durationSec, p.endSec)),
+      value: Math.min(1, Math.max(0, p.value)),
+    }))
+    .filter((p) => p.endSec > p.startSec)
+    .sort((a, b) => a.startSec - b.startSec);
+
+  if (usable.length === 0) return [];
+  const values = usable.map((p) => p.value).sort((a, b) => a - b);
+  const median = values[Math.floor(values.length / 2)] ?? 0;
+  const peakMax = values[values.length - 1] ?? 0;
+  if (peakMax < minValue || peakMax - median < HEATMAP_MIN_CONTRAST) return [];
+
+  const threshold = Math.min(peakMax, Math.max(minValue, median * 1.5));
+  const hot = usable.filter((p) => p.value >= threshold);
+  if (hot.length === 0) return [];
+
+  const merged: Array<TimeRange & { peakValue: number }> = [];
+  for (const h of hot) {
+    const last = merged[merged.length - 1];
+    if (last && h.startSec <= last.endSec + mergeGapSec) {
+      last.endSec = Math.max(last.endSec, h.endSec);
+      last.peakValue = Math.max(last.peakValue, h.value);
+    } else {
+      merged.push({ startSec: h.startSec, endSec: h.endSec, peakValue: h.value });
+    }
+  }
+
+  return merged
+    .sort((a, b) => b.peakValue - a.peakValue || a.startSec - b.startSec)
+    .slice(0, maxPeaks)
+    .sort((a, b) => a.startSec - b.startSec)
+    .map(({ startSec, endSec }) => ({
+      startSec: Number(startSec.toFixed(3)),
+      endSec: Number(endSec.toFixed(3)),
+    }));
+}
+
+/**
+ * Extract sorted, deduplicated interior chapter boundary timestamps (seconds)
+ * usable as candidate segmentation hints.
+ */
+export function extractChapterBoundaries(chapters: MediaChapter[], durationSec?: number): number[] {
+  if (!chapters || chapters.length === 0) return [];
+  const seen = new Set<number>();
+  const out: number[] = [];
+  for (const ch of chapters) {
+    if (!Number.isFinite(ch.startSec) || ch.startSec <= 0) continue;
+    if (durationSec !== undefined && durationSec > 0 && ch.startSec >= durationSec) continue;
+    const rounded = Number(ch.startSec.toFixed(3));
+    if (seen.has(rounded)) continue;
+    seen.add(rounded);
+    out.push(rounded);
+  }
+  return out.sort((a, b) => a - b);
+}
+
+/**
+ * Snap a candidate clip's edges to nearby chapter boundaries when within
+ * `maxSnapSec`, keeping the resulting clip at least `minDurationSec` long.
+ */
+export function snapRangeToChapterHints(
+  range: TimeRange,
+  chapters: MediaChapter[],
+  maxSnapSec = 3,
+  minDurationSec = 4
+): TimeRange {
+  if (!chapters || chapters.length === 0 || !(maxSnapSec > 0)) return range;
+  const edges = new Set<number>();
+  for (const ch of chapters) {
+    if (Number.isFinite(ch.startSec) && ch.startSec >= 0) edges.add(ch.startSec);
+    if (Number.isFinite(ch.endSec) && ch.endSec > ch.startSec) edges.add(ch.endSec);
+  }
+  const nearest = (t: number): number => {
+    let best = t;
+    let bestDist = maxSnapSec + 1e-9;
+    for (const e of edges) {
+      const d = Math.abs(e - t);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = e;
+      }
+    }
+    return best;
+  };
+  const snappedStart = nearest(range.startSec);
+  const snappedEnd = nearest(range.endSec);
+  if (snappedEnd - snappedStart < minDurationSec) return range;
+  return {
+    startSec: Number(snappedStart.toFixed(3)),
+    endSec: Number(snappedEnd.toFixed(3)),
+  };
 }

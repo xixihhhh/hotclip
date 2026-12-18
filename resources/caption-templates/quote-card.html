@@ -1,0 +1,164 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  #stage { position: absolute; inset: 0; }
+  #card {
+    position: absolute;
+    left: 50%;
+    width: 84%;
+    transform: translate(-50%, -50%);
+    padding: 0.56em 0.72em 0.52em;
+    border-radius: 0.24em;
+    background: rgba(12, 13, 18, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 0.35em 1.2em rgba(0, 0, 0, 0.5);
+    font-family: "Georgia", "Songti SC", "Noto Serif SC", "STSong", serif;
+    will-change: transform, opacity;
+  }
+  .quote-mark {
+    position: absolute;
+    top: -0.22em;
+    left: 0.24em;
+    font-size: 2.1em;
+    line-height: 1;
+    color: var(--hl, #ff6e0d);
+    opacity: 0.9;
+    font-family: Georgia, serif;
+  }
+  .accent-rule-track {
+    height: 0.08em;
+    width: 100%;
+    background: rgba(255, 255, 255, 0.14);
+    margin-bottom: 0.34em;
+    overflow: hidden;
+  }
+  .accent-rule {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--hl, #ff6e0d), var(--hl2, #ffd34d));
+  }
+  #line {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0.18em;
+    font-weight: 700;
+    line-height: 1.32;
+    color: #f8f5ef;
+  }
+  .word {
+    display: inline-block;
+    white-space: nowrap;
+    opacity: 0.45;
+  }
+  .word.spoken { opacity: 1; }
+  .word.kw {
+    color: var(--hl2, #ffd34d);
+    font-style: italic;
+    border-bottom: 0.07em solid var(--hl, #ff6e0d);
+  }
+  .attrib {
+    margin-top: 0.34em;
+    font-family: -apple-system, "Source Han Sans SC", "PingFang SC", sans-serif;
+    font-size: 0.36em;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(248, 245, 239, 0.66);
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="card" style="opacity:0">
+    <div class="quote-mark">&ldquo;</div>
+    <div class="accent-rule-track"><div class="accent-rule" id="rule"></div></div>
+    <div id="line"></div>
+    <div class="attrib" id="attrib"></div>
+  </div>
+</div>
+<script>
+/**
+ * Quote Card — editorial serif quote frame with animated accent rule and attribution.
+ * Deterministic from tMs.
+ */
+(function () {
+  "use strict";
+  var payload = null;
+  var cardEl = document.getElementById("card");
+  var lineEl = document.getElementById("line");
+  var ruleEl = document.getElementById("rule");
+  var attribEl = document.getElementById("attrib");
+  var currentLine = -1;
+  var wordEls = [];
+  var ENTER_MS = 240;
+
+  function easeOutCubic(x) {
+    return 1 - Math.pow(1 - x, 3);
+  }
+
+  function buildLine(line) {
+    lineEl.innerHTML = "";
+    wordEls = line.words.map(function (w) {
+      var el = document.createElement("span");
+      el.className = "word" + (w.keyword ? " kw" : "");
+      el.textContent = w.text;
+      lineEl.appendChild(el);
+      return el;
+    });
+  }
+
+  window.__hotclip_load = function (data) {
+    payload = data;
+    if (data.highlightColor) {
+      document.documentElement.style.setProperty("--hl", data.highlightColor);
+      document.documentElement.style.setProperty("--hl2", data.highlightColor2 || data.highlightColor);
+    }
+    cardEl.style.top = data.height * data.baselineFrac + "px";
+    cardEl.style.fontSize = Math.round(data.fontSize * 0.86) + "px";
+    attribEl.textContent = data.title ? "— " + data.title : "";
+    attribEl.style.display = data.title ? "block" : "none";
+    currentLine = -1;
+    document.title = "loaded";
+  };
+
+  window.__hotclip_seek = function (tMs) {
+    if (!payload) return;
+    var idx = -1;
+    for (var i = 0; i < payload.lines.length; i++) {
+      var L = payload.lines[i];
+      if (tMs >= L.startMs && tMs < L.endMs) { idx = i; break; }
+    }
+    if (idx !== currentLine) {
+      currentLine = idx;
+      if (idx >= 0) buildLine(payload.lines[idx]);
+      else lineEl.innerHTML = "";
+    }
+    if (idx < 0) {
+      cardEl.style.opacity = "0";
+      return;
+    }
+    var line = payload.lines[idx];
+    var enter = easeOutCubic(Math.max(0, Math.min(1, (tMs - line.startMs) / ENTER_MS)));
+    cardEl.style.opacity = String(enter.toFixed(4));
+    cardEl.style.transform = "translate(-50%, -50%) translateY(" + ((1 - enter) * 16).toFixed(2) + "px)";
+
+    var dur = Math.max(1, line.endMs - line.startMs);
+    var prog = Math.max(0, Math.min(1, (tMs - line.startMs) / dur));
+    ruleEl.style.width = (prog * 100).toFixed(2) + "%";
+
+    for (var j = 0; j < line.words.length; j++) {
+      var w = line.words[j];
+      var el = wordEls[j];
+      if (!el) continue;
+      var spoken = tMs >= w.startMs;
+      el.className = "word" + (w.keyword ? " kw" : "") + (spoken ? " spoken" : "");
+      el.style.opacity = spoken ? "1" : "0.42";
+    }
+  };
+})();
+</script>
+</body>
+</html>

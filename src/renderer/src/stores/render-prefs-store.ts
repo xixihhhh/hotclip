@@ -5,6 +5,7 @@
  */
 import { create } from "zustand";
 import type { CaptionStyleChoice, ClipLength, ExportQuality } from "../../../shared/api-types";
+import { isCaptionStyleChoice } from "../../../shared/caption-templates";
 import { validPlatformIds } from "../../../shared/platform-specs";
 import { isClipLength, normalizeMaxClips } from "../../../shared/detection-options";
 import { DEFAULT_SENSITIVE_WORDS, sanitizeSensitiveWords } from "../../../core/sensitive-words";
@@ -170,7 +171,7 @@ export function normalizeRenderPrefs(p: Partial<RenderPrefs>): RenderPrefs {
   if (!isClipLength(out.clipLength)) out.clipLength = "standard";
   out.maxClips = normalizeMaxClips(out.maxClips);
   if (!["high", "standard", "compact"].includes(out.quality)) out.quality = "high";
-  if (!["keyword", "pop", "minimal", "hormozi", "bubble", "karaoke", "none"].includes(out.captionStyle)) out.captionStyle = "keyword";
+  if (!isCaptionStyleChoice(out.captionStyle)) out.captionStyle = "keyword";
   if (!["off", "volume", "premium"].includes(out.aiCover)) out.aiCover = "off";
   if (!["basic", "smart"].includes(out.denoiseMode)) out.denoiseMode = "basic";
   out.episode = episodeStructure(out.episode) ?? null;

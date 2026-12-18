@@ -12,10 +12,11 @@ import { createHash } from "crypto";
 import type { LlmConfig } from "../shared/api-types";
 import { resolveFfmpegPath, resolveFfprobePath } from "./binaries";
 import {
-  isModelInstalled,
-  modelDir,
+  resolveInstalledModelDir,
   type ModelAsset,
   SENSEVOICE_MODEL,
+  PARAKEET_TDT_V3_MODEL,
+  WHISPER_TURBO_MODEL,
   PARAFORMER_MODEL,
   FIRERED_MODEL,
   YUNET_MODEL,
@@ -54,6 +55,8 @@ const MODEL_ROWS: Array<{ asset: ModelAsset; label: { zh: string; en: string }; 
   { asset: EMOTION_MODEL, label: { zh: "表情识别 FER+(爆点信号)", en: "FER+ facial emotion (highlight signal)" }, core: true },
   { asset: TRANSNETV2_MODEL, label: { zh: "镜头检测 TransNetV2(切点吸附)", en: "TransNetV2 shot detection (cut snapping)" }, core: true },
   { asset: SILERO_VAD_MODEL, label: { zh: "语音活动检测(安全切点)", en: "Speech activity detection (safe cuts)" }, core: true },
+  { asset: PARAKEET_TDT_V3_MODEL, label: { zh: "转写 Parakeet TDT v3(英文/欧洲25语)", en: "Parakeet TDT v3 transcription (EN + 25 EU)" }, core: false },
+  { asset: WHISPER_TURBO_MODEL, label: { zh: "转写 Whisper Turbo(99语种)", en: "Whisper Large-v3-Turbo transcription (99 langs)" }, core: false },
   { asset: PARAFORMER_MODEL, label: { zh: "转写 Paraformer(更准档)", en: "Paraformer transcription (accurate)" }, core: false },
   { asset: FIRERED_MODEL, label: { zh: "转写 FireRedASR2(最准档)", en: "FireRedASR2 transcription (highest accuracy)" }, core: false },
   { asset: PUNCT_MODEL, label: { zh: "标点恢复(更准档转写需要)", en: "Punctuation restoration" }, core: false },
@@ -126,8 +129,9 @@ async function checkModel(
 ): Promise<{ check: DoctorCheck; missing: boolean }> {
   const { asset, core } = row;
   const label = row.label[zh ? "zh" : "en"];
-  if (await isModelInstalled(modelsRoot, asset)) {
-    const size = await dirSize(modelDir(modelsRoot, asset));
+  const installedDir = await resolveInstalledModelDir(modelsRoot, asset);
+  if (installedDir) {
+    const size = await dirSize(installedDir);
     return { check: { id: `model:${asset.id}`, name: label, status: "ok", detail: zh ? `已安装(${fmtMB(size)})` : `Installed (${fmtMB(size)})` }, missing: false };
   }
   let partial = 0;

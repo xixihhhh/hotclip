@@ -1,0 +1,162 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  #stage { position: absolute; inset: 0; }
+  #wrap {
+    position: absolute;
+    left: 50%;
+    width: 88%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    gap: 0.34em;
+    padding: 0.3em 0.48em;
+    border-radius: 0.42em;
+    background: rgba(14, 17, 24, 0.86);
+    border: 1.5px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 0.25em 0.85em rgba(0, 0, 0, 0.45);
+    font-family: "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    will-change: transform, opacity;
+  }
+  #badge {
+    flex-shrink: 0;
+    min-width: 1.65em;
+    height: 1.65em;
+    padding: 0 0.24em;
+    border-radius: 0.3em;
+    background: linear-gradient(135deg, var(--hl, #ff5c1a), var(--hl2, #ffd34d));
+    color: #0b0c0f;
+    font-weight: 900;
+    font-size: 0.72em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+    will-change: transform;
+  }
+  #line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.14em;
+    font-weight: 800;
+    line-height: 1.24;
+  }
+  .word {
+    display: inline-block;
+    color: rgba(255, 255, 255, 0.65);
+    white-space: nowrap;
+  }
+  .word.spoken { color: #ffffff; }
+  .word.active {
+    color: var(--hl2, #ffd34d);
+  }
+  .word.kw {
+    color: var(--hl, #ff5c1a);
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="wrap" style="opacity:0">
+    <div id="badge">01</div>
+    <div id="line"></div>
+  </div>
+</div>
+<script>
+/**
+ * Step Counter — numbered listicle/tip badge paired with structured active caption.
+ * Detects explicit step markers (1./第1步/Step 1) or increments cleanly per cue.
+ */
+(function () {
+  "use strict";
+  var payload = null;
+  var wrapEl = document.getElementById("wrap");
+  var badgeEl = document.getElementById("badge");
+  var lineEl = document.getElementById("line");
+  var currentLine = -1;
+  var wordEls = [];
+  var POP_MS = 200;
+
+  function easeOutBack(x) {
+    var c1 = 1.7;
+    var c3 = c1 + 1;
+    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+  }
+
+  function stepLabelFor(line, idx) {
+    var joined = line.words.map(function (w) { return w.text; }).join(" ");
+    var m = joined.match(/(?:第\s*([0-9一二三四五六七八九十]+)\s*[步点条个]|step\s*(\d+)|^(\d+)[.)、])/i);
+    if (m) {
+      var raw = m[1] || m[2] || m[3];
+      if (/^\d+$/.test(raw)) return raw.length < 2 ? "0" + raw : raw;
+      return raw;
+    }
+    var n = idx + 1;
+    return n < 10 ? "0" + n : String(n);
+  }
+
+  function buildLine(line, idx) {
+    badgeEl.textContent = stepLabelFor(line, idx);
+    lineEl.innerHTML = "";
+    wordEls = line.words.map(function (w) {
+      var el = document.createElement("span");
+      el.className = "word" + (w.keyword ? " kw" : "");
+      el.textContent = w.text;
+      lineEl.appendChild(el);
+      return el;
+    });
+  }
+
+  window.__hotclip_load = function (data) {
+    payload = data;
+    if (data.highlightColor) {
+      document.documentElement.style.setProperty("--hl", data.highlightColor);
+      document.documentElement.style.setProperty("--hl2", data.highlightColor2 || data.highlightColor);
+    }
+    wrapEl.style.top = data.height * data.baselineFrac + "px";
+    wrapEl.style.fontSize = Math.round(data.fontSize * 0.86) + "px";
+    currentLine = -1;
+    document.title = "loaded";
+  };
+
+  window.__hotclip_seek = function (tMs) {
+    if (!payload) return;
+    var idx = -1;
+    for (var i = 0; i < payload.lines.length; i++) {
+      var L = payload.lines[i];
+      if (tMs >= L.startMs && tMs < L.endMs) { idx = i; break; }
+    }
+    if (idx !== currentLine) {
+      currentLine = idx;
+      if (idx >= 0) buildLine(payload.lines[idx], idx);
+      else lineEl.innerHTML = "";
+    }
+    if (idx < 0) {
+      wrapEl.style.opacity = "0";
+      return;
+    }
+    var line = payload.lines[idx];
+    var p = Math.max(0, Math.min(1, (tMs - line.startMs) / POP_MS));
+    var e = easeOutBack(p);
+    wrapEl.style.opacity = String(Math.min(1, p * 2.2).toFixed(4));
+    wrapEl.style.transform = "translate(-50%, -50%) translateY(" + ((1 - p) * 10).toFixed(2) + "px)";
+    badgeEl.style.transform = "scale(" + (0.7 + 0.3 * e).toFixed(4) + ")";
+
+    for (var j = 0; j < line.words.length; j++) {
+      var w = line.words[j];
+      var el = wordEls[j];
+      if (!el) continue;
+      var active = tMs >= w.startMs && tMs < Math.max(w.endMs, w.startMs + 80);
+      var spoken = tMs >= w.startMs;
+      el.className = "word" + (w.keyword ? " kw" : "") + (spoken ? " spoken" : "") + (active ? " active" : "");
+      el.style.transform = active ? "scale(1.06)" : "scale(1)";
+    }
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,7 +1,8 @@
 import { QwenLocalEngine } from "./transcribe/qwen-local";
 import { ParaformerEngine } from "./transcribe/paraformer";
 import { FireRedEngine } from "./transcribe/firered";
-import type { SpeechRunOptions, DetectionOptions } from "../shared/api-types";
+import { ParakeetTdtV3Engine, WhisperTurboEngine } from "./transcribe/sherpa-offline";
+import type { SpeechRunOptions, DetectionOptions, CaptionStyleChoice } from "../shared/api-types";
 import { parseGenre } from "./genre";
 import { isClipLength, normalizeMaxClips } from "../shared/detection-options";
 /**
@@ -24,6 +25,8 @@ import type { PerformanceEntry } from "./performance-memory";
 import { collectEmotionSignal } from "./emotion";
 import { collectDanmakuSignal } from "./danmaku";
 import { collectVoiceEmotionSignal } from "./voice-emotion";
+import { discoverInfoJsonSidecar } from "./url-import";
+import { youtubeHeatmapPeaks } from "./signals";
 import { exportClips, sanitizeFilename, type ExportedClip } from "./export";
 import { sliceWords } from "./subtitle";
 import { wordsInPieces } from "../shared/pieces";
@@ -50,6 +53,8 @@ export interface AutoClipConfig extends DetectionOptions {
   glossary?: GlossaryEntry[];
   vertical?: boolean;
   captions?: boolean;
+  /** Optional explicit caption style (libass or any of the 12 web caption templates). */
+  captionStyle?: CaptionStyleChoice;
   /** Opt-in local signalstats-based picture correction; neutral footage is untouched. */
   autoEnhance?: boolean;
   /** Optional audio cleanup for unattended/headless exports; omitted means unchanged/off. */
@@ -94,10 +99,12 @@ export async function transcribeCached(
   const fileStat = { size: s.size, mtimeMs: s.mtimeMs };
   const applied = (t: Transcript): Transcript => applyGlossaryToTranscript(t, glossary ?? []).transcript;
   const engineId = asr.engineId ?? "sensevoice";
-  if (!["sensevoice", "paraformer", "fireredasr", "qwen3"].includes(engineId)) throw new Error("Unknown local ASR engine");
+  if (!["sensevoice", "parakeet-tdt-v3", "whisper-turbo", "paraformer", "fireredasr", "qwen3"].includes(engineId)) throw new Error("Unknown local ASR engine");
   const cached = !asr.restart && engineId !== "qwen3" ? await readTranscriptCache(cacheDir, videoPath, fileStat, engineId) : undefined;
   if (cached) return applied(cached);
   const engine = engineId === "qwen3" ? new QwenLocalEngine(asr.localServiceUrl)
+    : engineId === "parakeet-tdt-v3" ? new ParakeetTdtV3Engine(modelsRoot)
+    : engineId === "whisper-turbo" ? new WhisperTurboEngine(modelsRoot)
     : engineId === "paraformer" ? new ParaformerEngine(modelsRoot)
     : engineId === "fireredasr" ? new FireRedEngine(modelsRoot) : new SenseVoiceEngine(modelsRoot);
   const t = await engine.transcribe(videoPath, { ...asr, signal, cacheDir });
@@ -159,9 +166,24 @@ export async function detectForPipeline(
   // 主证据。它只是读个文件,先于贵信号采集:弹幕峰值(观众逐秒投的票)要
   // 参与引导表情/语音情绪的采样预算,笑声和表情最该去观众炸锅的地方找
   const danmaku = await collectDanmakuSignal(videoPath, transcript.durationSec);
-  const guided = danmaku
-    ? { loudPeaks: [], cutDense: [], ...signals, danmakuPeaks: danmaku.danmakuPeaks }
-    : signals;
+  // Signal #10 (fail-open): discover yt-dlp `.info.json` sidecar for YouTube Most-Replayed
+  // heatmap & chapters so audience replay peaks guide sampling & highlight scoring.
+  const ytMeta = await discoverInfoJsonSidecar(videoPath).catch(() => null);
+  const ytHeatmapPeaks = ytMeta?.heatmap
+    ? youtubeHeatmapPeaks(ytMeta.heatmap, transcript.durationSec)
+    : [];
+  const guided =
+    danmaku || ytHeatmapPeaks.length > 0 || (ytMeta?.chapters && ytMeta.chapters.length > 0)
+      ? {
+          loudPeaks: [],
+          cutDense: [],
+          ...signals,
+          ...(danmaku ? { danmakuPeaks: danmaku.danmakuPeaks } : {}),
+          ...(ytMeta?.heatmap ? { heatmapSamples: ytMeta.heatmap } : {}),
+          ...(ytHeatmapPeaks.length > 0 ? { heatmapPeaks: ytHeatmapPeaks } : {}),
+          ...(ytMeta?.chapters && ytMeta.chapters.length > 0 ? { chapters: ytMeta.chapters } : {}),
+        }
+      : signals;
   const emotion = await collectEmotionSignal({
     videoPath,
     durationSec: transcript.durationSec,
@@ -231,7 +253,12 @@ export async function autoClip(videoPath: string, cfg: AutoClipConfig): Promise<
   if (publishable.length === 0) return { outDir, transcript, candidates, exported: [] };
   cfg.onStage?.("exporting");
   const vertical = cfg.vertical !== false;
-  const captions = cfg.captions !== false;
+  const captions = cfg.captionStyle === "none" ? false : cfg.captions !== false;
+  const effectiveCaptionStyle = !captions
+    ? undefined
+    : cfg.captionStyle && cfg.captionStyle !== "none"
+      ? cfg.captionStyle
+      : "keyword";
   const exported = await exportClips(
     videoPath,
     publishable.map((c) => ({
@@ -260,7 +287,7 @@ export async function autoClip(videoPath: string, cfg: AutoClipConfig): Promise<
     outDir,
     {
       vertical,
-      captionStyle: captions ? "keyword" : undefined,
+      captionStyle: effectiveCaptionStyle,
       jumpCut: true,
       cleanFillers: true,
       titleCard: true,

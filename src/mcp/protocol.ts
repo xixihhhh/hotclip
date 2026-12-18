@@ -11,6 +11,8 @@
 import { describeSubtitleImportError } from "../shared/subtitle-import";
 import { GENRE_PRESETS } from "../core/genre";
 import { CLIP_LENGTH_RANGES } from "../shared/detection-options";
+import { ALL_CAPTION_STYLE_CHOICES } from "../shared/caption-templates";
+import { SAFE_ZONE_PLATFORMS } from "../shared/safe-zones";
 
 /** MCP 协议版本(2024-11-05 基线,客户端普遍兼容)。 */
 export const MCP_PROTOCOL_VERSION = "2024-11-05";
@@ -178,6 +180,12 @@ export const MCP_TOOLS: McpToolDef[] = [
         ...selectionProperties,
         vertical: { type: "boolean", description: "Reframe output to 9:16 vertical 1080x1920 (default: true)." },
         captions: { type: "boolean", description: "Burn in dynamic karaoke captions (default: true)." },
+        captionStyle: {
+          type: "string",
+          enum: [...ALL_CAPTION_STYLE_CHOICES],
+          description:
+            "Optional caption style or HyperFrames web motion template (e.g. 'keyword', 'hormozi-kinetic', 'news-lower-third', 'podcast-split-seam', 'minimal-glass', 'bilingual-cinema').",
+        },
         autoEnhance: {
           type: "boolean",
           description: "Locally measure retained frames and apply conservative exposure/saturation correction when needed (default: false).",
@@ -390,6 +398,118 @@ export const MCP_TOOLS: McpToolDef[] = [
       required: [],
     },
   },
+  {
+    name: "export_fcpxml",
+    description:
+      "Export single-span or multi-segment stitched/jump-cut clips (with optional markers for hook/virality score/reason, CropPlan reframe transforms, and connected editable caption titles) into a Final Cut Pro XML v1.10 (.fcpxml) timeline compatible with DaVinci Resolve, Final Cut Pro, and Premiere Pro.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        videoPath: { type: "string", description: "Absolute path to the source media file." },
+        clips: {
+          type: "array",
+          minItems: 1,
+          description: "Clips to place on the FCPXML primary spine (each specifying startSec/endSec or segments).",
+          items: {
+            type: "object",
+            properties: {
+              title: { type: "string", description: "Clip display name in the NLE timeline." },
+              startSec: { type: "number", minimum: 0 },
+              endSec: { type: "number", minimum: 0 },
+              segments: { type: "array", minItems: 1, items: timeSegmentSchema },
+              hook: { type: "string", description: "Opening hook line annotated as a timeline marker." },
+              score: { type: "number", description: "Virality score (0-100) recorded in marker note." },
+              reason: { type: "string", description: "Reason / rationale recorded in marker note." },
+              captionTimebase: { type: "string", enum: ["clip", "source"] },
+              captions: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    startSec: { type: "number", minimum: 0 },
+                    endSec: { type: "number", minimum: 0 },
+                    text: { type: "string" },
+                  },
+                  required: ["startSec", "endSec", "text"],
+                },
+              },
+              markers: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    atSec: { type: "number", minimum: 0 },
+                    durationSec: { type: "number", minimum: 0 },
+                    value: { type: "string" },
+                    note: { type: "string" },
+                  },
+                  required: ["atSec", "value"],
+                },
+              },
+            },
+            required: ["title"],
+          },
+        },
+        outputPath: {
+          type: "string",
+          description: "Optional absolute path for the output .fcpxml file (defaults to <source>-hotclip.fcpxml).",
+        },
+        projectName: { type: "string", description: "Optional sequence/project name." },
+        vertical: { type: "boolean", description: "Use 9:16 1080x1920 timeline format (default: true)." },
+        width: { type: "number", minimum: 2, description: "Optional custom timeline width in pixels." },
+        height: { type: "number", minimum: 2, description: "Optional custom timeline height in pixels." },
+        fps: { type: "number", minimum: 1, description: "Optional timeline frame rate (e.g. 29.97, 30, 60)." },
+      },
+      required: ["videoPath", "clips"],
+    },
+  },
+  {
+    name: "export_review_page",
+    description:
+      "Generate a self-contained offline phone-frame review.html page displaying exported clips inside an interactive 9:16 phone bezel with toggleable TikTok/Douyin/Reels/Shorts safe-zone overlays, Transform Score badges, live caption preview, and click-to-annotate feedback that synthesizes a structured revision prompt for coding agents.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        clipsDir: {
+          type: "string",
+          description: "Absolute path to a HotClip export directory containing clips.json (or direct path to clips.json).",
+        },
+        clips: {
+          type: "array",
+          minItems: 1,
+          description: "Optional explicit list of clip objects when not loading from clipsDir.",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              title: { type: "string" },
+              videoSrc: { type: "string" },
+              posterSrc: { type: "string" },
+              durationSec: { type: "number", minimum: 0 },
+              sourceStartSec: { type: "number", minimum: 0 },
+              sourceEndSec: { type: "number", minimum: 0 },
+              hook: { type: "string" },
+              score: { type: "number" },
+              reason: { type: "string" },
+              transcriptText: { type: "string" },
+            },
+            required: ["title", "videoSrc"],
+          },
+        },
+        outputPath: {
+          type: "string",
+          description: "Optional absolute path to write review.html (defaults to <clipsDir>/review.html when clipsDir is supplied).",
+        },
+        projectTitle: { type: "string", description: "Optional title shown in the review page header." },
+        defaultPlatform: {
+          type: "string",
+          enum: ["off", ...SAFE_ZONE_PLATFORMS.map((p) => p.id)],
+          description: "Default safe-zone overlay preset (default: 'tiktok').",
+        },
+      },
+      required: [],
+    },
+  },
 ];
 
 interface SchemaNode {
@@ -464,6 +584,13 @@ export function validateToolArgs(tool: McpToolDef, args: Record<string, unknown>
     const hasMetrics = Array.isArray(args.metrics) && args.metrics.length > 0;
     if (!hasFile && !hasMetrics) {
       return "缺少必填参数 filePath 或 metrics（至少提供一个）";
+    }
+  }
+  if (tool.name === "export_review_page") {
+    const hasDir = typeof args.clipsDir === "string" && args.clipsDir.trim().length > 0;
+    const hasClips = Array.isArray(args.clips) && args.clips.length > 0;
+    if (!hasDir && !hasClips) {
+      return "缺少必填参数 clipsDir 或 clips（至少提供一个）";
     }
   }
   return null;

@@ -189,6 +189,26 @@ export function speechActivityRangeSupported(startSec: number, endSec: number): 
   return Number.isFinite(startSec) && Number.isFinite(endSec) && endSec > startSec && endSec - startSec <= MAX_ANALYSIS_SEC;
 }
 
+export interface VadQueue {
+  isEmpty(): boolean;
+  front(enableExternalBuffer?: boolean): { start: number; samples: Float32Array };
+  pop(): void;
+}
+
+/** Drain queued VAD segments in copy mode so Electron's V8 sandbox never sees external buffers. */
+export function drainVadSpans(vad: VadQueue, baseSec: number, spans: SpeechActivitySpan[] = []): SpeechActivitySpan[] {
+  while (!vad.isEmpty()) {
+    // Must pass false: Electron's V8 memory cage rejects external ArrayBuffers (issue #1).
+    const segment = vad.front(false);
+    spans.push({
+      startSec: baseSec + segment.start / SAMPLE_RATE,
+      endSec: baseSec + (segment.start + segment.samples.length) / SAMPLE_RATE,
+    });
+    vad.pop();
+  }
+  return spans;
+}
+
 /** Detect absolute speech spans inside one bounded source range. */
 export async function detectSpeechActivity(
   filePath: string,
@@ -237,14 +257,7 @@ export async function detectSpeechActivity(
     );
     const spans: SpeechActivitySpan[] = [];
     const drain = (): void => {
-      while (!vad.isEmpty()) {
-        const segment = vad.front() as { start: number; samples: Float32Array };
-        spans.push({
-          startSec: base + segment.start / SAMPLE_RATE,
-          endSec: base + (segment.start + segment.samples.length) / SAMPLE_RATE,
-        });
-        vad.pop();
-      }
+      drainVadSpans(vad, base, spans);
     };
     for (let offset = 0; offset < samples.length; offset += WINDOW_SIZE) {
       signal?.throwIfAborted();

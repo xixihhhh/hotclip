@@ -26,7 +26,7 @@
 
 ## ✨ What's New in v0.37.0
 
-- **Zero-Clone 10-Tool MCP Server & Agent Packages**: Connect HotClip to Claude Code, Cursor, or any MCP client without cloning the repo — run `npx -y hotclip-mcp` or `claude mcp add hotclip -- npx -y hotclip-mcp`. Also ships `.clawhub` and `.claude-plugin` manifests for one-step installation.
+- **Zero-Clone 10-Tool MCP Server & Agent Packages**: Connect HotClip to Claude Code, Codex, Cursor, or any MCP client without cloning the repo — run `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.37.0/hotclip-mcp-0.37.0.tgz` (`npx -y hotclip-mcp` once published to npm). Also ships `.agents/plugins`, `.claude-plugin`, and `.clawhub` manifests for one-step installation.
 - **Global URL, Live Replay & Podcast RSS Ingestion**: Paste links from **YouTube, Twitch, Kick, Bilibili, Douyin, or Podcast RSS** feeds directly into HotClip. Live chat replays are automatically converted into HotClip's unified **danmaku/live-chat heat signal** with interaction weighting and anti-spam caps.
 - **AI Style Cloner (`.hotclip.json` Show Recipes)**: Feed any reference short to extract its pacing, opening hook rhythm, caption styling, and layout profile into a portable **`.hotclip.json` Show Recipe** you can stamp onto every future episode.
 - **Multi-Cam Podcast Auto-Switching**: Uses local `S1` / `S2` speaker diarization to drive **active-speaker vertical 9:16 reframing** and **2-up split-screen** layouts for multi-speaker podcasts and interviews.
@@ -94,7 +94,7 @@
 |---|---|---|
 | Windows installer | `HotClip-x.y.z-win-x64.exe` | Double-click to install |
 | Windows portable | `HotClip-x.y.z-win-x64.zip` | Unzip & run |
-| macOS (Apple Silicon) | `HotClip-x.y.z-mac-arm64.dmg` | Drag into Applications |
+| macOS (Apple Silicon) | `HotClip-x.y.z-mac-arm64.dmg` | macOS 13 (Ventura) or newer; drag into Applications |
 | Linux (experimental) | `HotClip-x.y.z-linux-x64.AppImage` | `chmod +x` then run; add `--no-sandbox` if a sandbox error occurs |
 
 > ⚠️ **First-launch note**: Windows builds are unsigned (on SmartScreen, choose **More info → Run anyway**). macOS builds use ad-hoc signatures from v0.32.1 and are not Apple-notarized (allow first launch in **System Settings → Privacy & Security**; if macOS reports "app is damaged", see the [macOS installation guide](docs/macos-install.md)).
@@ -106,11 +106,14 @@
 Use HotClip's **10-tool local MCP server** directly from Claude Code, Claude Desktop, Cursor, or any MCP-compatible agent — **no repo clone needed**:
 
 ```bash
-# Claude Code — one-line registration
-claude mcp add hotclip -- npx -y hotclip-mcp
+# Claude Code — one-line registration (GitHub Release tarball; `npx -y hotclip-mcp` once published to npm)
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.37.0/hotclip-mcp-0.37.0.tgz
+
+# OpenAI Codex CLI
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.37.0/hotclip-mcp-0.37.0.tgz
 
 # Or run directly via stdio
-npx -y hotclip-mcp
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.37.0/hotclip-mcp-0.37.0.tgz
 ```
 
 Or add to your MCP client JSON config (`claude_desktop_config.json`, `.mcp.json`, etc.):
@@ -120,7 +123,7 @@ Or add to your MCP client JSON config (`claude_desktop_config.json`, `.mcp.json`
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "hotclip-mcp"],
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.37.0/hotclip-mcp-0.37.0.tgz"],
       "env": {
         "HOTCLIP_LLM_BASE_URL": "http://localhost:11434/v1",
         "HOTCLIP_LLM_MODEL": "qwen3:8b"
@@ -130,7 +133,9 @@ Or add to your MCP client JSON config (`claude_desktop_config.json`, `.mcp.json`
 }
 ```
 
-- **Plugin & Skill Ecosystems**: Ships ready-to-install **`.claude-plugin`** (Claude Code plugin) and **`.clawhub`** (ClawHub skill) manifests alongside `skills/hotclip/SKILL.md`.
+> Once `hotclip-mcp` is published to npm, you can shorten the tarball URL above to `npx -y hotclip-mcp`.
+
+- **Plugin & Skill Ecosystems**: Ships ready-to-install **`.agents/plugins`** (universal Codex / Claude Code / Antigravity / Cursor marketplace), **`.claude-plugin`** (Claude Code plugin), and **`.clawhub`** (ClawHub skill) manifests alongside `skills/hotclip/SKILL.md`.
 - **10-Tool MCP Suite**: `ingest_url`, `transcribe_video`, `search_evidence`, `detect_highlights`, `clip_video`, `stitch_segments`, `export_jianying`, `export_shot_manifest`, `score_deformation`, and `ingest_feedback`.
 
 ## How HotClip Compares (And Its 5 Defensible Moats)
@@ -200,7 +205,7 @@ HotClip is part of an open-source, local-first **AI Video Suite** wired together
 - **Podcasters**: Pull directly from **Podcast RSS** or local multi-speaker recordings — **Multi-Cam Podcast Auto-Switching** tracks `S1`/`S2` active speakers into 9:16 or 2-up split-screen, and audio-only episodes render as branded **audiograms**.
 - **Commerce & multi-account teams (authorized clipping)**: Conversion-logic product mode, **120+ banned-word lint**, **Transform Score**, multi-version variants, and per-platform publish packs ready to upload.
 - **Educators, marketers & talking-head creators**: Silence & filler-word removal, inline transcript fixes with a persistent hotword glossary, full SRT export, and **AI Style Cloner** recipes for consistent series branding.
-- **AI coding agents & automation pipelines**: Drop in `npx -y hotclip-mcp` and let Claude Code or your automation workflow ingest, detect, clone styles, render, and audit clips locally.
+- **AI coding agents & automation pipelines**: Drop in `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.37.0/hotclip-mcp-0.37.0.tgz` (`npx -y hotclip-mcp` once published to npm) and let Claude Code, Codex, or your automation workflow ingest, detect, clone styles, render, and audit clips locally.
 
 ## Features
 
@@ -303,7 +308,7 @@ pnpm cli doctor --download                                                   # s
 pnpm quality:eval                                                            # local golden-set CER/WER & recall@K
 ```
 
-- **Zero-clone MCP**: `npx -y hotclip-mcp` / `claude mcp add hotclip -- npx -y hotclip-mcp` (plus `.claude-plugin` and `.clawhub`).
+- **Zero-clone MCP**: `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.37.0/hotclip-mcp-0.37.0.tgz` (`npx -y hotclip-mcp` once published to npm; plus `.agents/plugins`, `.claude-plugin`, and `.clawhub`).
 - **Local vision-model benchmark**: `HOTCLIP_VISION_MODELS=qwen3-vl:4b,qwen3.5:4b pnpm quality:eval:vision` compares local Ollama vision models on identical contact sheets.
 - **Bring your own AI (or none)**: Free local models by default; plug in [Atlas Cloud](https://www.atlascloud.ai), DeepSeek, OpenAI, OpenRouter, Kimi, GLM, SiliconFlow, fal.ai, or local Ollama for a 100% offline run.
 </details>

@@ -42,7 +42,7 @@
   "optionalDependencies": {
     "@ffprobe-installer/ffprobe": "^2.1.2",
     "ffmpeg-static": "^5.3.0",
-    "onnxruntime-node": "^1.27.0",
-    "sherpa-onnx-node": "^1.13.3"
+    "onnxruntime-node": "^1.31.1",
+    "sherpa-onnx-node": "^2.0.4"
   }
 }

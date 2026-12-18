@@ -11,6 +11,12 @@ import { isIP } from "net";
 import { basename, extname, join, relative, resolve, sep } from "path";
 import { resolveFfmpegPath } from "./binaries";
 import type { DanmakuItem } from "./danmaku";
+import {
+  parseMediaChapters,
+  parseYoutubeHeatmap,
+  type HeatmapPoint,
+  type MediaChapter,
+} from "./signals";
 import type { UrlImportProgressEvent, UrlImportResult } from "../shared/api-types";
 
 const RELEASE_BASE = "https://github.com/yt-dlp/yt-dlp/releases/latest/download";
@@ -48,11 +54,29 @@ export interface LiveChatDanmakuEvent {
   userId?: string;
 }
 
+export type YoutubeHeatmapPoint = HeatmapPoint;
+export type { MediaChapter };
+
+export interface ExtractedInfoMetadata {
+  title?: string;
+  channelId?: string;
+  channelName?: string;
+  durationSec?: number;
+  heatmap?: HeatmapPoint[];
+  chapters?: MediaChapter[];
+  infoJsonPath?: string;
+}
+
 export interface MediaUrlImportResult extends UrlImportResult {
   platform?: MediaSourcePlatform;
   title?: string;
+  channelId?: string;
+  channelName?: string;
   liveChatPath?: string;
   danmakuEvents?: LiveChatDanmakuEvent[];
+  infoJsonPath?: string;
+  heatmap?: HeatmapPoint[];
+  chapters?: MediaChapter[];
 }
 
 export interface UrlImportOptions {
@@ -63,6 +87,11 @@ export interface UrlImportOptions {
   fetchImpl?: typeof fetch;
   /** Request live-chat replay sidecars via yt-dlp (`--write-subs --sub-langs live_chat`). */
   includeLiveChat?: boolean;
+  /**
+   * Write and parse yt-dlp `.info.json` metadata sidecar for YouTube Most-Replayed
+   * heatmap & chapter extraction. Defaults to `true` for YouTube URLs.
+   */
+  includeInfoJson?: boolean;
 }
 
 export function ytDlpAsset(platform = process.platform, arch = process.arch): string {
@@ -685,10 +714,13 @@ export function buildYtDlpArgs(
   opts: {
     outputTemplate: string;
     includeLiveChat?: boolean;
+    includeInfoJson?: boolean;
     platform?: MediaSourcePlatform;
     ffmpegPath?: string;
   }
 ): string[] {
+  const effectivePlatform = opts.platform ?? detectMediaSourcePlatform(url);
+  const writeInfoJson = opts.includeInfoJson ?? effectivePlatform === "youtube";
   const args = [
     "--newline",
     "--progress",
@@ -707,11 +739,65 @@ export function buildYtDlpArgs(
     "--print", "after_move:hotclip-result:%(filepath)s",
     "--output", opts.outputTemplate,
   ];
+  if (writeInfoJson) {
+    args.push("--write-info-json");
+  }
   if (opts.includeLiveChat) {
     args.push("--write-subs", "--sub-langs", "live_chat");
   }
   args.push(url);
   return args;
+}
+
+/**
+ * Parse a yt-dlp `.info.json` payload to extract YouTube Most-Replayed `heatmap`,
+ * `chapters`, and channel/title metadata. Fail-open: returns null on malformed JSON
+ * and omits missing sections cleanly without throwing.
+ */
+export function parseYtDlpInfoJson(rawJson: string): ExtractedInfoMetadata | null {
+  if (!rawJson || typeof rawJson !== "string") return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  const obj = parsed as Record<string, unknown>;
+
+  const title = strOrUndefined(obj.title);
+  const channelId = strOrUndefined(obj.channel_id) ?? strOrUndefined(obj.uploader_id);
+  const channelName = strOrUndefined(obj.channel) ?? strOrUndefined(obj.uploader);
+  const durationRaw = typeof obj.duration === "number" ? obj.duration : Number(obj.duration);
+  const durationSec = Number.isFinite(durationRaw) && durationRaw > 0 ? durationRaw : undefined;
+  const heatmap = parseYoutubeHeatmap(obj.heatmap);
+  const chapters = parseMediaChapters(obj.chapters);
+
+  return {
+    ...(title ? { title } : {}),
+    ...(channelId ? { channelId } : {}),
+    ...(channelName ? { channelName } : {}),
+    ...(durationSec !== undefined ? { durationSec } : {}),
+    ...(heatmap.length > 0 ? { heatmap } : {}),
+    ...(chapters.length > 0 ? { chapters } : {}),
+  };
+}
+
+/**
+ * Discover and parse a yt-dlp `<stem>.info.json` sidecar next to a media file.
+ * Fail-open: missing or malformed sidecars return null without throwing.
+ */
+export async function discoverInfoJsonSidecar(mediaPath: string): Promise<ExtractedInfoMetadata | null> {
+  const base = mediaPath.replace(/\.[^./\\]+$/, "");
+  const infoPath = `${base}.info.json`;
+  try {
+    const raw = await readFile(infoPath, "utf8");
+    const metadata = parseYtDlpInfoJson(raw);
+    if (!metadata) return null;
+    return { ...metadata, infoJsonPath: infoPath };
+  } catch {
+    return null;
+  }
 }
 
 async function discoverLiveChatSidecar(mediaPath: string): Promise<{ liveChatPath: string; danmakuEvents: LiveChatDanmakuEvent[] } | null> {
@@ -797,6 +883,7 @@ export async function importMediaUrl(input: string, opts: UrlImportOptions): Pro
   const args = buildYtDlpArgs(url, {
     outputTemplate,
     includeLiveChat: opts.includeLiveChat,
+    includeInfoJson: opts.includeInfoJson,
     platform,
   });
 
@@ -845,10 +932,17 @@ export async function importMediaUrl(input: string, opts: UrlImportOptions): Pro
   const info = await stat(absolute);
   if (!info.isFile() || info.size === 0) throw new Error("Downloaded media file is empty");
   const liveChat = opts.includeLiveChat ? await discoverLiveChatSidecar(absolute) : null;
+  const infoMeta = await discoverInfoJsonSidecar(absolute);
   opts.onProgress?.({ stage: "done", fraction: 1 });
   return {
     filePath: absolute,
     platform,
+    ...(infoMeta?.title ? { title: infoMeta.title } : {}),
+    ...(infoMeta?.channelId ? { channelId: infoMeta.channelId } : {}),
+    ...(infoMeta?.channelName ? { channelName: infoMeta.channelName } : {}),
+    ...(infoMeta?.infoJsonPath ? { infoJsonPath: infoMeta.infoJsonPath } : {}),
+    ...(infoMeta?.heatmap ? { heatmap: infoMeta.heatmap } : {}),
+    ...(infoMeta?.chapters ? { chapters: infoMeta.chapters } : {}),
     ...(liveChat ? { liveChatPath: liveChat.liveChatPath, danmakuEvents: liveChat.danmakuEvents } : {}),
   };
 }

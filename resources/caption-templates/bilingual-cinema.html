@@ -1,0 +1,149 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  #stage { position: absolute; inset: 0; }
+  #stack {
+    position: absolute;
+    left: 50%;
+    width: 90%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.24em;
+    padding: 0.34em 0.56em;
+    border-radius: 0.28em;
+    background: linear-gradient(180deg, rgba(6, 8, 12, 0.78) 0%, rgba(6, 8, 12, 0.62) 100%);
+    box-shadow: 0 0.2em 0.8em rgba(0, 0, 0, 0.48);
+    font-family: "Source Han Sans SC", "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+    will-change: opacity, transform;
+  }
+  #primary {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.16em;
+    font-weight: 800;
+    line-height: 1.24;
+    color: #ffffff;
+  }
+  .word {
+    display: inline-block;
+    color: rgba(255, 255, 255, 0.72);
+    white-space: nowrap;
+  }
+  .word.spoken { color: #ffffff; }
+  .word.active { color: var(--hl2, #ffd34d); }
+  .word.kw { color: var(--hl, #ff5c1a); }
+  .divider {
+    width: 34%;
+    height: 2px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, var(--hl, #ff5c1a), transparent);
+    opacity: 0.75;
+  }
+  #secondary {
+    text-align: center;
+    font-size: 0.62em;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.02em;
+    color: rgba(228, 236, 248, 0.92);
+    max-width: 96%;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="stack" style="opacity:0">
+    <div id="primary"></div>
+    <div class="divider" id="divider" style="display:none"></div>
+    <div id="secondary" style="display:none"></div>
+  </div>
+</div>
+<script>
+/**
+ * Bilingual Cinema — primary spoken caption + secondary translation stack
+ * engineered for cross-border clips (reads line.translation when available).
+ */
+(function () {
+  "use strict";
+  var payload = null;
+  var stackEl = document.getElementById("stack");
+  var primaryEl = document.getElementById("primary");
+  var dividerEl = document.getElementById("divider");
+  var secondaryEl = document.getElementById("secondary");
+  var currentLine = -1;
+  var wordEls = [];
+  var FADE_MS = 180;
+
+  function buildLine(line) {
+    primaryEl.innerHTML = "";
+    wordEls = line.words.map(function (w) {
+      var el = document.createElement("span");
+      el.className = "word" + (w.keyword ? " kw" : "");
+      el.textContent = w.text;
+      primaryEl.appendChild(el);
+      return el;
+    });
+    var tr = line.translation && String(line.translation).trim();
+    if (tr) {
+      secondaryEl.textContent = tr;
+      dividerEl.style.display = "block";
+      secondaryEl.style.display = "block";
+    } else {
+      secondaryEl.textContent = "";
+      dividerEl.style.display = "none";
+      secondaryEl.style.display = "none";
+    }
+  }
+
+  window.__hotclip_load = function (data) {
+    payload = data;
+    if (data.highlightColor) {
+      document.documentElement.style.setProperty("--hl", data.highlightColor);
+      document.documentElement.style.setProperty("--hl2", data.highlightColor2 || data.highlightColor);
+    }
+    stackEl.style.top = data.height * data.baselineFrac + "px";
+    stackEl.style.fontSize = Math.round(data.fontSize * 0.88) + "px";
+    currentLine = -1;
+    document.title = "loaded";
+  };
+
+  window.__hotclip_seek = function (tMs) {
+    if (!payload) return;
+    var idx = -1;
+    for (var i = 0; i < payload.lines.length; i++) {
+      var L = payload.lines[i];
+      if (tMs >= L.startMs && tMs < L.endMs) { idx = i; break; }
+    }
+    if (idx !== currentLine) {
+      currentLine = idx;
+      if (idx >= 0) buildLine(payload.lines[idx]);
+      else { primaryEl.innerHTML = ""; secondaryEl.textContent = ""; }
+    }
+    if (idx < 0) {
+      stackEl.style.opacity = "0";
+      return;
+    }
+    var line = payload.lines[idx];
+    var fadeIn = Math.max(0, Math.min(1, (tMs - line.startMs) / FADE_MS));
+    stackEl.style.opacity = String(fadeIn.toFixed(4));
+    stackEl.style.transform = "translate(-50%, -50%) translateY(" + ((1 - fadeIn) * 8).toFixed(2) + "px)";
+
+    for (var j = 0; j < line.words.length; j++) {
+      var w = line.words[j];
+      var el = wordEls[j];
+      if (!el) continue;
+      var active = tMs >= w.startMs && tMs < Math.max(w.endMs, w.startMs + 80);
+      var spoken = tMs >= w.startMs;
+      el.className = "word" + (w.keyword ? " kw" : "") + (spoken ? " spoken" : "") + (active ? " active" : "");
+    }
+  };
+})();
+</script>
+</body>
+</html>

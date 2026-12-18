@@ -26,7 +26,7 @@
 
 ## ✨ v0.37.0 重大升级
 
-- **零克隆 10 工具 MCP Server 与 Agent 分发包**：无需克隆仓库，直接运行 `npx -y hotclip-mcp`，或在 Claude Code 中一行接入：`claude mcp add hotclip -- npx -y hotclip-mcp`。同步提供 `.clawhub` 与 `.claude-plugin` 清单，在 ClawHub 与 Claude Code 生态一键安装。
+- **零克隆 10 工具 MCP Server 与 Agent 分发包**：无需克隆仓库，直接通过 GitHub Release 压缩包运行 `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.37.0/hotclip-mcp-0.37.0.tgz`（待发布至 npm 后可简写为 `npx -y hotclip-mcp`）。同步提供 `.agents/plugins`、`.claude-plugin` 与 `.clawhub` 清单，在 Codex、Claude Code、Antigravity、Cursor 与 ClawHub 生态一键安装。
 - **全球视频链接、直播回放与播客 RSS 导入**：直接粘贴 **YouTube、Twitch、Kick、B站、抖音及播客 RSS** 地址落盘本地；内置**直播聊天转弹幕热度信号**，把全球直播平台的聊天回放统一转为时间轴热度曲线（含互动加权与单人刷屏封顶）。
 - **AI 风格克隆（导出便携 `.hotclip.json` 栏目配方）**：丢入任意一条参考爆款短片，本地实测节奏、钩子结构、字幕与构图，一键沉淀为可分享、可复用的 **`.hotclip.json` 栏目配方**，后续每期一键套用。
 - **多机位播客自动切镜**：基于本地 `S1` / `S2` 说话人分离结果，自动驱动**当前发言人竖屏 9:16 取景**与**双人上下分屏**，多人播客和访谈画面稳定不乱晃。
@@ -98,7 +98,7 @@
 |---|---|---|
 | Windows 安装版 | `HotClip-x.y.z-win-x64.exe` | 双击安装即用 |
 | Windows 绿色版 | `HotClip-x.y.z-win-x64.zip` | 免安装，解压即用 |
-| macOS（Apple 芯片） | `HotClip-x.y.z-mac-arm64.dmg` | 拖进「应用程序」 |
+| macOS（Apple 芯片） | `HotClip-x.y.z-mac-arm64.dmg` | 需 macOS 13 (Ventura) 及以上；拖进「应用程序」 |
 | Linux（实验性） | `HotClip-x.y.z-linux-x64.AppImage` | `chmod +x` 后运行；若报 sandbox 错误请加 `--no-sandbox` |
 
 > ⚠️ **首次启动说明**：Windows 安装包未做商业代码签名，SmartScreen 弹窗请选择「更多信息 → 仍要运行」；macOS 安装包自 v0.32.1 起采用本地临时签名（未经过 Apple 公证），首次启动请在「系统设置 → 隐私与安全性」点击「仍要打开」；如遇「应用已损坏」提示，请查看 [macOS 安装指南](docs/macos-install.md)。
@@ -110,11 +110,14 @@
 无需克隆仓库，直接通过 **10 工具本地 MCP Server** 接入 Claude Code、Claude Desktop、Cursor 或任意 MCP 客户端：
 
 ```bash
-# Claude Code 一行注册
-claude mcp add hotclip -- npx -y hotclip-mcp
+# Claude Code 一行注册（直接拉取 GitHub Release 压缩包；发布至 npm 后可简写为 npx -y hotclip-mcp）
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.37.0/hotclip-mcp-0.37.0.tgz
+
+# OpenAI Codex CLI 一行注册
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.37.0/hotclip-mcp-0.37.0.tgz
 
 # 或直接通过 stdio 启动
-npx -y hotclip-mcp
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.37.0/hotclip-mcp-0.37.0.tgz
 ```
 
 也可直接写入 MCP 客户端配置（`claude_desktop_config.json` / `.mcp.json` 等）：
@@ -124,7 +127,7 @@ npx -y hotclip-mcp
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "hotclip-mcp"],
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.37.0/hotclip-mcp-0.37.0.tgz"],
       "env": {
         "HOTCLIP_LLM_BASE_URL": "http://localhost:11434/v1",
         "HOTCLIP_LLM_MODEL": "qwen3:8b"
@@ -134,7 +137,9 @@ npx -y hotclip-mcp
 }
 ```
 
-- **插件与技能生态**：仓库同步提供 **`.claude-plugin`**（Claude Code 插件清单）与 **`.clawhub`**（ClawHub 技能包），并保留 `skills/hotclip/SKILL.md`。
+> 待 `hotclip-mcp` 正式发布到 npm 后，以上压缩包 URL 均可简写为 `npx -y hotclip-mcp`。
+
+- **插件与技能生态**：仓库同步提供 **`.agents/plugins`**（Codex / Claude Code / Antigravity / Cursor 通用插件市场）、**`.claude-plugin`**（Claude Code 插件清单）与 **`.clawhub`**（ClawHub 技能包），并保留 `skills/hotclip/SKILL.md`。
 - **10 工具完整能力**：`ingest_url`、`transcribe_video`、`search_evidence`、`detect_highlights`、`clip_video`、`stitch_segments`、`export_jianying`、`export_shot_manifest`、`score_deformation` 与 `ingest_feedback`。
 
 ## 竞品对比与 HotClip 的五大护城河
@@ -204,7 +209,7 @@ HotClip 与另外两个同作者开源项目通过统一的 **`shot-manifest.jso
 - **播客主 / 访谈节目**：支持直接订阅 **播客 RSS** 或导入多人对谈视频——**多机位播客自动切镜**按 `S1`/`S2` 发言人自动切竖屏或双人分屏，纯音频自动合成波形 **Audiogram** 视频。
 - **带货与多账号矩阵团队（已授权）**：商品转化逻辑选段、**120+ 违禁词扫描**、**变形度评分**、一片多版差异化包装与分平台发布包一次齐套。
 - **知识区 UP 主 / 口播创作者**：自动去气口剪口头禅、逐句稿即点即改与热词词表、完整 SRT 导出，以及 **AI 风格克隆**保持系列栏目统一调性。
-- **AI Agent 与自动化管线**：一行接入 `npx -y hotclip-mcp`，让 Claude Code 或自动化工作流全本地完成拉片、选段、克隆风格与出片。
+- **AI Agent 与自动化管线**：一行接入 `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.37.0/hotclip-mcp-0.37.0.tgz`（发布至 npm 后为 `npx -y hotclip-mcp`），让 Claude Code、Codex 或自动化工作流全本地完成拉片、选段、克隆风格与出片。
 
 ## 功能一览
 
@@ -305,7 +310,7 @@ pnpm cli doctor --download                                                      
 pnpm quality:eval                                                                 # 本地黄金集 CER/WER 与 recall@K
 ```
 
-- **零克隆 MCP**：`npx -y hotclip-mcp` / `claude mcp add hotclip -- npx -y hotclip-mcp`（附 `.claude-plugin` 与 `.clawhub`）。
+- **零克隆 MCP**：`npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.37.0/hotclip-mcp-0.37.0.tgz`（发布至 npm 后为 `npx -y hotclip-mcp`；附 `.agents/plugins`、`.claude-plugin` 与 `.clawhub`）。
 - **本机视觉模型对比**：`HOTCLIP_VISION_MODELS=qwen3-vl:4b,qwen3.5:4b pnpm quality:eval:vision` 在同一组接触表上横向评测本机 Ollama 视觉模型。
 - **自带模型更自由**：默认免费本地模型，也可一键接 [Atlas Cloud](https://www.atlascloud.ai)、DeepSeek、百炼、GLM、Kimi、硅基流动、OpenRouter、OpenAI、fal.ai 或本机 Ollama 全离线运行。
 </details>

@@ -23,7 +23,7 @@ import {
 import { resolveSelection, type RawSelection, type RawPart } from "./match";
 import { prefilterTranscript } from "./prefilter";
 import { detectClipCommands } from "./commands";
-import { applyRuleGate, type GateTier } from "./gate";
+import { applyRuleGate, rerankCandidatesListwise, shouldUseListwiseRerank, type GateTier } from "./gate";
 import { utilityDensity, utilityBoost, UTILITY_SAVE_WORTHY } from "../../shared/utility-density";
 import { clipDurationSec, MAX_PIECES, type ClipPiece } from "../../shared/pieces";
 import { isLocalBaseUrl } from "../../shared/llm-preflight";
@@ -699,6 +699,7 @@ export async function detectHighlights(
       .sort((a, b) => a.startSec - b.startSec);
   const reviewable = kept.filter((c) => c.boundary !== "signal");
   if (reviewable.length === 0) return { candidates: finish(kept), funnel };
+  let reviewed = kept;
   try {
     const reviews = await chatCompleteJson(
       llm,
@@ -707,10 +708,24 @@ export async function detectHighlights(
       parseReviews,
       signal
     );
-    return { candidates: finish(applyReviews(kept, reviews)), funnel };
-  } catch {
-    return { candidates: finish(kept), funnel };
+    reviewed = applyReviews(kept, reviews);
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    reviewed = kept;
   }
+  // Auto-triggered head-to-head listwise rerank ONLY for compact local models
+  // (e.g. qwen3:8b, gemma4, llama3:8b) where 0-100 scores clump tightly.
+  // Frontier/cloud models incur zero extra cost.
+  if (shouldUseListwiseRerank(llm.model, { candidateCount: reviewed.length })) {
+    const reranked = await rerankCandidatesListwise(reviewed, {
+      llm,
+      chat: chatComplete,
+      zh,
+      signal,
+    });
+    reviewed = reranked.candidates;
+  }
+  return { candidates: finish(reviewed), funnel };
 }
 
 /**

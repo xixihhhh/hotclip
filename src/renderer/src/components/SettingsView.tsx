@@ -46,11 +46,20 @@ import { GlossaryModal } from "./GlossaryModal";
 import { BrandStyleModal } from "./BrandStyleModal";
 import { WatchFolderModal } from "./WatchFolderModal";
 import type { AsrEngineInfo, CaptionStyleChoice, DiagnosticsProgressEvent, DiagnosticsReport, ExportQuality, ModelsInfo, PerformanceEntry, PerformanceExperiment, PerformanceMatchSummary, PerformanceSummary } from "../../../shared/api-types";
+import { WEB_CAPTION_STYLE_IDS, WEB_CAPTION_TEMPLATES } from "../../../shared/caption-templates";
 
 type NavKey = "ai" | "asr" | "storage" | "diagnostics" | "performance" | "brand" | "glossary" | "watch" | "lang";
 
 const QUALITY_ORDER: ExportQuality[] = ["high", "standard", "compact"];
-const CAPTION_ORDER: CaptionStyleChoice[] = ["keyword", "pop", "minimal", "hormozi", "bubble", "karaoke", "none"];
+const CAPTION_ORDER: CaptionStyleChoice[] = [
+  "keyword",
+  "pop",
+  "minimal",
+  "hormozi",
+  "karaoke",
+  ...WEB_CAPTION_STYLE_IDS,
+  "none",
+];
 const CAPTION_KEY: Record<CaptionStyleChoice, string> = {
   none: "captionNone",
   karaoke: "captionKaraoke",
@@ -58,7 +67,10 @@ const CAPTION_KEY: Record<CaptionStyleChoice, string> = {
   pop: "captionPop",
   hormozi: "captionHormozi",
   minimal: "captionMinimal",
-  bubble: "captionBubble",
+  ...(Object.fromEntries(WEB_CAPTION_TEMPLATES.map((tpl) => [tpl.id, tpl.i18nKey])) as Record<
+    (typeof WEB_CAPTION_STYLE_IDS)[number],
+    string
+  >),
 };
 
 const ENGINE_TEXT: Record<string, { name: string; desc: string }> = {

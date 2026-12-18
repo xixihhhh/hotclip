@@ -22,7 +22,7 @@ export interface TimeRange {
   endSec: number;
 }
 
-/** 八路信号各自的权重(融合曲线用)。 */
+/** 九路信号各自的权重(融合曲线用;heatmap 可选以兼容旧权重对象)。 */
 export interface MomentWeights {
   loud: number;
   cut: number;
@@ -32,6 +32,8 @@ export interface MomentWeights {
   voice: number;
   audioEvent: number;
   danmaku: number;
+  /** Signal #10: YouTube Most-Replayed audience heatmap peaks. */
+  heatmap?: number;
 }
 
 /**
@@ -41,8 +43,8 @@ export interface MomentWeights {
  *  - reaction(游戏/户外/聊天):语气爆发和弹幕是主证据,画面只作参考
  */
 export const MOMENT_WEIGHTS: Record<Exclude<EvidenceClass, "words">, MomentWeights> = {
-  visual: { loud: 1.2, cut: 2.2, motion: 2.8, visual: 3, emotion: 1.5, voice: 0.5, audioEvent: 1, danmaku: 3 },
-  reaction: { loud: 2, cut: 1, motion: 1.5, visual: 1.5, emotion: 2, voice: 3, audioEvent: 2.5, danmaku: 3 },
+  visual: { loud: 1.2, cut: 2.2, motion: 2.8, visual: 3, emotion: 1.5, voice: 0.5, audioEvent: 1, danmaku: 3, heatmap: 2.6 },
+  reaction: { loud: 2, cut: 1, motion: 1.5, visual: 1.5, emotion: 2, voice: 3, audioEvent: 2.5, danmaku: 3, heatmap: 2.6 },
 };
 
 /** 热度曲线的采样粒度。1 秒足够——再细也超出信号本身的分辨率。 */
@@ -209,6 +211,12 @@ export function fuseMoments(
   addSignal(heat, hits, signals.voiceEmotionPeaks, w.voice, "voice", binSec, durationSec);
   addSignal(heat, hits, signals.audioEventPeaks, w.audioEvent, "audioEvent", binSec, durationSec);
   addSignal(heat, hits, signals.danmakuPeaks, w.danmaku, "danmaku", binSec, durationSec);
+  // Signal #10: YouTube Most-Replayed acts as primary audience heat when live chat
+  // is absent, and blends at capped half-weight when danmaku already exists.
+  const hasDanmaku = Boolean(signals.danmakuPeaks && signals.danmakuPeaks.length > 0);
+  const rawHeatmapWeight = w.heatmap ?? w.danmaku * 0.85;
+  const effectiveHeatmapWeight = hasDanmaku ? rawHeatmapWeight * 0.5 : rawHeatmapWeight;
+  addSignal(heat, hits, signals.heatmapPeaks, effectiveHeatmapWeight, "heatmap", binSec, durationSec);
 
   // 多路共振加成:加权求和之后,再按同秒命中的信号路数乘档——孤证不奖励
   for (let i = 0; i < bins; i++) {

@@ -46,6 +46,8 @@ export interface TranscriptWord {
   speaker?: number;
   /** Categorical timing provenance; never presented as fabricated numeric confidence. */
   timingSource?: WordTimingSource;
+  /** Descript-style text-based cutting: true when struck through for deletion. */
+  excluded?: boolean;
 }
 
 export interface TimingQualitySpan {
@@ -99,6 +101,8 @@ export interface TranscriptSegment {
   speaker?: number;
   /** 本句被热词词表自动修正过(逐句稿/审阅台打标记用)。 */
   glossaryApplied?: boolean;
+  /** Descript-style text-based cutting: true when the whole segment is struck through. */
+  excluded?: boolean;
 }
 
 /** 热词词表词条:ASR 惯性错词 → 正确写法(人名/品牌/术语)。 */
@@ -444,8 +448,15 @@ export interface PerformanceSummary {
   };
 }
 
-/** Burned-in caption style choices (none = no captions; bubble = web-rendered). */
-export type CaptionStyleChoice = "none" | "karaoke" | "keyword" | "pop" | "hormozi" | "minimal" | "bubble";
+/** Burned-in caption style choices (none = no captions; web styles = Chromium overlay templates). */
+export type CaptionStyleChoice =
+  | "none"
+  | "karaoke"
+  | "keyword"
+  | "pop"
+  | "hormozi"
+  | "minimal"
+  | import("./caption-templates").WebCaptionStyle;
 
 /** 水印配置:PNG 烧进画面一角。 */
 export interface BrandWatermark {
@@ -555,8 +566,12 @@ export interface ExportOptions {
   subtitleFile?: boolean;
   /** 输出目录落 timeline.edl——AI 切点交给 DaVinci/Premiere 重链源片精修。 */
   timeline?: boolean;
+  /** 输出目录落 timeline.fcpxml(FCPXML v1.10)——导入 DaVinci Resolve / Final Cut Pro / Premiere 精修。 */
+  fcpxml?: boolean;
   /** 剪映草稿:每条切片一个草稿文件夹,拷进剪映草稿目录即可打开精修。 */
   jianyingDraft?: boolean;
+  /** Text-based cutting: source-absolute [startSec, endSec] spans struck through for removal. */
+  excludedRanges?: Array<{ startSec: number; endSec: number }>;
   /** AI 封面双档:volume=Seedream 走量 / premium=Nano Banana Pro 精品;需 Atlas 档 Key。 */
   aiCover?: { tier: "volume" | "premium"; llm: LlmConfig };
   /** AIGC 标识:画面显式标识 + 元数据隐式标识(发布平台要求 AIGC 声明时开启)。 */

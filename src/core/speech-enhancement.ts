@@ -121,7 +121,9 @@ export function enhancePcmChannel(
     const generated = denoiser.run({
       samples: samples.subarray(windowStart, windowEnd),
       sampleRate: SAMPLE_RATE,
-      enableExternalBuffer: true,
+      // Must stay false: Electron's V8 memory cage rejects external ArrayBuffers
+      // with "External buffers are not allowed" (issue #1).
+      enableExternalBuffer: false,
     });
     if (generated.sampleRate !== SAMPLE_RATE) throw new Error(`speech model returned ${generated.sampleRate}Hz audio`);
     const offset = start - windowStart;

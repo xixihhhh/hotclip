@@ -4,15 +4,26 @@
  * frames onto the base clip with ffmpeg. This is the "ffmpeg owns the video,
  * Chromium owns the typography" split — the overlay page is pure DOM, so CSS
  * effects libass cannot express (gradients, springs, emoji) come for free.
+ *
+ * Uses hardware H.264 acceleration (VideoToolbox / NVENC / QSV) via
+ * `src/core/video-encoder.ts` with transparent fallback to `libx264` so
+ * offscreen overlay renders run 3-5x faster on real hardware without risking
+ * export failures on headless or driverless systems.
  */
 import { BrowserWindow, app } from "electron";
 import { withAtomicOutput } from "../core/atomic-output";
 import { spawn } from "child_process";
 import { join } from "path";
 import { resolveFfmpegPath } from "../core/binaries";
-import { colorOutputArgs } from "../core/color";
-import { ffmpegAudioStreamSpecifier, ffmpegVideoStreamSpecifier } from "../core/probe";
+import { resolveVideoEncoder, type VideoEncoder } from "../core/video-encoder";
+import {
+  buildOverlayFfmpegArgs,
+  OVERLAY_DEFAULT_CRF,
+  OVERLAY_DEFAULT_PRESET,
+} from "../core/caption-overlay/ffmpeg-args";
 import type { OverlayOutputOptions, OverlayPayload } from "../core/caption-overlay/payload";
+
+export { buildOverlayFfmpegArgs, OVERLAY_DEFAULT_CRF, OVERLAY_DEFAULT_PRESET };
 
 export interface OverlayRenderOptions extends OverlayOutputOptions {
   fps?: number;
@@ -40,126 +51,82 @@ export async function renderCaptionOverlay(
   template = "bubble",
   options: OverlayRenderOptions = {}
 ): Promise<void> {
-  return withAtomicOutput(outPath, (temporaryPath) => renderOverlayToFile(basePath, temporaryPath, payload, durationSec, template, options), options.signal);
+  return withAtomicOutput(
+    outPath,
+    (temporaryPath) => renderOverlayToFile(basePath, temporaryPath, payload, durationSec, template, options),
+    options.signal
+  );
 }
 
-async function renderOverlayToFile(
+async function runOverlayEncodePass(
+  win: BrowserWindow,
   basePath: string,
   outPath: string,
   payload: OverlayPayload,
   durationSec: number,
-  template: string,
+  fps: number,
+  encoder: VideoEncoder,
   options: OverlayRenderOptions
 ): Promise<void> {
-  const { fps = 30, onProgress, signal } = options;
-  signal?.throwIfAborted();
+  const { onProgress, signal } = options;
   const { width, height } = payload;
-  const baseVideo = ffmpegVideoStreamSpecifier(options.videoStreamIndex);
+  signal?.throwIfAborted();
 
-  const win = new BrowserWindow({
-    show: false,
-    width,
-    height,
-    frame: false,
-    transparent: true,
-    enableLargerThanScreen: true,
-    webPreferences: {
-      offscreen: true,
-      backgroundThrottling: false,
-    },
+  const ffmpeg = spawn(
+    resolveFfmpegPath(),
+    buildOverlayFfmpegArgs(basePath, outPath, width, height, fps, encoder, options),
+    { stdio: ["pipe", "ignore", "pipe"], signal }
+  );
+  let ffmpegErr = "";
+  ffmpeg.stderr.on("data", (d: Buffer) => {
+    ffmpegErr = (ffmpegErr + d.toString()).slice(-4000);
   });
-  let stopEncoder: (() => Promise<void>) | undefined;
-  const closeWindow = (): void => { if (!win.isDestroyed()) win.destroy(); };
-  signal?.addEventListener("abort", closeWindow, { once: true });
+  let closed = false;
+  let processError: Error | undefined;
+  let abortTimer: ReturnType<typeof setTimeout> | undefined;
+  const forceStop = (): void => {
+    abortTimer = setTimeout(() => ffmpeg.kill("SIGKILL"), 2000);
+    abortTimer.unref();
+  };
+  signal?.addEventListener("abort", forceStop, { once: true });
+  // Settle to a value: early exit must not create an unhandled rejection
+  // while Chromium is still capturing a frame.
+  const ffmpegDone = new Promise<Error | null>((resolve) => {
+    ffmpeg.on("close", (code) => {
+      closed = true;
+      if (abortTimer) clearTimeout(abortTimer);
+      signal?.removeEventListener("abort", forceStop);
+      resolve(
+        processError ??
+          (code === 0 ? null : new Error(`overlay ffmpeg (${encoder}) exited ${code}: ${ffmpegErr.slice(-500)}`))
+      );
+    });
+    ffmpeg.on("error", (error) => {
+      processError = error;
+    });
+  });
+  ffmpeg.stdin.on("error", () => {
+    /* write callbacks and close own failure reporting */
+  });
+  const stopEncoder = async (): Promise<void> => {
+    if (closed) return;
+    ffmpeg.stdin.destroy();
+    ffmpeg.kill("SIGTERM");
+    const timer = setTimeout(() => ffmpeg.kill("SIGKILL"), 2000);
+    timer.unref();
+    try {
+      await ffmpegDone;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const writeFrame = (buf: Buffer): Promise<void> =>
+    new Promise((resolve, reject) => {
+      ffmpeg.stdin.write(buf, (err) => (err ? reject(err) : resolve()));
+    });
+
   try {
-    win.setContentSize(width, height);
-    // template = a bundled name ("bubble") or an absolute .html path (tests)
-    const tplPath = template.endsWith(".html") ? template : join(templateDir(), `${template}.html`);
-    await win.loadFile(tplPath);
-    await win.webContents.executeJavaScript(
-      `__hotclip_load(${JSON.stringify(payload)}); document.fonts.ready.then(() => true)`,
-      true
-    );
-
-    signal?.throwIfAborted();
-    const ffmpeg = spawn(
-      resolveFfmpegPath(),
-      [
-        "-hide_banner",
-        "-y",
-        "-i",
-        basePath,
-        "-f",
-        "rawvideo",
-        "-pix_fmt",
-        "bgra",
-        "-video_size",
-        `${width}x${height}`,
-        "-framerate",
-        String(fps),
-        "-i",
-        "pipe:0",
-        // Chromium hands back premultiplied alpha; overlay expects straight.
-        "-filter_complex",
-        `[1:v:0]unpremultiply=inplace=1[ov];[${baseVideo}][ov]overlay=eof_action=pass[vout]`,
-        "-map",
-        "[vout]",
-        "-map",
-        ffmpegAudioStreamSpecifier(options.audioStreamIndex, 0, true),
-        "-c:a",
-        "copy",
-        "-c:v",
-        "libx264",
-        "-crf",
-        "19",
-        "-preset",
-        "medium",
-        ...(options.color?.action === "tonemap-bt709" ? ["-pix_fmt", "yuv420p"] : []),
-        ...colorOutputArgs(options.color),
-        "-movflags",
-        "+faststart",
-        outPath,
-      ],
-      { stdio: ["pipe", "ignore", "pipe"], signal }
-    );
-    let ffmpegErr = "";
-    ffmpeg.stderr.on("data", (d: Buffer) => {
-      ffmpegErr = (ffmpegErr + d.toString()).slice(-4000);
-    });
-    let closed = false;
-    let processError: Error | undefined;
-    let abortTimer: ReturnType<typeof setTimeout> | undefined;
-    const forceStop = (): void => {
-      abortTimer = setTimeout(() => ffmpeg.kill("SIGKILL"), 2000);
-      abortTimer.unref();
-    };
-    signal?.addEventListener("abort", forceStop, { once: true });
-    // Settle to a value: early exit must not create an unhandled rejection
-    // while Chromium is still capturing a frame.
-    const ffmpegDone = new Promise<Error | null>((resolve) => {
-      ffmpeg.on("close", (code) => {
-        closed = true;
-        if (abortTimer) clearTimeout(abortTimer);
-        signal?.removeEventListener("abort", forceStop);
-        resolve(processError ?? (code === 0 ? null : new Error(`overlay ffmpeg exited ${code}: ${ffmpegErr.slice(-500)}`)));
-      });
-      ffmpeg.on("error", (error) => { processError = error; });
-    });
-    ffmpeg.stdin.on("error", () => { /* write callbacks and close own failure reporting */ });
-    stopEncoder = async (): Promise<void> => {
-      if (closed) return;
-      ffmpeg.stdin.destroy();
-      ffmpeg.kill("SIGTERM");
-      const timer = setTimeout(() => ffmpeg.kill("SIGKILL"), 2000);
-      timer.unref();
-      try { await ffmpegDone; } finally { clearTimeout(timer); }
-    };
-
-    const writeFrame = (buf: Buffer): Promise<void> =>
-      new Promise((resolve, reject) => {
-        ffmpeg.stdin.write(buf, (err) => (err ? reject(err) : resolve()));
-      });
-
     const totalFrames = Math.ceil(durationSec * fps);
     const expectedBytes = width * height * 4;
     for (let f = 0; f < totalFrames; f++) {
@@ -185,7 +152,61 @@ async function renderOverlayToFile(
     if (encoderError) throw encoderError;
     onProgress?.(1);
   } finally {
-    await stopEncoder?.();
+    await stopEncoder();
+  }
+}
+
+async function renderOverlayToFile(
+  basePath: string,
+  outPath: string,
+  payload: OverlayPayload,
+  durationSec: number,
+  template: string,
+  options: OverlayRenderOptions
+): Promise<void> {
+  const { fps = 30, signal } = options;
+  signal?.throwIfAborted();
+  const { width, height } = payload;
+  const encoder = options.encoder ?? (await resolveVideoEncoder());
+
+  const win = new BrowserWindow({
+    show: false,
+    width,
+    height,
+    frame: false,
+    transparent: true,
+    enableLargerThanScreen: true,
+    webPreferences: {
+      offscreen: true,
+      backgroundThrottling: false,
+    },
+  });
+  const closeWindow = (): void => {
+    if (!win.isDestroyed()) win.destroy();
+  };
+  signal?.addEventListener("abort", closeWindow, { once: true });
+  try {
+    win.setContentSize(width, height);
+    // template = a bundled name ("bubble") or an absolute .html path (tests)
+    const tplPath = template.endsWith(".html") ? template : join(templateDir(), `${template}.html`);
+    await win.loadFile(tplPath);
+    await win.webContents.executeJavaScript(
+      `__hotclip_load(${JSON.stringify(payload)}); document.fonts.ready.then(() => true)`,
+      true
+    );
+
+    try {
+      await runOverlayEncodePass(win, basePath, outPath, payload, durationSec, fps, encoder, options);
+    } catch (error) {
+      // Automatic software fallback when a probed hardware encoder fails at runtime
+      // (missing GPU device, broken driver, headless VM, or VideoToolbox session error).
+      if (encoder !== "libx264" && !signal?.aborted && !win.isDestroyed()) {
+        await runOverlayEncodePass(win, basePath, outPath, payload, durationSec, fps, "libx264", options);
+        return;
+      }
+      throw error;
+    }
+  } finally {
     signal?.removeEventListener("abort", closeWindow);
     closeWindow();
   }
