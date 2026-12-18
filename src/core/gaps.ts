@@ -8,6 +8,7 @@
  * Pure functions — ffmpeg execution lives in cut.ts.
  */
 import type { TranscriptWord } from "../shared/api-types";
+import { mergeExcludedRanges } from "../shared/edit-transcript";
 import { peakInRange, type PeakTrack } from "./audio-peaks";
 import { hasSpeechInRange, speechAnchorBounds, type SpeechActivitySpan } from "./speech-activity";
 
@@ -52,6 +53,98 @@ export interface JumpCutOptions {
    * independent local signal still detects speech (for example an ASR miss).
    */
   speechSpans?: SpeechActivitySpan[];
+  /**
+   * Descript-style text-based cutting: source-absolute ranges struck through
+   * by the editor. Guarded against adjacent kept words and optional VAD tails
+   * so deleting a phrase never clips the neighboring spoken word.
+   */
+  excludedRanges?: KeptSegment[];
+  /** Safety margin (seconds) preserved on adjacent kept word edges when applying `excludedRanges`. */
+  excludedGuardPadSec?: number;
+}
+
+/** Default safety padding around adjacent kept words when cutting struck-through text. */
+export const EXCLUDED_GUARD_PAD_SEC = 0.04;
+const EXCLUDED_ADJACENT_WINDOW_SEC = 0.35;
+const EXCLUDED_VAD_TAIL_CAP_SEC = 0.12;
+
+function vadSpanForWord(spans: SpeechActivitySpan[] | undefined, word: TranscriptWord): SpeechActivitySpan | undefined {
+  if (!spans || spans.length === 0) return undefined;
+  let best: SpeechActivitySpan | undefined;
+  let bestOverlap = 0;
+  for (const s of spans) {
+    const overlap = Math.min(s.endSec, word.endSec) - Math.max(s.startSec, word.startSec);
+    if (overlap > bestOverlap) {
+      bestOverlap = overlap;
+      best = s;
+    }
+  }
+  return bestOverlap >= 0.02 ? best : undefined;
+}
+
+/**
+ * Guard text-based exclusion ranges against immediately adjacent kept words
+ * (and optional VAD phoneme tails/onsets) so removing struck-through text never
+ * clips the boundary of a surviving word.
+ */
+export function guardExcludedRanges(
+  excludedRanges: KeptSegment[],
+  keptWords: TranscriptWord[],
+  options: { speechSpans?: SpeechActivitySpan[]; guardPadSec?: number } = {}
+): KeptSegment[] {
+  const merged = mergeExcludedRanges(excludedRanges);
+  if (merged.length === 0) return [];
+  const pad = Math.max(0, options.guardPadSec ?? EXCLUDED_GUARD_PAD_SEC);
+  const sortedWords = [...keptWords]
+    .filter((w) => w.endSec > w.startSec)
+    .sort((a, b) => a.startSec - b.startSec || a.endSec - b.endSec);
+
+  const guarded: KeptSegment[] = [];
+  for (const raw of merged) {
+    let start = raw.startSec;
+    let end = raw.endSec;
+
+    // Guard left edge against the nearest preceding kept word
+    let prevWord: TranscriptWord | undefined;
+    for (let i = sortedWords.length - 1; i >= 0; i--) {
+      const w = sortedWords[i];
+      if (w.startSec < raw.startSec && w.endSec <= raw.endSec) {
+        prevWord = w;
+        break;
+      }
+    }
+    if (prevWord && raw.startSec - prevWord.endSec <= EXCLUDED_ADJACENT_WINDOW_SEC) {
+      let leftFloor = prevWord.endSec + pad;
+      const vad = vadSpanForWord(options.speechSpans, prevWord);
+      if (vad && vad.endSec > prevWord.endSec && vad.endSec < raw.endSec) {
+        leftFloor = Math.max(leftFloor, Math.min(vad.endSec + 0.02, prevWord.endSec + EXCLUDED_VAD_TAIL_CAP_SEC));
+      }
+      start = Math.max(start, leftFloor);
+    }
+
+    // Guard right edge against the nearest following kept word
+    let nextWord: TranscriptWord | undefined;
+    for (let i = 0; i < sortedWords.length; i++) {
+      const w = sortedWords[i];
+      if (w.endSec > raw.endSec && w.startSec >= raw.startSec) {
+        nextWord = w;
+        break;
+      }
+    }
+    if (nextWord && nextWord.startSec - raw.endSec <= EXCLUDED_ADJACENT_WINDOW_SEC) {
+      let rightCeil = nextWord.startSec - pad;
+      const vad = vadSpanForWord(options.speechSpans, nextWord);
+      if (vad && vad.startSec < nextWord.startSec && vad.startSec > raw.startSec) {
+        rightCeil = Math.min(rightCeil, Math.max(vad.startSec - 0.02, nextWord.startSec - EXCLUDED_VAD_TAIL_CAP_SEC));
+      }
+      end = Math.min(end, rightCeil);
+    }
+
+    if (end > start + 1e-3) {
+      guarded.push({ startSec: start, endSec: end });
+    }
+  }
+  return guarded;
 }
 
 /** Subtract cut spans from kept segments (interval difference). Pure. */
@@ -131,14 +224,56 @@ export function computeJumpCut(
   clipEndSec: number,
   options: JumpCutOptions = {}
 ): JumpCutPlan {
-  const { peaks, silenceThreshold = SILENCE_PEAK_THRESHOLD, forceCutSpans = [], gapThresholdSec = GAP_THRESHOLD_SEC, protectedSpans = [], breathPadSec = 0, speechSpans } = options;
+  const {
+    peaks,
+    silenceThreshold = SILENCE_PEAK_THRESHOLD,
+    forceCutSpans = [],
+    gapThresholdSec = GAP_THRESHOLD_SEC,
+    protectedSpans = [],
+    breathPadSec = 0,
+    speechSpans,
+    excludedRanges = [],
+    excludedGuardPadSec,
+  } = options;
   // 呼吸口加在语音尾部:剪掉的区间相应缩短,句尾多留一口气
   const padAfter = PAD_AFTER_SEC + Math.max(0, breathPadSec);
-  const inClip = words.filter((w) => w.endSec > clipStartSec && w.startSec < clipEndSec);
+  const rawInClip = words.filter((w) => w.endSec > clipStartSec && w.startSec < clipEndSec);
+
+  // Derive additional exclusion spans from words directly flagged `excluded: true`.
+  const wordExcludedSpans: KeptSegment[] = [];
+  for (const w of rawInClip) {
+    if (w.excluded === true) {
+      wordExcludedSpans.push({ startSec: w.startSec, endSec: w.endSec });
+    }
+  }
+  const combinedExcluded = mergeExcludedRanges([...excludedRanges, ...wordExcludedSpans]);
+  const inClip =
+    combinedExcluded.length === 0
+      ? rawInClip
+      : rawInClip.filter((w) => {
+          if (w.excluded === true) return false;
+          const mid = (w.startSec + w.endSec) / 2;
+          return !combinedExcluded.some((r) => mid >= r.startSec && mid <= r.endSec);
+        });
+  const guardedExcluded =
+    combinedExcluded.length > 0
+      ? guardExcludedRanges(combinedExcluded, inClip, { speechSpans, guardPadSec: excludedGuardPadSec })
+      : [];
+  const allForceCutSpans =
+    guardedExcluded.length > 0
+      ? [...forceCutSpans, ...guardedExcluded].sort((a, b) => a.startSec - b.startSec)
+      : forceCutSpans;
+
   if (inClip.length === 0) {
-    const full = { startSec: clipStartSec, endSec: clipEndSec };
+    const full = [{ startSec: clipStartSec, endSec: clipEndSec }];
+    const kept = allForceCutSpans.length > 0 ? subtractSpans(full, allForceCutSpans) : full;
+    const durationSec = kept.reduce((acc, s) => acc + (s.endSec - s.startSec), 0);
     return {
-      segments: [full], words: [], breaks: [], removedSec: 0, durationSec: clipEndSec - clipStartSec,
+      segments: kept,
+      words: [],
+      breaks: kept.length > 1 ? kept.slice(0, -1).reduce<number[]>((acc, s) => [...acc, (acc.at(-1) ?? 0) + (s.endSec - s.startSec)], []) : [],
+      removedSec: Math.max(0, clipEndSec - clipStartSec - durationSec),
+      durationSec,
       ...(speechSpans !== undefined ? { speechProtectedGaps: 0 } : {}),
     };
   }
@@ -174,7 +309,7 @@ export function computeJumpCut(
   // merge first, subtract after — a forced cut (filler ≈0.15s) must never be
   // "filled back" by the short-cut smoothing pass
   segments = mergeShortCuts(segments);
-  segments = subtractSpans(segments, forceCutSpans);
+  segments = subtractSpans(segments, allForceCutSpans);
 
   const durationSec = segments.reduce((acc, s) => acc + (s.endSec - s.startSec), 0);
   const removedSec = clipEndSec - clipStartSec - durationSec;

@@ -33,6 +33,15 @@ import { probeMedia } from "../core/probe";
 import { planColorRender } from "../core/color";
 import { cutClip, cutJumpClip, concatClips, type CutOptions } from "../core/cut";
 import { buildDraftContent, buildDraftMetaInfo } from "../core/jianying";
+import { writeFcpxml, type FcpxmlClipInput, type FcpxmlCaptionCue, type FcpxmlMarkerInput } from "../core/fcpxml";
+import {
+  buildReviewPageHtml,
+  loadReviewPageInputFromDir,
+  writeReviewPage,
+  type ReviewPageClip,
+  type ReviewPageInput,
+} from "../core/review-page";
+import { isCaptionStyleChoice } from "../shared/caption-templates";
 import type { DraftCue, DraftRole } from "../core/draft-cues";
 import { sanitizeFilename } from "../core/export";
 import { parseGenre } from "../core/genre";
@@ -51,7 +60,7 @@ import {
   normalizeMcpShotClips,
   type McpShotClipInput,
 } from "./shot-manifest-tool";
-import { handleMcpMessage, MCP_SERVER_VERSION, type JsonRpcMessage } from "./protocol";
+import { handleMcpMessage, MCP_SERVER_VERSION, MCP_TOOLS, type JsonRpcMessage } from "./protocol";
 
 function fmtClock(sec: number): string {
   const s = Math.max(0, sec);
@@ -271,6 +280,71 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
     );
   }
 
+  if (name === "export_review_page") {
+    const defaultPlatform =
+      typeof args.defaultPlatform === "string" && args.defaultPlatform.trim()
+        ? args.defaultPlatform.trim()
+        : undefined;
+    const projectTitle =
+      typeof args.projectTitle === "string" && args.projectTitle.trim() ? args.projectTitle.trim() : undefined;
+
+    let reviewInput: ReviewPageInput;
+    let defaultOutPath: string | null = null;
+    if (typeof args.clipsDir === "string" && args.clipsDir.trim()) {
+      const target = resolve(args.clipsDir.trim());
+      reviewInput = await loadReviewPageInputFromDir(target, { defaultPlatform, projectTitle });
+      const baseDir = target.toLowerCase().endsWith(".json") ? dirname(target) : target;
+      defaultOutPath = join(baseDir, "review.html");
+    } else {
+      const rawClips = Array.isArray(args.clips) ? args.clips : [];
+      const clips: ReviewPageClip[] = rawClips.map((raw, idx) => {
+        const obj = raw as Record<string, unknown>;
+        return {
+          id: typeof obj.id === "string" || typeof obj.id === "number" ? obj.id : idx + 1,
+          title: String(obj.title ?? `Clip ${idx + 1}`),
+          videoSrc: String(obj.videoSrc ?? ""),
+          posterSrc: typeof obj.posterSrc === "string" ? obj.posterSrc : undefined,
+          durationSec: typeof obj.durationSec === "number" ? obj.durationSec : undefined,
+          sourceStartSec: typeof obj.sourceStartSec === "number" ? obj.sourceStartSec : null,
+          sourceEndSec: typeof obj.sourceEndSec === "number" ? obj.sourceEndSec : null,
+          hook: typeof obj.hook === "string" ? obj.hook : undefined,
+          score: typeof obj.score === "number" ? obj.score : undefined,
+          reason: typeof obj.reason === "string" ? obj.reason : undefined,
+          transform: (obj.transform as ReviewPageClip["transform"]) ?? null,
+          qa: (obj.qa as ReviewPageClip["qa"]) ?? null,
+          transcriptText: typeof obj.transcriptText === "string" ? obj.transcriptText : undefined,
+          captions: Array.isArray(obj.captions) ? (obj.captions as ReviewPageClip["captions"]) : undefined,
+        };
+      });
+      reviewInput = {
+        projectTitle: projectTitle ?? "HotClip Review",
+        defaultPlatform,
+        clips,
+      };
+    }
+
+    const outPath =
+      typeof args.outputPath === "string" && args.outputPath.trim()
+        ? resolve(args.outputPath.trim())
+        : defaultOutPath;
+
+    if (outPath) {
+      const receipt = await writeReviewPage(outPath, reviewInput);
+      return JSON.stringify(receipt, null, 2);
+    }
+    const html = buildReviewPageHtml(reviewInput);
+    return JSON.stringify(
+      {
+        outputPath: null,
+        clipCount: reviewInput.clips.length,
+        htmlBytes: Buffer.byteLength(html, "utf8"),
+        html,
+      },
+      null,
+      2
+    );
+  }
+
   const videoPath = String(args.videoPath);
 
   if (name === "transcribe_video") {
@@ -439,6 +513,10 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
       clipLength: isClipLength(args.clipLength) ? args.clipLength : undefined,
       vertical: args.vertical !== false,
       captions: args.captions !== false,
+      captionStyle:
+        typeof args.captionStyle === "string" && isCaptionStyleChoice(args.captionStyle)
+          ? args.captionStyle
+          : undefined,
       autoEnhance: args.autoEnhance === true,
       denoiseMode: args.denoiseMode === "smart" ? "smart" : args.denoiseMode === "basic" ? "basic" : undefined,
       subtitlePath: typeof args.subtitlePath === "string" ? args.subtitlePath : undefined,
@@ -635,6 +713,122 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
     );
   }
 
+  if (name === "export_fcpxml") {
+    const rawClips = args.clips;
+    if (!Array.isArray(rawClips) || rawClips.length === 0) {
+      throw new Error("clips must be a non-empty array");
+    }
+    const media = await probeMedia(videoPath).catch(() => null);
+    const vertical = args.vertical !== false;
+    const width =
+      typeof args.width === "number" && Number.isFinite(args.width) && args.width > 0
+        ? Math.round(args.width)
+        : vertical
+          ? 1080
+          : (media?.width || 1920);
+    const height =
+      typeof args.height === "number" && Number.isFinite(args.height) && args.height > 0
+        ? Math.round(args.height)
+        : vertical
+          ? 1920
+          : (media?.height || 1080);
+    const fps =
+      typeof args.fps === "number" && Number.isFinite(args.fps) && args.fps > 0
+        ? args.fps
+        : (media?.timelineFps || media?.fps || 30);
+
+    const clips: FcpxmlClipInput[] = rawClips.map((item, i) => {
+      const raw = item as Record<string, unknown>;
+      const title = String(raw?.title ?? `Clip ${i + 1}`).trim() || `Clip ${i + 1}`;
+      let segments: Array<{ startSec: number; endSec: number }>;
+      if (Array.isArray(raw?.segments) && raw.segments.length > 0) {
+        segments = parseTimeSegments(raw.segments, `clips[${i}].segments`);
+      } else {
+        const startSec = Number(raw?.startSec);
+        const endSec = Number(raw?.endSec);
+        if (!Number.isFinite(startSec) || !Number.isFinite(endSec) || startSec < 0 || endSec <= startSec) {
+          throw new Error(`clips[${i}] must specify valid startSec/endSec or a non-empty segments array`);
+        }
+        segments = [{ startSec, endSec }];
+      }
+      const captions: FcpxmlCaptionCue[] = (Array.isArray(raw?.captions) ? raw.captions : [])
+        .map((c) => {
+          const obj = c as Record<string, unknown>;
+          const startSec = Number(obj?.startSec);
+          const endSec = Number(obj?.endSec);
+          const text = String(obj?.text ?? "").trim();
+          if (!text || !Number.isFinite(startSec) || !Number.isFinite(endSec) || endSec <= startSec) return null;
+          return { startSec, endSec, text };
+        })
+        .filter((c): c is FcpxmlCaptionCue => c !== null);
+      const markers: FcpxmlMarkerInput[] = (Array.isArray(raw?.markers) ? raw.markers : [])
+        .map((m) => {
+          const obj = m as Record<string, unknown>;
+          const atSec = Number(obj?.atSec);
+          const value = String(obj?.value ?? "").trim();
+          if (!value || !Number.isFinite(atSec) || atSec < 0) return null;
+          const durationSec = Number(obj?.durationSec);
+          const note = typeof obj?.note === "string" ? obj.note : undefined;
+          return {
+            atSec,
+            value,
+            ...(Number.isFinite(durationSec) && durationSec > 0 ? { durationSec } : {}),
+            ...(note ? { note } : {}),
+          };
+        })
+        .filter((m): m is FcpxmlMarkerInput => m !== null);
+
+      return {
+        title,
+        segments,
+        ...(typeof raw?.hook === "string" && raw.hook.trim() ? { hook: raw.hook.trim() } : {}),
+        ...(typeof raw?.score === "number" && Number.isFinite(raw.score) ? { score: raw.score } : {}),
+        ...(typeof raw?.reason === "string" && raw.reason.trim() ? { reason: raw.reason.trim() } : {}),
+        ...(raw?.captionTimebase === "source" || raw?.captionTimebase === "clip"
+          ? { captionTimebase: raw.captionTimebase }
+          : {}),
+        ...(captions.length > 0 ? { captions } : {}),
+        ...(markers.length > 0 ? { markers } : {}),
+      };
+    });
+
+    const stem = basename(videoPath, extname(videoPath));
+    const outputPath =
+      typeof args.outputPath === "string" && args.outputPath.trim()
+        ? resolve(args.outputPath.trim())
+        : join(dirname(resolve(videoPath)), `${stem}-hotclip.fcpxml`);
+
+    const { xml } = await writeFcpxml(outputPath, {
+      projectName: typeof args.projectName === "string" && args.projectName.trim() ? args.projectName.trim() : undefined,
+      sourcePath: resolve(videoPath),
+      sourceName: basename(videoPath),
+      sourceDurationSec: media?.durationSec ?? 0,
+      fps,
+      width,
+      height,
+      sourceWidth: media?.width || undefined,
+      sourceHeight: media?.height || undefined,
+      hasVideo: media?.hasVideo ?? true,
+      hasAudio: media?.hasAudio ?? true,
+      clips,
+    });
+
+    const segmentCount = clips.reduce((sum, c) => sum + (c.segments?.length ?? 0), 0);
+    return JSON.stringify(
+      {
+        outputPath,
+        clipCount: clips.length,
+        segmentCount,
+        fps,
+        width,
+        height,
+        xmlBytes: Buffer.byteLength(xml, "utf8"),
+      },
+      null,
+      2
+    );
+  }
+
   throw new Error(`未实现的工具: ${name}`);
 }
 
@@ -656,7 +850,7 @@ export function startServer(): void {
       if (res) process.stdout.write(`${JSON.stringify(res)}\n`);
     });
   });
-  process.stderr.write(`hotclip mcp server v${version} ready (stdio, 10 tools)\n`);
+  process.stderr.write(`hotclip mcp server v${version} ready (stdio, ${MCP_TOOLS.length} tools)\n`);
 }
 
 const entry = process.argv[1] ? basename(process.argv[1]) : "";

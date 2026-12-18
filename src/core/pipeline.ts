@@ -2,7 +2,7 @@ import { QwenLocalEngine } from "./transcribe/qwen-local";
 import { ParaformerEngine } from "./transcribe/paraformer";
 import { FireRedEngine } from "./transcribe/firered";
 import { ParakeetTdtV3Engine, WhisperTurboEngine } from "./transcribe/sherpa-offline";
-import type { SpeechRunOptions, DetectionOptions } from "../shared/api-types";
+import type { SpeechRunOptions, DetectionOptions, CaptionStyleChoice } from "../shared/api-types";
 import { parseGenre } from "./genre";
 import { isClipLength, normalizeMaxClips } from "../shared/detection-options";
 /**
@@ -53,6 +53,8 @@ export interface AutoClipConfig extends DetectionOptions {
   glossary?: GlossaryEntry[];
   vertical?: boolean;
   captions?: boolean;
+  /** Optional explicit caption style (libass or any of the 12 web caption templates). */
+  captionStyle?: CaptionStyleChoice;
   /** Opt-in local signalstats-based picture correction; neutral footage is untouched. */
   autoEnhance?: boolean;
   /** Optional audio cleanup for unattended/headless exports; omitted means unchanged/off. */
@@ -251,7 +253,12 @@ export async function autoClip(videoPath: string, cfg: AutoClipConfig): Promise<
   if (publishable.length === 0) return { outDir, transcript, candidates, exported: [] };
   cfg.onStage?.("exporting");
   const vertical = cfg.vertical !== false;
-  const captions = cfg.captions !== false;
+  const captions = cfg.captionStyle === "none" ? false : cfg.captions !== false;
+  const effectiveCaptionStyle = !captions
+    ? undefined
+    : cfg.captionStyle && cfg.captionStyle !== "none"
+      ? cfg.captionStyle
+      : "keyword";
   const exported = await exportClips(
     videoPath,
     publishable.map((c) => ({
@@ -280,7 +287,7 @@ export async function autoClip(videoPath: string, cfg: AutoClipConfig): Promise<
     outDir,
     {
       vertical,
-      captionStyle: captions ? "keyword" : undefined,
+      captionStyle: effectiveCaptionStyle,
       jumpCut: true,
       cleanFillers: true,
       titleCard: true,

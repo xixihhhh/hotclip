@@ -1,0 +1,166 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  #stage { position: absolute; inset: 0; }
+  /* Centered at 50% vertical split seam so neither top nor bottom speaker's face is covered. */
+  #seam-wrap {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  .seam-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.34em;
+    max-width: 92%;
+    padding: 0.24em 0.56em;
+    border-radius: 999px;
+    background: rgba(9, 11, 16, 0.88);
+    border: 0.045em solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 0.2em 0.7em rgba(0, 0, 0, 0.55);
+  }
+  .speaker-pill {
+    flex-shrink: 0;
+    padding: 0.1em 0.42em;
+    border-radius: 999px;
+    font-size: 0.48em;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #0b0c0f;
+    background: var(--spk, #ff6e0d);
+  }
+  #line {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.16em;
+    font-weight: 800;
+    line-height: 1.22;
+  }
+  .word {
+    display: inline-block;
+    color: rgba(255, 255, 255, 0.62);
+    white-space: nowrap;
+    will-change: transform, opacity;
+  }
+  .word.spoken { color: #ffffff; }
+  .word.active {
+    color: var(--spk, var(--hl, #ff6e0d));
+    transform: scale(1.08);
+  }
+  .word.kw {
+    color: var(--hl2, #ffd34d);
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="seam-wrap" style="opacity:0">
+    <div class="seam-bar">
+      <span class="speaker-pill" id="speaker-pill" style="display:none">A</span>
+      <div id="line"></div>
+    </div>
+  </div>
+</div>
+<script>
+/**
+ * Podcast Split Seam — locked cleanly along the 50% horizontal split seam between
+ * 2-up vertical speakers with per-speaker color badges so faces stay 100% clear.
+ */
+(function () {
+  "use strict";
+  var payload = null;
+  var wrapEl = document.getElementById("seam-wrap");
+  var lineEl = document.getElementById("line");
+  var pillEl = document.getElementById("speaker-pill");
+  var currentLine = -1;
+  var wordEls = [];
+  var SPEAKER_ACCENTS = ["#ff6e0d", "#38bdf8", "#facc15", "#4ade80", "#f472b6"];
+  var SPEAKER_NAMES = ["HOST", "GUEST", "SPK C", "SPK D", "SPK E"];
+  var POP_MS = 160;
+
+  function buildLine(line) {
+    lineEl.innerHTML = "";
+    var dominantSpeaker = null;
+    for (var i = 0; i < line.words.length; i++) {
+      if (typeof line.words[i].speaker === "number") {
+        dominantSpeaker = line.words[i].speaker;
+        break;
+      }
+    }
+    if (dominantSpeaker !== null) {
+      var accent = SPEAKER_ACCENTS[dominantSpeaker % SPEAKER_ACCENTS.length];
+      document.documentElement.style.setProperty("--spk", accent);
+      pillEl.textContent = SPEAKER_NAMES[dominantSpeaker % SPEAKER_NAMES.length];
+      pillEl.style.display = "inline-block";
+    } else {
+      document.documentElement.style.setProperty("--spk", payload.highlightColor || "#ff6e0d");
+      pillEl.style.display = "none";
+    }
+    wordEls = line.words.map(function (w) {
+      var el = document.createElement("span");
+      el.className = "word" + (w.keyword ? " kw" : "");
+      el.textContent = w.text;
+      lineEl.appendChild(el);
+      return el;
+    });
+  }
+
+  window.__hotclip_load = function (data) {
+    payload = data;
+    if (data.highlightColor) {
+      document.documentElement.style.setProperty("--hl", data.highlightColor);
+      document.documentElement.style.setProperty("--hl2", data.highlightColor2 || data.highlightColor);
+    }
+    // Always lock strictly to the vertical center seam (50%) for 2-up split frames.
+    wrapEl.style.top = Math.round(data.height * 0.5) + "px";
+    wrapEl.style.fontSize = Math.round(data.fontSize * 0.84) + "px";
+    currentLine = -1;
+    document.title = "loaded";
+  };
+
+  window.__hotclip_seek = function (tMs) {
+    if (!payload) return;
+    var idx = -1;
+    for (var i = 0; i < payload.lines.length; i++) {
+      var L = payload.lines[i];
+      if (tMs >= L.startMs && tMs < L.endMs) { idx = i; break; }
+    }
+    if (idx !== currentLine) {
+      currentLine = idx;
+      if (idx >= 0) buildLine(payload.lines[idx]);
+      else lineEl.innerHTML = "";
+    }
+    if (idx < 0) {
+      wrapEl.style.opacity = "0";
+      return;
+    }
+    var line = payload.lines[idx];
+    var fadeIn = Math.max(0, Math.min(1, (tMs - line.startMs) / POP_MS));
+    wrapEl.style.opacity = String(fadeIn.toFixed(4));
+    wrapEl.style.transform = "translateY(-50%) scale(" + (0.94 + 0.06 * fadeIn).toFixed(4) + ")";
+
+    for (var j = 0; j < line.words.length; j++) {
+      var w = line.words[j];
+      var el = wordEls[j];
+      if (!el) continue;
+      var active = tMs >= w.startMs && tMs < Math.max(w.endMs, w.startMs + 70);
+      var spoken = tMs >= w.startMs;
+      el.className = "word" + (w.keyword ? " kw" : "") + (spoken ? " spoken" : "") + (active ? " active" : "");
+      el.style.transform = active ? "scale(1.09)" : "scale(1)";
+    }
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  #stage { position: absolute; inset: 0; }
+  #line {
+    position: absolute;
+    left: 50%;
+    width: 90%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.2em;
+    font-family: "Source Han Sans SC", "PingFang SC", "Segoe UI", sans-serif;
+    font-weight: 800;
+    line-height: 1.24;
+    letter-spacing: 0.03em;
+  }
+  .word {
+    display: inline-block;
+    padding: 0.05em 0.18em;
+    border-radius: 0.22em;
+    color: rgba(232, 244, 255, 0.72);
+    -webkit-text-stroke: 0.03em rgba(6, 10, 20, 0.9);
+    paint-order: stroke fill;
+    text-shadow: 0 0 0.24em rgba(0, 224, 255, 0.35), 0 0.06em 0.14em rgba(0, 0, 0, 0.85);
+    white-space: nowrap;
+    will-change: transform, opacity;
+  }
+  .word.spoken {
+    color: #f0f9ff;
+  }
+  .word.active {
+    color: #ffffff;
+    background: rgba(8, 12, 24, 0.56);
+    border: 1.5px solid var(--hl, #00e5ff);
+  }
+  .word.kw {
+    color: var(--hl2, #ffd34d);
+  }
+</style>
+</head>
+<body>
+<div id="stage"><div id="line"></div></div>
+<script>
+/**
+ * Neon Pulse — dark-room glow outline with deterministic electric active-word pulse.
+ */
+(function () {
+  "use strict";
+  var payload = null;
+  var lineEl = document.getElementById("line");
+  var currentLine = -1;
+  var wordEls = [];
+
+  function buildLine(line) {
+    lineEl.innerHTML = "";
+    wordEls = line.words.map(function (w) {
+      var el = document.createElement("span");
+      el.className = "word" + (w.keyword ? " kw" : "");
+      el.textContent = w.text;
+      lineEl.appendChild(el);
+      return el;
+    });
+  }
+
+  window.__hotclip_load = function (data) {
+    payload = data;
+    var hl = data.highlightColor || "#00e5ff";
+    document.documentElement.style.setProperty("--hl", hl);
+    document.documentElement.style.setProperty("--hl2", data.highlightColor2 || "#ff4dff");
+    lineEl.style.top = data.height * data.baselineFrac + "px";
+    lineEl.style.fontSize = data.fontSize + "px";
+    currentLine = -1;
+    document.title = "loaded";
+  };
+
+  window.__hotclip_seek = function (tMs) {
+    if (!payload) return;
+    var idx = -1;
+    for (var i = 0; i < payload.lines.length; i++) {
+      var L = payload.lines[i];
+      if (tMs >= L.startMs && tMs < L.endMs) { idx = i; break; }
+    }
+    if (idx !== currentLine) {
+      currentLine = idx;
+      if (idx >= 0) buildLine(payload.lines[idx]);
+      else lineEl.innerHTML = "";
+    }
+    if (idx < 0) return;
+    var line = payload.lines[idx];
+    var pulse = 0.65 + 0.35 * (0.5 + 0.5 * Math.sin(tMs / 135));
+    var hl = payload.highlightColor || "#00e5ff";
+    var hl2 = payload.highlightColor2 || "#ff4dff";
+    for (var j = 0; j < line.words.length; j++) {
+      var w = line.words[j];
+      var el = wordEls[j];
+      if (!el) continue;
+      var active = tMs >= w.startMs && tMs < Math.max(w.endMs, w.startMs + 85);
+      var spoken = tMs >= w.startMs;
+      el.className = "word" + (w.keyword ? " kw" : "") + (spoken ? " spoken" : "") + (active ? " active" : "");
+      if (active) {
+        var r1 = (10 + 10 * pulse).toFixed(1);
+        var r2 = (22 + 16 * pulse).toFixed(1);
+        var glow = w.keyword ? hl2 : hl;
+        el.style.textShadow = "0 0 " + r1 + "px " + glow + ", 0 0 " + r2 + "px " + glow + ", 0 2px 6px rgba(0,0,0,0.9)";
+        el.style.transform = "scale(" + (1.06 + 0.05 * pulse).toFixed(4) + ")";
+        el.style.opacity = "1";
+      } else {
+        el.style.textShadow = w.keyword
+          ? "0 0 12px " + hl2 + ", 0 2px 6px rgba(0,0,0,0.9)"
+          : "0 0 8px rgba(0,229,255,0.28), 0 2px 6px rgba(0,0,0,0.88)";
+        el.style.transform = "scale(1)";
+        el.style.opacity = spoken ? "0.98" : "0.52";
+      }
+    }
+  };
+})();
+</script>
+</body>
+</html>

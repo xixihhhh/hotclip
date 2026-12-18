@@ -1,0 +1,170 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  #stage { position: absolute; inset: 0; font-family: "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  #top-banner {
+    position: absolute;
+    top: 8.5%;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 86%;
+    padding: 0.28em 0.64em;
+    border-radius: 0.34em;
+    background: linear-gradient(135deg, var(--hl, #ff5c1a) 0%, var(--hl2, #ffd34d) 100%);
+    color: #0b0c0f;
+    font-weight: 900;
+    text-align: center;
+    line-height: 1.2;
+    box-shadow: 0 0.24em 0.7em rgba(0, 0, 0, 0.45);
+    will-change: transform, opacity;
+  }
+  #line {
+    position: absolute;
+    left: 50%;
+    width: 90%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.16em;
+    font-weight: 800;
+    line-height: 1.24;
+  }
+  .word {
+    display: inline-block;
+    padding: 0.06em 0.2em;
+    border-radius: 0.22em;
+    background: rgba(11, 12, 15, 0.72);
+    color: #ffffff;
+    white-space: nowrap;
+    will-change: transform, opacity;
+  }
+  .word.active {
+    background: var(--hl, #ff5c1a);
+    color: #0b0c0f;
+  }
+  .word.kw {
+    color: var(--hl2, #ffd34d);
+  }
+  .word.active.kw {
+    color: #0b0c0f;
+  }
+  #progress-shell {
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    bottom: 6.5%;
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.2);
+    overflow: hidden;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  }
+  #progress-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--hl, #ff5c1a) 0%, var(--hl2, #ffd34d) 100%);
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="top-banner" style="display:none"></div>
+  <div id="line"></div>
+  <div id="progress-shell"><div id="progress-fill"></div></div>
+</div>
+<script>
+/**
+ * Headline + Progress — top viral hook banner + bottom retention progress bar
+ * + crisp active-word bottom captions. Deterministic from tMs.
+ */
+(function () {
+  "use strict";
+  var payload = null;
+  var bannerEl = document.getElementById("top-banner");
+  var lineEl = document.getElementById("line");
+  var progressFillEl = document.getElementById("progress-fill");
+  var totalMs = 1;
+  var currentLine = -1;
+  var wordEls = [];
+
+  function easeOutBack(x) {
+    var c1 = 1.6;
+    var c3 = c1 + 1;
+    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+  }
+
+  function buildLine(line) {
+    lineEl.innerHTML = "";
+    wordEls = line.words.map(function (w) {
+      var el = document.createElement("span");
+      el.className = "word" + (w.keyword ? " kw" : "");
+      el.textContent = w.text;
+      lineEl.appendChild(el);
+      return el;
+    });
+  }
+
+  window.__hotclip_load = function (data) {
+    payload = data;
+    if (data.highlightColor) {
+      document.documentElement.style.setProperty("--hl", data.highlightColor);
+      document.documentElement.style.setProperty("--hl2", data.highlightColor2 || data.highlightColor);
+    }
+    lineEl.style.top = data.height * data.baselineFrac + "px";
+    lineEl.style.fontSize = data.fontSize + "px";
+    var bannerText = data.hook || data.title || "";
+    if (bannerText) {
+      bannerEl.textContent = bannerText;
+      bannerEl.style.fontSize = Math.round(data.fontSize * 0.72) + "px";
+      bannerEl.style.display = "block";
+    } else {
+      bannerEl.style.display = "none";
+    }
+    var lastEnd = data.lines && data.lines.length > 0 ? data.lines[data.lines.length - 1].endMs : 1;
+    totalMs = Math.max(1, data.durationMs || lastEnd);
+    currentLine = -1;
+    document.title = "loaded";
+  };
+
+  window.__hotclip_seek = function (tMs) {
+    if (!payload) return;
+    var pct = Math.max(0, Math.min(100, (tMs / totalMs) * 100));
+    progressFillEl.style.width = pct.toFixed(2) + "%";
+
+    if (bannerEl.style.display !== "none") {
+      var bp = Math.max(0, Math.min(1, tMs / 280));
+      var be = easeOutBack(bp);
+      bannerEl.style.opacity = String(Math.min(1, bp * 2).toFixed(4));
+      bannerEl.style.transform = "translateX(-50%) scale(" + (0.85 + 0.15 * be).toFixed(4) + ")";
+    }
+
+    var idx = -1;
+    for (var i = 0; i < payload.lines.length; i++) {
+      var L = payload.lines[i];
+      if (tMs >= L.startMs && tMs < L.endMs) { idx = i; break; }
+    }
+    if (idx !== currentLine) {
+      currentLine = idx;
+      if (idx >= 0) buildLine(payload.lines[idx]);
+      else lineEl.innerHTML = "";
+    }
+    if (idx < 0) return;
+    var line = payload.lines[idx];
+    for (var j = 0; j < line.words.length; j++) {
+      var w = line.words[j];
+      var el = wordEls[j];
+      if (!el) continue;
+      var active = tMs >= w.startMs && tMs < Math.max(w.endMs, w.startMs + 80);
+      el.className = "word" + (w.keyword ? " kw" : "") + (active ? " active" : "");
+      el.style.transform = active ? "scale(1.08)" : "scale(1)";
+    }
+  };
+})();
+</script>
+</body>
+</html>

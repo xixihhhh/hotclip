@@ -1,5 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { tokenizeForWords, rebuildWords, editSegmentText } from "../../shared/edit-transcript";
+import {
+  tokenizeForWords,
+  rebuildWords,
+  editSegmentText,
+  toggleSegmentExcluded,
+  toggleWordRangeExcluded,
+  computeExcludedRanges,
+  activeTranscriptWords,
+  mergeExcludedRanges,
+} from "../../shared/edit-transcript";
 import type { Transcript } from "../../shared/api-types";
 
 describe("tokenizeForWords", () => {
@@ -58,5 +67,110 @@ describe("editSegmentText", () => {
 
   it("空文本视为误操作,原样返回", () => {
     expect(editSegmentText(t, 1, "   ")).toBe(t);
+  });
+});
+
+describe("text-based cutting (strike-through excludedRanges)", () => {
+  const sample: Transcript = {
+    language: "en",
+    engine: "sensevoice-local",
+    durationSec: 20,
+    segments: [
+      {
+        id: 1,
+        startSec: 0,
+        endSec: 4,
+        text: "Welcome back everyone",
+        words: [
+          { text: "Welcome", startSec: 0.0, endSec: 1.2 },
+          { text: "back", startSec: 1.2, endSec: 2.3 },
+          { text: "everyone", startSec: 2.3, endSec: 4.0 },
+        ],
+      },
+      {
+        id: 2,
+        startSec: 4.02,
+        endSec: 8.0,
+        text: "Um ignore this tangent",
+        words: [
+          { text: "Um", startSec: 4.02, endSec: 4.6 },
+          { text: "ignore", startSec: 4.6, endSec: 5.8 },
+          { text: "this", startSec: 5.8, endSec: 6.8 },
+          { text: "tangent", startSec: 6.8, endSec: 8.0 },
+        ],
+      },
+      {
+        id: 3,
+        startSec: 8.5,
+        endSec: 12.0,
+        text: "Here is the real insight",
+        words: [
+          { text: "Here", startSec: 8.5, endSec: 9.2 },
+          { text: "is", startSec: 9.2, endSec: 9.7 },
+          { text: "the", startSec: 9.7, endSec: 10.2 },
+          { text: "real", startSec: 10.2, endSec: 11.0 },
+          { text: "insight", startSec: 11.0, endSec: 12.0 },
+        ],
+      },
+    ],
+  };
+
+  it("toggleSegmentExcluded toggles whole segment & all words immutably", () => {
+    const struck = toggleSegmentExcluded(sample, 2);
+    expect(struck.segments[1].excluded).toBe(true);
+    expect(struck.segments[1].words.every((w) => w.excluded === true)).toBe(true);
+    expect(sample.segments[1].excluded).toBeUndefined(); // immutable
+
+    const restored = toggleSegmentExcluded(struck, 2);
+    expect(restored.segments[1].excluded).toBeUndefined();
+    expect(restored.segments[1].words.every((w) => w.excluded === undefined)).toBe(true);
+    // unknown segment id is a no-op returning the same reference
+    expect(toggleSegmentExcluded(sample, 999)).toBe(sample);
+  });
+
+  it("toggleWordRangeExcluded supports sub-sentence word ranges and auto-syncs segment flag", () => {
+    // Reversed indices (2..1) should still normalize cleanly
+    const partial = toggleWordRangeExcluded(sample, 1, 2, 1);
+    expect(partial.segments[0].excluded).toBeUndefined();
+    expect(partial.segments[0].words.map((w) => Boolean(w.excluded))).toEqual([false, true, true]);
+
+    // Striking the remaining word automatically marks the entire segment excluded
+    const full = toggleWordRangeExcluded(partial, 1, 0, 0, true);
+    expect(full.segments[0].excluded).toBe(true);
+    expect(full.segments[0].words.every((w) => w.excluded === true)).toBe(true);
+  });
+
+  it("computeExcludedRanges merges adjacent struck-through phrases and respects clipRange clamping", () => {
+    let t = toggleWordRangeExcluded(sample, 1, 2, 2, true); // 2.3..4.0
+    t = toggleSegmentExcluded(t, 2, true); // 4.02..8.0 (gap 0.02 <= 0.05 merge gap!)
+    t = toggleWordRangeExcluded(t, 3, 1, 2, true); // 9.2..10.2
+
+    const merged = computeExcludedRanges(t);
+    expect(merged).toEqual([
+      { startSec: 2.3, endSec: 8.0 },
+      { startSec: 9.2, endSec: 10.2 },
+    ]);
+
+    const clamped = computeExcludedRanges(t, { clipRange: { startSec: 3.0, endSec: 9.5 } });
+    expect(clamped).toEqual([
+      { startSec: 3.0, endSec: 8.0 },
+      { startSec: 9.2, endSec: 9.5 },
+    ]);
+
+    expect(activeTranscriptWords(t).map((w) => w.text)).toEqual(["Welcome", "back", "Here", "real", "insight"]);
+  });
+
+  it("mergeExcludedRanges filters invalid spans and merges overlapping intervals", () => {
+    expect(
+      mergeExcludedRanges([
+        { startSec: 5, endSec: 3 },
+        { startSec: 2, endSec: 4 },
+        { startSec: 3.8, endSec: 6 },
+        { startSec: 10, endSec: 11 },
+      ])
+    ).toEqual([
+      { startSec: 2, endSec: 6 },
+      { startSec: 10, endSec: 11 },
+    ]);
   });
 });

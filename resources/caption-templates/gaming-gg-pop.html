@@ -1,0 +1,156 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  #stage { position: absolute; inset: 0; }
+  #hud {
+    position: absolute;
+    left: 50%;
+    width: 92%;
+    transform: translate(-50%, -50%) skewX(-6deg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.24em;
+    font-family: "Arial Black", "Impact", "Source Han Sans SC", "PingFang SC", sans-serif;
+  }
+  .gg-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    padding: 0.1em 0.48em;
+    background: linear-gradient(90deg, var(--hl, #ff5c1a), var(--hl2, #ffd34d));
+    color: #090b10;
+    font-size: 0.38em;
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    box-shadow: 0.16em 0.16em 0 rgba(0, 0, 0, 0.9);
+  }
+  #line {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.18em;
+    font-weight: 900;
+    line-height: 1.15;
+  }
+  .word {
+    display: inline-block;
+    padding: 0.04em 0.16em;
+    color: #ffffff;
+    white-space: nowrap;
+    -webkit-text-stroke: 0.09em #07080c;
+    paint-order: stroke fill;
+    text-shadow: 0.08em 0.1em 0 #07080c;
+    will-change: transform, opacity;
+  }
+  .word.active {
+    color: var(--hl2, #00f5a0);
+    text-shadow: 0.09em 0.11em 0 #07080c, 0 0 0.38em var(--hl, #ff5c1a);
+  }
+  .word.kw {
+    background: rgba(9, 11, 16, 0.88);
+    border: 0.06em solid var(--hl, #ff5c1a);
+    color: var(--hl2, #ffd34d);
+    box-shadow: 0.1em 0.1em 0 rgba(0, 0, 0, 0.92);
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="hud" style="opacity:0">
+    <div class="gg-tag" id="tag">GG // PLAY</div>
+    <div id="line"></div>
+  </div>
+</div>
+<script>
+/**
+ * Gaming GG Pop — energetic skewed esports pop tag with comic hard shadow,
+ * heavy black stroke for busy HUD footage, and explosive word punch.
+ */
+(function () {
+  "use strict";
+  var payload = null;
+  var hudEl = document.getElementById("hud");
+  var tagEl = document.getElementById("tag");
+  var lineEl = document.getElementById("line");
+  var currentLine = -1;
+  var wordEls = [];
+  var POP_MS = 165;
+
+  function easeOutBack(x) {
+    var c1 = 2.3;
+    var c3 = c1 + 1;
+    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+  }
+
+  function buildLine(line) {
+    lineEl.innerHTML = "";
+    wordEls = line.words.map(function (w) {
+      var el = document.createElement("span");
+      el.className = "word" + (w.keyword ? " kw" : "");
+      el.textContent = w.text;
+      lineEl.appendChild(el);
+      return el;
+    });
+  }
+
+  window.__hotclip_load = function (data) {
+    payload = data;
+    if (data.highlightColor) {
+      document.documentElement.style.setProperty("--hl", data.highlightColor);
+      document.documentElement.style.setProperty("--hl2", data.highlightColor2 || data.highlightColor);
+    }
+    hudEl.style.top = data.height * data.baselineFrac + "px";
+    hudEl.style.fontSize = Math.round(data.fontSize * 1.05) + "px";
+    tagEl.textContent = data.label || "GG // HIGHLIGHT";
+    currentLine = -1;
+    document.title = "loaded";
+  };
+
+  window.__hotclip_seek = function (tMs) {
+    if (!payload) return;
+    var idx = -1;
+    for (var i = 0; i < payload.lines.length; i++) {
+      var L = payload.lines[i];
+      if (tMs >= L.startMs && tMs < L.endMs) { idx = i; break; }
+    }
+    if (idx !== currentLine) {
+      currentLine = idx;
+      if (idx >= 0) buildLine(payload.lines[idx]);
+      else lineEl.innerHTML = "";
+    }
+    if (idx < 0) {
+      hudEl.style.opacity = "0";
+      return;
+    }
+    hudEl.style.opacity = "1";
+    var line = payload.lines[idx];
+    var hasKw = line.words.some(function (w) { return w.keyword && tMs >= w.startMs; });
+    tagEl.style.transform = hasKw ? "scale(1.08)" : "scale(1)";
+
+    for (var j = 0; j < line.words.length; j++) {
+      var w = line.words[j];
+      var el = wordEls[j];
+      if (!el) continue;
+      var active = tMs >= w.startMs && tMs < Math.max(w.endMs, w.startMs + 85);
+      el.className = "word" + (w.keyword ? " kw" : "") + (active ? " active" : "");
+      if (tMs < w.startMs) {
+        el.style.opacity = "0";
+        el.style.transform = "scale(0.55) translateY(0.22em)";
+      } else {
+        var p = Math.min(1, (tMs - w.startMs) / POP_MS);
+        var e = easeOutBack(p);
+        var scale = (0.65 + 0.35 * e) * (active ? 1.12 : 1);
+        el.style.opacity = String(Math.min(1, p * 3).toFixed(4));
+        el.style.transform = "scale(" + scale.toFixed(4) + ") translateY(" + ((1 - Math.min(1, p)) * 0.16).toFixed(3) + "em)";
+      }
+    }
+  };
+})();
+</script>
+</body>
+</html>
