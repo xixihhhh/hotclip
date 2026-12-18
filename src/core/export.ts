@@ -21,6 +21,7 @@ import { buildPublishPacks, coverFilter, type PackSummary } from "./publish-pack
 import { buildSeriesPack, type SeriesPackSummary } from "./series-pack";
 import { buildSrt, srtLinesFromWords } from "./srt";
 import { buildEdl, type EdlClip } from "./edl";
+import { buildFcpxml, type FcpxmlClipInput } from "./fcpxml";
 import { draftCuesFromAss, shiftDraftCues, trimDraftSegments, type DraftCue } from "./draft-cues";
 import { buildDraftContent, buildDraftMetaInfo } from "./jianying";
 import { generateAiCover, type CoverTier } from "./cover-ai";
@@ -48,7 +49,7 @@ import {
   type SfxCue,
 } from "./sound-design";
 import { detectUiCrop, type UiCrop } from "./uicrop";
-import { generateCropPlan, renderCropXExpr, mapToOutputTime, remapCropKeyframes } from "./reframe";
+import { generateCropPlan, renderCropXExpr, mapToOutputTime, remapCropKeyframes, type CropPlan } from "./reframe";
 import type { AnalysisVideoOptions } from "./analysis-video";
 import { snapClipToShots, SNAP_MAX_OUT_SEC } from "./shots";
 import { collectSignalsEvidence, detectShotBoundariesEvidence, detectSpeechActivityEvidence } from "./media-evidence";
@@ -106,6 +107,8 @@ export interface ExportClipSpec {
   pieces?: ClipPiece[];
   /** Words the clip covers (absolute source time) — needed for caption burn-in. */
   words?: TranscriptWord[];
+  /** Descript-style text-based cutting: source-absolute exclusion ranges for this clip. */
+  excludedRanges?: Array<{ startSec: number; endSec: number }>;
   /** Verbatim keywords to emphasize (keyword caption style). */
   keywords?: string[];
   /** 片外紧邻词的时刻(全量转写里算好传入)——镜头吸附外扩的守卫。 */
@@ -224,7 +227,7 @@ export function transformInputsFromRender(
   opts: Pick<ExportRenderOptions, "titleCard" | "autoZoom" | "brand">
 ): TransformInputs {
   return {
-    vertical: render.reframe === "face-track" || render.reframe === "center-crop" || render.reframe === "game-camera",
+    vertical: render.reframe === "face-track" || render.reframe === "center-crop" || render.reframe === "game-camera" || render.reframe === "passthrough",
     captions: render.captionsBurned,
     recut: (render.edit?.splices ?? 0) > 0 || render.fillersRemoved > 0 || render.retakesRemoved > 0,
     reopened: render.coldOpenSec !== null || render.flashForward,
@@ -244,8 +247,8 @@ export interface ClipRenderOutcome {
   captionStyle: string;
   /** False when a web-overlay pass failed and the clip shipped without word captions. */
   captionsBurned: boolean;
-  /** "face-track" when the crop followed a face, "center-crop" on fallback, "none" for horizontal, "audiogram" for audio-only sources. */
-  reframe: "game-camera" | "face-track" | "center-crop" | "none" | "audiogram";
+  /** "face-track" when the crop followed a face, "passthrough" for portrait sources, "center-crop" on fallback, "none" for horizontal, "audiogram" for audio-only sources. */
+  reframe: "game-camera" | "face-track" | "passthrough" | "center-crop" | "none" | "audiogram";
   /** Per-shot comfort-composition receipt when face-aware reframing ran. */
   reframeComposition?: {
     totalShots: number;
@@ -394,8 +397,12 @@ export interface ExportRenderOptions {
   subtitleFile?: boolean;
   /** 输出目录落 timeline.edl(CMX3600)——切点交给剪辑软件重链源片精修。 */
   timeline?: boolean;
+  /** 输出目录落 timeline.fcpxml(FCPXML v1.10)——带标记/裁切关键帧/字幕轨导入 Resolve/FCP/Premiere。 */
+  fcpxml?: boolean;
   /** 剪映草稿:每条切片一个草稿文件夹(拷进剪映草稿目录即可打开精修)。 */
   jianyingDraft?: boolean;
+  /** Text-based cutting: source-absolute [startSec, endSec] spans struck through for removal. */
+  excludedRanges?: Array<{ startSec: number; endSec: number }>;
   /**
    * AI 封面双档(v0.14):按切片标题生成竖版大字封面,与抓帧封面并存。
    * volume=Seedream 走量档 / premium=Nano Banana Pro 精品档;需要 LLM 档
@@ -615,6 +622,7 @@ export async function exportClips(
     const piecesByClip = new Map<number, ClipPiece[]>();
     // 时间线导出:每条切片实际保留的源片区间(跳剪时一条多段)
     const edlClips: EdlClip[] = [];
+    const fcpxmlClips: FcpxmlClipInput[] = [];
     const draftCues = new Map<EdlClip, DraftCue[]>();
     for (let i = 0; i < clips.length; i++) {
       let clip = clips[i];
@@ -766,12 +774,18 @@ export async function exportClips(
       // the gap rule nor the silence gate would remove them).
       // 拼接片的段间空隙就是强制剪除区间——拼接完全复用跳剪机器,不另起时间轴
       const stitchSpans = stitched ? pieceCutSpans(pieces, { exact: clip.manualBounds }) : [];
+      const clipExcludedRanges = [
+        ...(options.excludedRanges ?? []),
+        ...(clip.excludedRanges ?? []),
+      ].filter((r) => r.endSec > clip.startSec && r.startSec < clip.endSec);
+      const hasWordExclusions = Boolean(clip.words?.some((w) => w.excluded === true));
+      const hasTextExclusions = clipExcludedRanges.length > 0 || hasWordExclusions;
       let plan = null;
       let fillerHits: FillerHit[] = [];
       let retakeHits: RetakeHit[] = [];
       // 峰值轨提升作用域:跳剪的静音门用,封面选帧也用(见下)
       let clipPeaks: Awaited<ReturnType<typeof extractPeaks>> | undefined;
-      if ((options.jumpCut || options.cleanFillers || options.cutRetakes || stitched) && clip.words && clip.words.length > 0) {
+      if ((options.jumpCut || options.cleanFillers || options.cutRetakes || stitched || hasTextExclusions) && clip.words && clip.words.length > 0) {
         fillerHits = options.cleanFillers ? findFillerWords(clip.words) : [];
         // 重录废稿:在去掉语气词之后判(口误"呃"不该影响两遍话的相似度)
         const deFilled = dropFillerWords(clip.words, fillerHits);
@@ -782,7 +796,7 @@ export async function exportClips(
           : undefined;
         clipPeaks = peaks;
         // filler/retake-only mode with nothing found → leave the clip untouched
-        if (options.jumpCut || stitched || fillerHits.length > 0 || retakeHits.length > 0) {
+        if (options.jumpCut || stitched || hasTextExclusions || fillerHits.length > 0 || retakeHits.length > 0) {
           // 情绪守卫:峰值事件(笑声/怒吼/掌声)前后 1s 的停顿是节目效果,禁剪——
           // 抖包袱前的憋是喜剧节奏,机器不该「优化」掉它
           const protectedSpans = peaks
@@ -799,9 +813,16 @@ export async function exportClips(
             // 保留呼吸口:每个剪口在句尾多留一口气,不是无缝贴死
             breathPadSec: options.keepBreath ? BREATH_PAD_SEC : 0,
             speechSpans,
+            ...(clipExcludedRanges.length > 0 ? { excludedRanges: clipExcludedRanges } : {}),
           });
           if (speechActivity && speechSpans) speechActivity.protectedGaps = plan.speechProtectedGaps ?? 0;
         }
+      } else if (clipExcludedRanges.length > 0) {
+        plan = computeJumpCut([], clip.startSec, clip.endSec, {
+          forceCutSpans: stitchSpans,
+          gapThresholdSec: Infinity,
+          excludedRanges: clipExcludedRanges,
+        });
       }
       // 拼接片但没有词表(不烧字幕也不跳剪):段清单本身就是成片计划
       if (!plan && stitched) {
@@ -866,13 +887,14 @@ export async function exportClips(
             speakerLabels: options.speakerLabels,
           }
         );
-        if (options.jianyingDraft) bodyCues = draftCuesFromAss(ass);
+        if (options.jianyingDraft || options.fcpxml) bodyCues = draftCuesFromAss(ass);
         subtitleHash = hashRenderInput(ass);
         await writeFile(subtitlePath, ass, "utf8");
       }
 
       // Face-aware reframe: plan per clip; any failure falls back to center.
-      let trackPlan;
+      let trackPlan: CutOptions["trackPlan"];
+      let activeCropPlan: CropPlan | undefined;
       let reframeComposition: ClipRenderOutcome["reframeComposition"];
       let reframeCoverage: ClipQaReport["subjectCoverage"];
       if (options.vertical && !gameCamera && options.faceTrack && options.modelsRoot && !audioOnly) {
@@ -884,6 +906,7 @@ export async function exportClips(
               inputPath, clip.startSec, clip.endSec, options.modelsRoot, uiCrop, sourceAnalysis
             ).catch(() => null);
         if (cp) {
+          activeCropPlan = cp;
           let kfs = cp.keyframes;
           let coverageSamples = cp.coverageSamples;
           if (plan) {
@@ -901,6 +924,7 @@ export async function exportClips(
               cropW: cp.cropW,
               cropH: cp.cropH,
               cropY: cp.cropY,
+              ...(cp.passthrough ? { passthrough: true } : {}),
             };
           }
         }
@@ -1137,7 +1161,7 @@ export async function exportClips(
             encoder: videoEncoder,
             crf: options.crf,
           });
-          if (options.jianyingDraft) {
+          if (options.jianyingDraft || options.fcpxml) {
             bodyCues.push(...payload.lines.map((line): DraftCue => ({
               role: "Caption", startSec: line.startMs / 1000, endSec: line.endMs / 1000,
               text: line.words.map((word) => word.text).join(""),
@@ -1511,11 +1535,25 @@ export async function exportClips(
           introSegment ? [introSegment, ...segments] : segments, headTrimSec, finalDurationSec
         ) };
         edlClips.push(edit);
+        const alignedCues = [
+          ...(introSegment ? shiftDraftCues(introCues, -headTrimSec, Math.min(coldOpenSec ?? 0, finalDurationSec)) : []),
+          ...shiftDraftCues(bodyCues, (coldOpenSec ?? 0) - headTrimSec, finalDurationSec),
+        ];
         if (options.jianyingDraft) {
-          draftCues.set(edit, [
-            ...(introSegment ? shiftDraftCues(introCues, -headTrimSec, Math.min(coldOpenSec ?? 0, finalDurationSec)) : []),
-            ...shiftDraftCues(bodyCues, (coldOpenSec ?? 0) - headTrimSec, finalDurationSec),
-          ]);
+          draftCues.set(edit, alignedCues);
+        }
+        if (options.fcpxml) {
+          fcpxmlClips.push({
+            title: clip.title,
+            segments: edit.segments,
+            hook: clip.meta?.hook,
+            score: clip.meta?.score,
+            reason: clip.meta?.reason,
+            cropPlan: activeCropPlan,
+            captions: alignedCues
+              .filter((cue) => cue.role === "Caption")
+              .map((cue) => ({ startSec: cue.startSec, endSec: cue.endSec, text: cue.text })),
+          });
         }
       }
       // 剪掉多少的基准:拼接片按「各段之和」算(跨度里那几十分钟本来就不该
@@ -1524,7 +1562,17 @@ export async function exportClips(
       renderByClip.set(clip.id, {
         captionStyle: wantCaptions ? (webStyle ?? assStyle) : "none",
         captionsBurned: wantCaptions && !webRenderFailed,
-        reframe: audioOnly ? "audiogram" : gameCamera ? "game-camera" : options.vertical ? (trackPlan ? "face-track" : "center-crop") : "none",
+        reframe: audioOnly
+          ? "audiogram"
+          : gameCamera
+            ? "game-camera"
+            : options.vertical
+              ? trackPlan
+                ? trackPlan.passthrough
+                  ? "passthrough"
+                  : "face-track"
+                : "center-crop"
+              : "none",
         reframeComposition,
         edit: summarizeEdit(origDur, plan),
         fillersRemoved: fillerHits.length,
@@ -1622,6 +1670,26 @@ export async function exportClips(
         clips: edlClips,
       });
       await writeFile(join(outDir, "timeline.edl"), edl, "utf8").catch(() => {});
+    }
+
+    // FCPXML v1.10 时间线:DaVinci Resolve / Final Cut Pro / Premiere 无损重链精修
+    if (options.fcpxml && fcpxmlClips.length > 0) {
+      const fps = srcInfo?.timelineFps || srcInfo?.fps || 30;
+      const xml = buildFcpxml({
+        projectName: `${basename(inputPath)} - HotClip`,
+        sourcePath: inputPath,
+        sourceName: basename(inputPath),
+        sourceDurationSec: srcInfo?.durationSec ?? 0,
+        fps,
+        width: options.vertical ? 1080 : (srcInfo?.width || 1920),
+        height: options.vertical ? 1920 : (srcInfo?.height || 1080),
+        sourceWidth: srcInfo?.width || undefined,
+        sourceHeight: srcInfo?.height || undefined,
+        hasVideo: srcInfo?.hasVideo ?? true,
+        hasAudio: srcInfo?.hasAudio ?? true,
+        clips: fcpxmlClips,
+      });
+      await writeFile(join(outDir, "timeline.fcpxml"), xml, "utf8").catch(() => {});
     }
 
     // 剪映草稿:每条切片一个草稿文件夹(含跳剪的每一段),整夹拷进剪映
