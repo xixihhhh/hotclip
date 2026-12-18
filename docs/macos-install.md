@@ -1,5 +1,7 @@
 # Installing HotClip on macOS
 
+> **System requirement**: **macOS 13 (Ventura) or newer** on Apple Silicon (`arm64`).
+
 Download the Apple Silicon DMG from the [official releases](https://github.com/xixihhhh/hotclip/releases/latest), open it, and drag **HotClip.app** into **Applications**. Eject the disk image before launching the installed app.
 
 ## First launch
