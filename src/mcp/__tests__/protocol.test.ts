@@ -31,6 +31,8 @@ const EXPECTED_TOOL_NAMES = [
   "export_shot_manifest",
   "score_deformation",
   "ingest_feedback",
+  "export_fcpxml",
+  "export_review_page",
 ];
 
 describe("HotClip MCP protocol v0.37.0", () => {
@@ -53,10 +55,10 @@ describe("HotClip MCP protocol v0.37.0", () => {
     expect(await handleMcpMessage({ jsonrpc: "2.0", method: "notifications/cancelled" }, noop)).toBeNull();
   });
 
-  it("tools/list exposes all 10 strongly-typed composable tools", async () => {
+  it("tools/list exposes all 12 strongly-typed composable tools", async () => {
     const res = await handleMcpMessage({ id: 2, method: "tools/list" }, noop);
     const tools = (res as { result: { tools: typeof MCP_TOOLS } }).result.tools;
-    expect(tools).toHaveLength(10);
+    expect(tools).toHaveLength(12);
     expect(tools.map((t) => t.name)).toEqual(EXPECTED_TOOL_NAMES);
     for (const t of tools) {
       expect(t.description.trim().length).toBeGreaterThan(20);
@@ -151,6 +153,9 @@ describe("validateToolArgs across all 10 tools", () => {
     }
     expect(validateToolArgs(toolByName("clip_video"), { videoPath: "/v.mp4", denoiseMode: "smart" })).toBeNull();
     expect(validateToolArgs(toolByName("clip_video"), { videoPath: "/v.mp4", denoiseMode: "ultra" })).toContain("basic|smart");
+    expect(validateToolArgs(toolByName("clip_video"), { videoPath: "/v.mp4", captionStyle: "hormozi-kinetic" })).toBeNull();
+    expect(validateToolArgs(toolByName("clip_video"), { videoPath: "/v.mp4", captionStyle: "podcast-split-seam" })).toBeNull();
+    expect(validateToolArgs(toolByName("clip_video"), { videoPath: "/v.mp4", captionStyle: "invalid-tpl" })).toContain("hormozi-kinetic");
   });
 
   it("validates stitch_segments with nested segment objects", () => {
@@ -222,6 +227,42 @@ describe("validateToolArgs across all 10 tools", () => {
       validateToolArgs(t, {
         platform: "tiktok",
         metrics: [{ title: "Clip A", views: 45000, likes: 3200, shares: 410 }],
+      })
+    ).toBeNull();
+  });
+
+  it("validates export_fcpxml (#11)", () => {
+    const t = toolByName("export_fcpxml");
+    expect(validateToolArgs(t, { videoPath: "/v.mp4" })).toContain("clips");
+    expect(validateToolArgs(t, { videoPath: "/v.mp4", clips: [] })).toContain("1");
+    expect(validateToolArgs(t, { videoPath: "/v.mp4", clips: [{ startSec: 0, endSec: 10 }] })).toContain("clips[0].title");
+    expect(
+      validateToolArgs(t, {
+        videoPath: "/v.mp4",
+        clips: [
+          {
+            title: "Hook 1",
+            segments: [{ startSec: 10, endSec: 25 }],
+            hook: "Wait for it",
+            score: 92,
+            captions: [{ startSec: 0, endSec: 2, text: "Wait for it" }],
+          },
+        ],
+        fps: 29.97,
+        vertical: true,
+      })
+    ).toBeNull();
+  });
+
+  it("validates export_review_page (#12) requiring clipsDir or clips", () => {
+    const t = toolByName("export_review_page");
+    expect(validateToolArgs(t, {})).toContain("clipsDir");
+    expect(validateToolArgs(t, { clipsDir: "/out/hotclip", defaultPlatform: "douyin" })).toBeNull();
+    expect(validateToolArgs(t, { clipsDir: "/out/hotclip", defaultPlatform: "bad-platform" })).toContain("tiktok");
+    expect(
+      validateToolArgs(t, {
+        clips: [{ title: "Clip 1", videoSrc: "01.mp4", score: 88 }],
+        outputPath: "/out/review.html",
       })
     ).toBeNull();
   });
@@ -334,6 +375,77 @@ describe("executable MCP tools (pure & local)", () => {
       expect(directDisk.fps).toBe(24);
       expect(directDisk.aspect_ratio).toBe("16:9");
       expect(directDisk.shots[0].id).toBe("c1");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("export_fcpxml (#11) generates and writes valid FCPXML v1.10 with markers and caption lanes", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "hotclip-mcp-fcpxml-"));
+    try {
+      const outputPath = join(dir, "nle", "timeline.fcpxml");
+      const raw = await executeTool("export_fcpxml", {
+        videoPath: "/tmp/stream.mp4",
+        outputPath,
+        fps: 29.97,
+        vertical: true,
+        clips: [
+          {
+            title: "Stitched Viral Clip",
+            segments: [
+              { startSec: 12, endSec: 18 },
+              { startSec: 25, endSec: 32 },
+            ],
+            hook: "Unbelievable clutch",
+            score: 95,
+            reason: "Peak energy",
+            captions: [{ startSec: 0, endSec: 3, text: "Unbelievable clutch!" }],
+          },
+        ],
+      });
+      const res = JSON.parse(raw) as { outputPath: string; clipCount: number; segmentCount: number; xmlBytes: number };
+      expect(res.outputPath).toBe(outputPath);
+      expect(res.clipCount).toBe(1);
+      expect(res.segmentCount).toBe(2);
+      expect(res.xmlBytes).toBeGreaterThan(200);
+      const xml = await readFile(outputPath, "utf8");
+      expect(xml).toContain('<fcpxml version="1.10">');
+      expect(xml).toContain('frameDuration="1001/30000s"');
+      expect(xml).toContain("Unbelievable clutch!");
+      expect(xml).toContain('value="Unbelievable clutch"');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("export_review_page (#12) generates offline phone-frame review.html on disk", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "hotclip-mcp-review-"));
+    try {
+      const outputPath = join(dir, "review.html");
+      const raw = await executeTool("export_review_page", {
+        projectTitle: "MCP Review Demo",
+        defaultPlatform: "tiktok",
+        outputPath,
+        clips: [
+          {
+            id: "c1",
+            title: "Opening Hook",
+            videoSrc: "01-hook.mp4",
+            durationSec: 24,
+            score: 91,
+            hook: "Watch till the end",
+            transform: { score: 80, level: "strong" },
+          },
+        ],
+      });
+      const res = JSON.parse(raw) as { outputPath: string; clipCount: number; htmlBytes: number };
+      expect(res.outputPath).toBe(outputPath);
+      expect(res.clipCount).toBe(1);
+      expect(res.htmlBytes).toBeGreaterThan(3000);
+      const html = await readFile(outputPath, "utf8");
+      expect(html).toContain("MCP Review Demo");
+      expect(html).toContain("01-hook.mp4");
+      expect(html).toContain("Copy Revision Prompt");
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

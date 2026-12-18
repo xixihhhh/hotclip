@@ -11,7 +11,8 @@ import { localSpeechUrl } from "../core/transcribe/qwen-local";
  * HOTCLIP_LLM_MODEL / HOTCLIP_LLM_API_KEY(本地 Ollama 免 key)。
  * 模型与转写缓存和桌面 App 共享——下载一次三边都能用。
  */
-import { join, basename } from "path";
+import { join, basename, dirname, extname, resolve } from "path";
+import { readFile } from "fs/promises";
 import { transcribeCached, detectForPipeline, autoClip, analyzeReferenceVideo } from "../core/pipeline";
 import type { ReferenceProfile } from "../core/reference";
 import { loadGlossary } from "../core/glossary-store";
@@ -23,7 +24,11 @@ import { loadReviewMemory } from "../core/review-memory";
 import { importPerformanceFile, loadPerformanceMemory, performanceReport } from "../core/performance-memory";
 import { parseGenre } from "../core/genre";
 import { isClipLength } from "../shared/detection-options";
-import type { DetectionOptions } from "../shared/api-types";
+import { ALL_CAPTION_STYLE_CHOICES, isCaptionStyleChoice } from "../shared/caption-templates";
+import { writeFcpxml, type FcpxmlClipInput } from "../core/fcpxml";
+import { loadReviewPageInputFromDir, writeReviewPage } from "../core/review-page";
+import { probeMedia } from "../core/probe";
+import type { CaptionStyleChoice, DetectionOptions } from "../shared/api-types";
 
 const USAGE = `HotClip CLI —— 本地 AI 切片,素材不出电脑
 
@@ -41,12 +46,19 @@ const USAGE = `HotClip CLI —— 本地 AI 切片,素材不出电脑
       --reference: 丢一条想对标的爆款切片,实测其节奏(时长/语速/镜头/钩子)
       生成画像,选段向对标节奏靠拢(偏好不是硬约束)
 
-  pnpm cli clip <视频路径> [--max-clips N] [--reference 对标视频] [--no-vertical] [--no-captions] [--auto-enhance] [--denoise|--smart-denoise] [--out 目录] [--json]
+  pnpm cli clip <视频路径> [--max-clips N] [--reference 对标视频] [--no-vertical] [--no-captions] [--caption-style 样式] [--auto-enhance] [--denoise|--smart-denoise] [--out 目录] [--json]
       全托管一条龙:转写 → 找爆点 → 出片(竖屏/字幕/跳剪/响度默认全开)
       + 出片质检(黑屏/长静音/响度/时长/切点/平台违禁词复核),报告进 clips.json
       + 可自愈告警自动修复(首尾静音黑屏裁边/响度重归一,修复记录进 qa.repair)
+      --caption-style: 字幕样式或 12 套 HTML 动效模板(如 hormozi-kinetic / news-lower-third / podcast-split-seam / minimal-glass)
       --auto-enhance: 本地测量保留画面,仅在明显偏暗/灰/过饱和时克制校正(默认关闭)
       --denoise: 基础固定滤镜降噪;--smart-denoise: 48kHz 本地模型增强人声,失败回退基础档
+
+  pnpm cli fcpxml <视频路径> --clips <clips.json> [--out timeline.fcpxml] [--no-vertical] [--fps N] [--json]
+      导出 FCPXML v1.10 时间线(兼容 DaVinci Resolve / Final Cut Pro / Premiere Pro)
+
+  pnpm cli review <输出目录或 clips.json> [--out review.html] [--platform tiktok|douyin|reels|shorts] [--json]
+      生成零依赖离线手机框审阅页 review.html(含安全区叠加、变形分与 Agent 修改提示词生成)
 
   highlights / clip 共用选项:
       --genre <id>           直播品类;默认 auto,非法值会列出全部可选项
@@ -76,9 +88,16 @@ export interface CliArgs extends DetectionOptions {
   videoPath: string;
   vertical: boolean;
   captions: boolean;
+  captionStyle?: CaptionStyleChoice;
   autoEnhance: boolean;
   denoiseMode?: "basic" | "smart";
   outDir?: string;
+  /** fcpxml 命令专用:clips.json 路径。 */
+  clipsPath?: string;
+  /** fcpxml 命令专用:覆盖帧率。 */
+  fps?: number;
+  /** review 命令专用:默认安全区平台。 */
+  platform?: string;
   /** 对标爆款视频路径(参考画像驱动选段)。 */
   referencePath?: string;
   subtitlePath?: string;
@@ -131,6 +150,24 @@ export function parseCliArgs(argv: string[]): CliArgs {
       const v = Number(rest[++i]);
       if (!Number.isFinite(v)) throw new Error("--max-clips 需要一个数字");
       args.maxClips = Math.max(1, Math.min(12, Math.round(v)));
+    } else if (a === "--caption-style") {
+      const v = rest[++i];
+      if (!isCaptionStyleChoice(v)) {
+        throw new Error(`--caption-style 应为: ${ALL_CAPTION_STYLE_CHOICES.join(" | ")}`);
+      }
+      args.captionStyle = v;
+    } else if (a === "--clips") {
+      const v = rest[++i];
+      if (!v?.trim() || v.startsWith("--")) throw new Error("--clips 需要一个 clips.json 路径");
+      args.clipsPath = v;
+    } else if (a === "--fps") {
+      const v = Number(rest[++i]);
+      if (!Number.isFinite(v) || v <= 0) throw new Error("--fps 需要一个正数");
+      args.fps = v;
+    } else if (a === "--platform") {
+      const v = rest[++i];
+      if (!v?.trim() || v.startsWith("--")) throw new Error("--platform 需要一个平台标识");
+      args.platform = v.trim();
     } else if (a === "--out") {
       const v = rest[++i];
       if (!v) throw new Error("--out 需要一个目录路径");
@@ -153,6 +190,8 @@ export function parseCliArgs(argv: string[]): CliArgs {
   if (!args.videoPath && !["doctor", "feedback-report"].includes(args.command)) throw new Error(`缺少视频路径或数据文件路径\n\n${USAGE}`);
   if (args.subtitlePath && !["transcribe", "highlights", "clip"].includes(args.command)) throw new Error("--subtitles 仅用于 transcribe / highlights / clip");
   if ((args.genre || args.clipLength) && !["highlights", "clip"].includes(args.command)) throw new Error("--genre / --genre-custom / --clip-length 仅用于 highlights / clip");
+  if (args.captionStyle && args.command !== "clip") throw new Error("--caption-style 仅用于 clip");
+  if (args.command === "fcpxml" && !args.clipsPath) throw new Error("fcpxml 命令需要 --clips <clips.json>");
   return args;
 }
 
@@ -206,6 +245,86 @@ async function main(signal?: AbortSignal): Promise<void> {
   if (args.command === "feedback-report") {
     const entries = await loadPerformanceMemory(userDataDir());
     process.stdout.write(args.json ? `${JSON.stringify(entries, null, 2)}\n` : `${performanceReport(entries)}\n`);
+    return;
+  }
+
+  if (args.command === "review") {
+    const target = resolve(args.videoPath);
+    const reviewInput = await loadReviewPageInputFromDir(target, { defaultPlatform: args.platform });
+    const defaultOut = join(target.toLowerCase().endsWith(".json") ? dirname(target) : target, "review.html");
+    const outPath = args.outDir ? resolve(args.outDir) : defaultOut;
+    const receipt = await writeReviewPage(outPath, reviewInput);
+    if (args.json) process.stdout.write(`${JSON.stringify(receipt, null, 2)}\n`);
+    else process.stdout.write(`已生成离线手机框审阅页(${receipt.clipCount} 条切片): ${receipt.outputPath}\n`);
+    return;
+  }
+
+  if (args.command === "fcpxml") {
+    const sourcePath = resolve(args.videoPath);
+    const clipsJson = JSON.parse(await readFile(resolve(args.clipsPath!), "utf8")) as
+      | { clips?: Array<Record<string, unknown>> }
+      | Array<Record<string, unknown>>;
+    const rawList = Array.isArray(clipsJson) ? clipsJson : (clipsJson.clips ?? []);
+    const fcpxmlClips: FcpxmlClipInput[] = rawList
+      .map((c, idx): FcpxmlClipInput | null => {
+        const title = String(c.title ?? `Clip ${idx + 1}`).trim() || `Clip ${idx + 1}`;
+        const rawPieces = Array.isArray(c.sourcePieces)
+          ? c.sourcePieces
+          : Array.isArray(c.segments)
+            ? c.segments
+            : null;
+        if (rawPieces && rawPieces.length > 0) {
+          const segments = (rawPieces as Array<{ startSec?: unknown; endSec?: unknown }>)
+            .map((s) => ({ startSec: Number(s.startSec), endSec: Number(s.endSec) }))
+            .filter((s) => Number.isFinite(s.startSec) && Number.isFinite(s.endSec) && s.endSec > s.startSec);
+          if (segments.length === 0) return null;
+          return {
+            title,
+            segments,
+            hook: typeof c.hook === "string" ? c.hook : undefined,
+            score: typeof c.score === "number" ? c.score : undefined,
+            reason: typeof c.reason === "string" ? c.reason : undefined,
+          };
+        }
+        const startSec = Number(c.sourceStartSec ?? c.startSec);
+        const endSec = Number(c.sourceEndSec ?? c.endSec);
+        if (!Number.isFinite(startSec) || !Number.isFinite(endSec) || endSec <= startSec) return null;
+        return {
+          title,
+          startSec,
+          endSec,
+          hook: typeof c.hook === "string" ? c.hook : undefined,
+          score: typeof c.score === "number" ? c.score : undefined,
+          reason: typeof c.reason === "string" ? c.reason : undefined,
+        };
+      })
+      .filter((c): c is FcpxmlClipInput => c !== null);
+
+    if (fcpxmlClips.length === 0) throw new Error("clips.json 中没有有效的时间区间");
+    const media = await probeMedia(sourcePath).catch(() => null);
+    const fps = args.fps ?? (media?.timelineFps || media?.fps || 30);
+    const stem = basename(sourcePath, extname(sourcePath));
+    const outPath = args.outDir ? resolve(args.outDir) : join(dirname(sourcePath), `${stem}-hotclip.fcpxml`);
+    const { xml } = await writeFcpxml(outPath, {
+      sourcePath,
+      sourceName: basename(sourcePath),
+      sourceDurationSec: media?.durationSec ?? 0,
+      fps,
+      width: args.vertical ? 1080 : (media?.width || 1920),
+      height: args.vertical ? 1920 : (media?.height || 1080),
+      sourceWidth: media?.width || undefined,
+      sourceHeight: media?.height || undefined,
+      hasVideo: media?.hasVideo ?? true,
+      hasAudio: media?.hasAudio ?? true,
+      clips: fcpxmlClips,
+    });
+    if (args.json) {
+      process.stdout.write(
+        `${JSON.stringify({ outputPath: outPath, clipCount: fcpxmlClips.length, fps, xmlBytes: Buffer.byteLength(xml, "utf8") }, null, 2)}\n`
+      );
+    } else {
+      process.stdout.write(`已导出 FCPXML v1.10 时间线(${fcpxmlClips.length} 条切片): ${outPath}\n`);
+    }
     return;
   }
 
@@ -306,6 +425,7 @@ async function main(signal?: AbortSignal): Promise<void> {
       clipLength: args.clipLength,
       vertical: args.vertical,
       captions: args.captions,
+      captionStyle: args.captionStyle,
       autoEnhance: args.autoEnhance,
       denoiseMode: args.denoiseMode,
       subtitlePath: args.subtitlePath,

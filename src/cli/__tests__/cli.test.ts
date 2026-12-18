@@ -133,3 +133,36 @@ describe("local speech engine options", () => {
     expect(() => parseCliArgs(["transcribe", "source.mp4", "--asr-url", "https://example.com"])).toThrow();
   });
 });
+
+describe("caption-style, fcpxml, and review CLI commands", () => {
+  it("parses --caption-style for clip and rejects invalid templates or non-clip commands", () => {
+    expect(parseCliArgs(["clip", "source.mp4", "--caption-style", "hormozi-kinetic"]).captionStyle).toBe("hormozi-kinetic");
+    expect(parseCliArgs(["clip", "source.mp4", "--caption-style", "bilingual-cinema"]).captionStyle).toBe("bilingual-cinema");
+    expect(() => parseCliArgs(["clip", "source.mp4", "--caption-style", "unknown-tpl"])).toThrow(/caption-style/);
+    expect(() => parseCliArgs(["transcribe", "source.mp4", "--caption-style", "bubble"])).toThrow(/仅用于 clip/);
+  });
+
+  it("parses fcpxml and review commands cleanly", () => {
+    expect(
+      parseCliArgs(["fcpxml", "/v/live.mp4", "--clips", "/out/clips.json", "--fps", "29.97", "--out", "/out/t.fcpxml", "--json"])
+    ).toMatchObject({
+      command: "fcpxml",
+      videoPath: "/v/live.mp4",
+      clipsPath: "/out/clips.json",
+      fps: 29.97,
+      outDir: "/out/t.fcpxml",
+      json: true,
+    });
+    expect(() => parseCliArgs(["fcpxml", "/v/live.mp4"])).toThrow(/--clips/);
+
+    expect(
+      parseCliArgs(["review", "/out/hotclip", "--platform", "douyin", "--out", "/out/review.html", "--json"])
+    ).toMatchObject({
+      command: "review",
+      videoPath: "/out/hotclip",
+      platform: "douyin",
+      outDir: "/out/review.html",
+      json: true,
+    });
+  });
+});
