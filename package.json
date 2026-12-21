@@ -40,7 +40,7 @@
     "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "vite": "^8.4.4",
-    "vitest": "^4.1.9"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@ffprobe-installer/ffprobe": "^2.1.2",
