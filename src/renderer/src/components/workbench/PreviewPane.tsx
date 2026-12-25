@@ -1,15 +1,16 @@
 /**
- * 预览区:源画面 16:9 + 竖屏 9:16 中心裁切预览(海报同款发光描边卡)。
+ * 预览区:源画面 16:9 + 竖屏 9:16 实时预览(海报同款发光描边卡)。
  * 视频工具终于能看到视频了——点候选/点时间轴都会把画面 seek 过去。
- * 竖屏卡是第二个 <video> 元素做 CSS 中心裁切,与主画面粗同步
- * (人脸跟随的真实取景在导出层,这里是"竖屏大概长这样"的直觉预览)。
+ * 左右双监视器统一共享唯一主 <video> 解码帧,右侧竖屏卡通过 <canvas>
+ * 实时绘制中心裁切或主播分屏画面,避免双 <video> 重复拉流与解码开销。
  */
 import { useEffect, useRef, useState } from "react";
 import { LuPlay, LuPause, LuSkipBack, LuSkipForward } from "react-icons/lu";
 import { getApi } from "../../api/provider";
 import { useT } from "../../i18n/store";
 
-import { CAMERA_PANEL, CAMERA_WIDTH_MIN, cameraRect } from "../../../../shared/game-camera";
+import { CAMERA_WIDTH_MIN } from "../../../../shared/game-camera";
+import { drawPreviewFrame, resolvePreviewCanvasSize } from "../../../../shared/preview-crop";
 import { useRenderPrefs } from "../../stores/render-prefs-store";
 
 export interface PreviewTransportCommand {
@@ -56,54 +57,152 @@ export function PreviewPane({
   const { prefs, setPref } = useRenderPrefs();
   const splitCamera = hasVideo && prefs.vertical && prefs.gameCameraEnabled;
   const camera = prefs.cameraRegion;
+  const outputBoxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const cropRef = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const [now, setNow] = useState(0);
-  // [FIX] 区分标识必须编进 pathname,不能放 query。
-  // 之前写作 `${srcBase}?view=main` / `${srcBase}?view=crop`,但 Chromium 判定
-  // "是否同一媒体资源"时忽略 query,且主进程 serveMedia 只取 pathname —— 两个
-  // <video> 实际仍是同一资源,共享同一 media buffer,一路坏两路一起坏,
-  // 且该 URL 本会话内不再可播。现在 view 走 pathname 第 2 段。
+  // 唯一主视频源(view 编进 pathname,与审阅台弹窗互相隔离媒体缓冲)
   const src = filePath ? getApi().mediaUrl(filePath, "main") : "";
-  const cropSrc = filePath ? getApi().mediaUrl(filePath, "crop") : "";
   // [FIX] 主画面读流失败时把 MediaError.code 记下来,占位文案如实说明是"读取中断"
   // 而不是笼统的"此环境无法预览"——后者会让用户以为是环境/格式不支持。
   // 2 = MEDIA_ERR_NETWORK(流读取中断,协议层),4 = MEDIA_ERR_SRC_NOT_SUPPORTED。
   const [mainErrCode, setMainErrCode] = useState(0);
 
-  // Draw both panes from the same decoded frame to keep play, pause and seeks in sync.
+  // 切换素材时重置错误码与播放态
+  useEffect(() => {
+    setMainErrCode(0);
+    setPlaying(false);
+  }, [src]);
+
+  // 单 <video> + <canvas> 统一驱动右侧竖屏预览(支持非分屏中心裁切与主播分屏)。
+  // 优先使用 requestVideoFrameCallback,不支持时回退 requestAnimationFrame(仅播放时循环),
+  // 同时监听关键媒体事件和容器 resize 保证切候选/拖动/暂停静帧/模式切换零黑屏。
   useEffect(() => {
     const video = mainRef.current;
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
-    if (!splitCamera || !video || !canvas || !ctx) return;
+    if (!src || mainErrCode !== 0 || !hasVideo || !video || !canvas || !ctx) return;
+
+    let disposed = false;
+    let vfcHandle: number | null = null;
+    let rafHandle: number | null = null;
+    const hasRVFC = typeof video.requestVideoFrameCallback === "function";
+
+    const syncCanvasSize = (): void => {
+      const box = outputBoxRef.current;
+      const rect = box?.getBoundingClientRect();
+      const target = resolvePreviewCanvasSize(
+        rect?.width ?? 0,
+        rect?.height ?? 0,
+        typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1,
+        splitCamera
+      );
+      if (canvas.width !== target.width || canvas.height !== target.height) {
+        canvas.width = target.width;
+        canvas.height = target.height;
+      }
+    };
+
     const draw = (): void => {
-      const w = video.videoWidth;
-      const h = video.videoHeight;
-      if (!w || !h || video.readyState < 2) return;
-      const rect = cameraRect(camera, w, h);
-      const top = canvas.width * CAMERA_PANEL.height / CAMERA_PANEL.width;
-      const scale = Math.min(canvas.width / w, (canvas.height - top) / h);
-      ctx.fillStyle = "black";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(video, rect.x, rect.y, rect.width, rect.height, 0, 0, canvas.width, top);
-      ctx.drawImage(video, (canvas.width - w * scale) / 2, top + (canvas.height - top - h * scale) / 2, w * scale, h * scale);
+      if (disposed) return;
+      drawPreviewFrame(ctx, video, canvas.width, canvas.height, { splitCamera, camera });
     };
-    let frame = 0;
-    const next = (): void => {
+
+    const scheduleVfc = (): void => {
+      if (disposed || !hasRVFC) return;
+      vfcHandle = video.requestVideoFrameCallback(() => {
+        vfcHandle = null;
+        if (disposed) return;
+        draw();
+        scheduleVfc();
+      });
+    };
+
+    const stopRaf = (): void => {
+      if (rafHandle !== null) {
+        cancelAnimationFrame(rafHandle);
+        rafHandle = null;
+      }
+    };
+
+    const tickRaf = (): void => {
+      rafHandle = null;
+      if (disposed) return;
       draw();
-      frame = video.requestVideoFrameCallback(next);
+      if (!video.paused && !video.ended) {
+        rafHandle = requestAnimationFrame(tickRaf);
+      }
     };
-    next();
-    video.addEventListener("seeked", draw);
-    video.addEventListener("loadeddata", draw);
+
+    const startRafIfPlaying = (): void => {
+      if (disposed || hasRVFC || video.paused || video.ended || rafHandle !== null) return;
+      rafHandle = requestAnimationFrame(tickRaf);
+    };
+
+    const onFrameEvent = (): void => {
+      draw();
+    };
+
+    const onPlayEvent = (): void => {
+      draw();
+      startRafIfPlaying();
+    };
+
+    const onPauseEvent = (): void => {
+      stopRaf();
+      draw();
+    };
+
+    syncCanvasSize();
+    draw();
+    if (hasRVFC) {
+      scheduleVfc();
+    } else {
+      startRafIfPlaying();
+    }
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined" && outputBoxRef.current) {
+      resizeObserver = new ResizeObserver(() => {
+        if (disposed) return;
+        syncCanvasSize();
+        draw();
+      });
+      resizeObserver.observe(outputBoxRef.current);
+    }
+
+    const onWindowResize = (): void => {
+      if (disposed) return;
+      syncCanvasSize();
+      draw();
+    };
+    window.addEventListener("resize", onWindowResize);
+
+    video.addEventListener("loadedmetadata", onFrameEvent);
+    video.addEventListener("loadeddata", onFrameEvent);
+    video.addEventListener("canplay", onFrameEvent);
+    video.addEventListener("seeked", onFrameEvent);
+    video.addEventListener("timeupdate", onFrameEvent);
+    video.addEventListener("play", onPlayEvent);
+    video.addEventListener("pause", onPauseEvent);
+
     return () => {
-      video.cancelVideoFrameCallback(frame);
-      video.removeEventListener("seeked", draw);
-      video.removeEventListener("loadeddata", draw);
+      disposed = true;
+      if (vfcHandle !== null && typeof video.cancelVideoFrameCallback === "function") {
+        video.cancelVideoFrameCallback(vfcHandle);
+      }
+      stopRaf();
+      resizeObserver?.disconnect();
+      window.removeEventListener("resize", onWindowResize);
+      video.removeEventListener("loadedmetadata", onFrameEvent);
+      video.removeEventListener("loadeddata", onFrameEvent);
+      video.removeEventListener("canplay", onFrameEvent);
+      video.removeEventListener("seeked", onFrameEvent);
+      video.removeEventListener("timeupdate", onFrameEvent);
+      video.removeEventListener("play", onPlayEvent);
+      video.removeEventListener("pause", onPauseEvent);
     };
-  }, [camera, splitCamera, src, mainErrCode]);
+  }, [camera, splitCamera, src, hasVideo, mainErrCode, compact]);
 
   // 外部 seek 请求(时间轴点击/候选聚焦)
   useEffect(() => {
@@ -112,18 +211,6 @@ export function PreviewPane({
     auditionEnd.current = null;
     v.currentTime = seekSec;
   }, [seekSec]);
-
-  // 竖屏裁切卡与主画面粗同步:漂移超过 0.3s 才校,别抖
-  const syncCrop = (): void => {
-    const m = mainRef.current;
-    const c = cropRef.current;
-    if (!m || !c) return;
-    if (Math.abs(c.currentTime - m.currentTime) > 0.3) c.currentTime = m.currentTime;
-    if (m.paused !== c.paused) {
-      if (m.paused) c.pause();
-      else void c.play().catch(() => {});
-    }
-  };
 
   const togglePlay = (): void => {
     const v = mainRef.current;
@@ -165,20 +252,16 @@ export function PreviewPane({
               src={src}
               className="h-full w-full object-contain"
               onClick={togglePlay}
-              onPlay={() => {
-                setPlaying(true);
-                syncCrop();
-              }}
-              onPause={() => {
-                setPlaying(false);
-                syncCrop();
-              }}
+              onPlay={() => setPlaying(true)}
+              onPause={() => setPlaying(false)}
               onTimeUpdate={(e) => {
                 const sec = (e.target as HTMLVideoElement).currentTime;
-                if (auditionEnd.current !== null && sec >= auditionEnd.current) { mainRef.current?.pause(); auditionEnd.current = null; }
+                if (auditionEnd.current !== null && sec >= auditionEnd.current) {
+                  mainRef.current?.pause();
+                  auditionEnd.current = null;
+                }
                 setNow(sec);
                 onTime(sec);
-                syncCrop();
               }}
               onCanPlay={() => setMainErrCode(0)}
               onError={(e) => {
@@ -199,12 +282,19 @@ export function PreviewPane({
             {t("sourcePreview")}
           </span>
         </div>
-        {/* 竖屏 9:16 中心裁切:发光描边(主视觉海报的切片卡语言) */}
-        <div className={`monitor-output relative shrink-0 overflow-hidden bg-black ${compact && splitCamera ? "w-[74px]" : "w-[133px]"}`}>
-          {src && splitCamera ? (
-            <canvas ref={canvasRef} width={270} height={480} aria-label={t("gameCamera")} className="h-full w-full object-contain" />
-          ) : src ? (
-            <video ref={cropRef} src={cropSrc} muted onLoadedMetadata={syncCrop} className="h-full w-full object-cover" />
+        {/* 竖屏 9:16 实时预览:与主画面共用唯一 <video> 解码帧,单 <canvas> 绘制 */}
+        <div
+          ref={outputBoxRef}
+          className={`monitor-output relative shrink-0 overflow-hidden bg-black ${compact && splitCamera ? "w-[74px]" : "w-[133px]"}`}
+        >
+          {src && hasVideo && mainErrCode === 0 ? (
+            <canvas
+              ref={canvasRef}
+              width={270}
+              height={480}
+              aria-label={splitCamera ? t("gameCamera") : t("verticalPreview")}
+              className={`h-full w-full ${splitCamera ? "object-contain" : "block"}`}
+            />
           ) : (
             <div className="h-full bg-gradient-to-b from-panel-2 to-panel" />
           )}
