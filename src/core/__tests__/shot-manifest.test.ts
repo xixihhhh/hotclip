@@ -4,6 +4,8 @@ import { join } from "path";
 import { describe, expect, it } from "vitest";
 import {
   buildHotClipShotManifest,
+  normalizeShotManifestTrack,
+  parseUnifiedShotManifest,
   writeHotClipShotManifest,
   type ShotManifestClipInput,
 } from "../shot-manifest";
@@ -52,10 +54,13 @@ describe("Unified shot-manifest.json exporter", () => {
     expect(manifest.aspect_ratio).toBe("9:16");
     expect(Date.parse(manifest.generated_at)).not.toBeNaN();
     expect(manifest.tracks).toEqual([
-      { id: "v1", type: "video" },
-      { id: "a1", type: "audio" },
-      { id: "s1", type: "subtitle" },
+      { id: "v1", kind: "video" },
+      { id: "a1", kind: "audio" },
+      { id: "s1", kind: "subtitle" },
     ]);
+    for (const track of manifest.tracks) {
+      expect("type" in track).toBe(false);
+    }
 
     expect(manifest.shots).toHaveLength(3);
     expect(manifest.shots[0]).toEqual({
@@ -121,5 +126,70 @@ describe("Unified shot-manifest.json exporter", () => {
     } finally {
       await rm(root, { recursive: true, force: true });
     }
+  });
+
+  it("parses canonical kind and legacy type/track_type + id/track_id, keeping primary visual shots only", () => {
+    expect(normalizeShotManifestTrack({ id: "o1", kind: "overlay", label: "Lower third" })).toEqual({
+      id: "o1",
+      kind: "overlay",
+      label: "Lower third",
+    });
+    expect(normalizeShotManifestTrack({ id: "v1", type: "video" })).toEqual({ id: "v1", kind: "video" });
+    expect(normalizeShotManifestTrack({ track_id: "a1", track_type: "audio" })).toEqual({ id: "a1", kind: "audio" });
+    expect(normalizeShotManifestTrack({ id: "bad", kind: "unknown" })).toBeNull();
+
+    const parsed = parseUnifiedShotManifest({
+      schema_version: "1.0",
+      source_tool: "dramake",
+      generated_at: "2026-12-25T00:00:00Z",
+      fps: 24,
+      aspect_ratio: "9:16",
+      tracks: [
+        { id: "v1", type: "video" },
+        { track_id: "a1", track_type: "audio" },
+        { id: "s1", kind: "subtitle" },
+        { id: "ov1", kind: "overlay", label: "CTA Badge" },
+      ],
+      shots: [
+        {
+          id: "shot-1",
+          source_uri: "file:///scene1.mp4",
+          source_in_s: 0,
+          source_out_s: 5,
+          timeline_in_s: 0,
+          timeline_out_s: 5,
+          speed: 1,
+          transition_in: "cut",
+          transition_out: "cut",
+        },
+        {
+          id: "bgm-track-item",
+          kind: "audio",
+          source_uri: "file:///bgm.mp3",
+          source_in_s: 0,
+          source_out_s: 5,
+          timeline_in_s: 0,
+          timeline_out_s: 5,
+        },
+        {
+          id: "badge-overlay",
+          track_kind: "overlay",
+          source_uri: "file:///cta.png",
+          source_in_s: 0,
+          source_out_s: 3,
+          timeline_in_s: 1,
+          timeline_out_s: 4,
+        },
+      ],
+    });
+
+    expect(parsed.tracks).toEqual([
+      { id: "v1", kind: "video" },
+      { id: "a1", kind: "audio" },
+      { id: "s1", kind: "subtitle" },
+      { id: "ov1", kind: "overlay", label: "CTA Badge" },
+    ]);
+    expect(parsed.shots).toHaveLength(1);
+    expect(parsed.shots[0].id).toBe("shot-1");
   });
 });

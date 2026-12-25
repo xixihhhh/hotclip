@@ -330,9 +330,9 @@ describe("executable MCP tools (pure & local)", () => {
       expect(parsed.manifest.fps).toBe(30);
       expect(parsed.manifest.aspect_ratio).toBe("9:16");
       expect(parsed.manifest.tracks).toEqual([
-        { id: "v1", type: "video" },
-        { id: "a1", type: "audio" },
-        { id: "s1", type: "subtitle" },
+        { id: "v1", kind: "video" },
+        { id: "a1", kind: "audio" },
+        { id: "s1", kind: "subtitle" },
       ]);
       expect(parsed.manifest.shots[0]).toMatchObject({
         id: "hook-01",

@@ -1,11 +1,28 @@
 /**
- * Cross-Repo Unified `shot-manifest.json` Exporter: converts HotClip highlights
- * (continuous or multi-piece jump-cut clips with optional subtitles) into the
- * portable v1.0 unified shot manifest consumed by downstream video/editing tools.
+ * Cross-Repo Unified `shot-manifest.json` Exporter & Parser (v1.0):
+ * converts HotClip highlights (continuous or multi-piece jump-cut clips with
+ * optional subtitles) into the portable v1.0 unified shot manifest consumed by
+ * downstream video/editing tools (Dramake, ClipForge, etc.).
+ *
+ * Contract invariants:
+ * - `tracks[]` emits canonical `{ id, kind: "video" | "audio" | "subtitle" | "overlay", ... }`
+ *   (no legacy `type` / `track_type` / `track_id` fields on output).
+ * - Parser stays backward-compatible with `kind ?? type ?? track_type` and `id ?? track_id`.
+ * - `shots[]` holds primary visual shots only.
  */
 import { mkdir, writeFile } from "fs/promises";
 import { dirname } from "path";
 import { withAtomicOutput } from "./atomic-output";
+
+export type ShotManifestTrackKind = "video" | "audio" | "subtitle" | "overlay";
+
+const VALID_TRACK_KINDS = new Set<ShotManifestTrackKind>(["video", "audio", "subtitle", "overlay"]);
+
+export interface UnifiedShotManifestTrack {
+  id: string;
+  kind: ShotManifestTrackKind;
+  label?: string;
+}
 
 export interface ShotManifestClipInput {
   id: string;
@@ -20,33 +37,170 @@ export interface ShotManifestClipInput {
   subtitles?: Array<{ startSec: number; endSec: number; text: string }>;
 }
 
+export interface UnifiedShotManifestShot {
+  id: string;
+  title?: string;
+  source_uri: string;
+  source_in_s: number;
+  source_out_s: number;
+  timeline_in_s: number;
+  timeline_out_s: number;
+  speed: number;
+  transition_in: string;
+  transition_out: string;
+  prompt?: string;
+  score?: number;
+  hook?: string;
+  subtitles?: Array<{ start_s: number; end_s: number; text: string }>;
+}
+
 export interface UnifiedShotManifest {
   schema_version: "1.0";
-  source_tool: "hotclip";
+  source_tool: "hotclip" | string;
   generated_at: string;
   fps: number;
   aspect_ratio: string;
-  tracks: Array<{ id: string; type: "video" | "audio" | "subtitle" }>;
-  shots: Array<{
-    id: string;
-    title?: string;
-    source_uri: string;
-    source_in_s: number;
-    source_out_s: number;
-    timeline_in_s: number;
-    timeline_out_s: number;
-    speed: number;
-    transition_in: string;
-    transition_out: string;
-    prompt?: string;
-    score?: number;
-    hook?: string;
-    subtitles?: Array<{ start_s: number; end_s: number; text: string }>;
-  }>;
+  tracks: UnifiedShotManifestTrack[];
+  /** Primary visual shots only (never audio-only, subtitle-only, or overlay items). */
+  shots: UnifiedShotManifestShot[];
 }
 
 function roundSec(value: number): number {
   return Number(Math.max(0, value).toFixed(3));
+}
+
+function isTrackKind(value: unknown): value is ShotManifestTrackKind {
+  return typeof value === "string" && VALID_TRACK_KINDS.has(value as ShotManifestTrackKind);
+}
+
+/**
+ * Normalize one track entry from canonical v1.0 (`{ id, kind }`) or legacy
+ * cross-repo schemas (`type` / `track_type`, `track_id`). Pure function.
+ */
+export function normalizeShotManifestTrack(raw: unknown): UnifiedShotManifestTrack | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const rawId = obj.id ?? obj.track_id;
+  const rawKind = obj.kind ?? obj.type ?? obj.track_type;
+  const id = typeof rawId === "string" ? rawId.trim() : "";
+  if (!id || !isTrackKind(rawKind)) return null;
+  const label = typeof obj.label === "string" && obj.label.trim() ? obj.label.trim() : undefined;
+  return {
+    id,
+    kind: rawKind,
+    ...(label ? { label } : {}),
+  };
+}
+
+/**
+ * Parse and normalize a v1.0 `shot-manifest.json` payload (JSON string or object).
+ * - Accepts canonical `tracks[].id` / `tracks[].kind` as well as legacy `track_id` / `type` / `track_type`.
+ * - Retains only primary visual shots in `shots[]` (filters out non-visual audio/subtitle/overlay items).
+ */
+export function parseUnifiedShotManifest(input: unknown): UnifiedShotManifest {
+  const data = typeof input === "string" ? (JSON.parse(input) as unknown) : input;
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("shot-manifest must be a JSON object");
+  }
+  const obj = data as Record<string, unknown>;
+  const version = String(obj.schema_version ?? "1.0");
+  if (version !== "1.0") {
+    throw new Error(`Unsupported shot-manifest schema_version: ${version}`);
+  }
+  const sourceTool = typeof obj.source_tool === "string" && obj.source_tool.trim()
+    ? obj.source_tool.trim()
+    : "hotclip";
+  const generatedAt = typeof obj.generated_at === "string" && obj.generated_at.trim()
+    ? obj.generated_at.trim()
+    : new Date().toISOString();
+  const fpsRaw = Number(obj.fps);
+  const fps = Number.isFinite(fpsRaw) && fpsRaw > 0 ? Number(fpsRaw.toFixed(3)) : 30;
+  const aspectRatio = typeof obj.aspect_ratio === "string" && obj.aspect_ratio.trim()
+    ? obj.aspect_ratio.trim()
+    : "9:16";
+
+  const rawTracks = Array.isArray(obj.tracks) ? obj.tracks : [];
+  const tracks = rawTracks
+    .map(normalizeShotManifestTrack)
+    .filter((t): t is UnifiedShotManifestTrack => t !== null);
+
+  const rawShots = Array.isArray(obj.shots) ? obj.shots : [];
+  const shots: UnifiedShotManifestShot[] = [];
+  for (const item of rawShots) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const s = item as Record<string, unknown>;
+    // shots[] holds primary visual shots only; skip explicit non-video entries.
+    const declaredKind = s.kind ?? s.track_kind ?? s.type;
+    if (declaredKind !== undefined && declaredKind !== "video") continue;
+
+    const id = typeof s.id === "string" ? s.id.trim() : "";
+    const sourceUri = typeof s.source_uri === "string" ? s.source_uri.trim() : "";
+    const sourceIn = Number(s.source_in_s);
+    const sourceOut = Number(s.source_out_s);
+    const timelineIn = Number(s.timeline_in_s);
+    const timelineOut = Number(s.timeline_out_s);
+    if (
+      !id ||
+      !sourceUri ||
+      !Number.isFinite(sourceIn) ||
+      !Number.isFinite(sourceOut) ||
+      sourceOut <= sourceIn ||
+      !Number.isFinite(timelineIn) ||
+      !Number.isFinite(timelineOut) ||
+      timelineOut <= timelineIn
+    ) {
+      continue;
+    }
+    const speedRaw = Number(s.speed);
+    const speed = Number.isFinite(speedRaw) && speedRaw > 0 ? speedRaw : 1;
+    const subtitles = Array.isArray(s.subtitles)
+      ? s.subtitles
+          .filter((sub): sub is Record<string, unknown> => Boolean(sub && typeof sub === "object"))
+          .map((sub) => {
+            const start = Number(sub.start_s);
+            const end = Number(sub.end_s);
+            const text = typeof sub.text === "string" ? sub.text.trim() : "";
+            return Number.isFinite(start) && Number.isFinite(end) && end > start && text
+              ? { start_s: roundSec(start), end_s: roundSec(end), text }
+              : null;
+          })
+          .filter((sub): sub is { start_s: number; end_s: number; text: string } => sub !== null)
+      : undefined;
+
+    shots.push({
+      id,
+      ...(typeof s.title === "string" ? { title: s.title } : {}),
+      source_uri: sourceUri,
+      source_in_s: roundSec(sourceIn),
+      source_out_s: roundSec(sourceOut),
+      timeline_in_s: roundSec(timelineIn),
+      timeline_out_s: roundSec(timelineOut),
+      speed,
+      transition_in: typeof s.transition_in === "string" && s.transition_in.trim() ? s.transition_in.trim() : "cut",
+      transition_out: typeof s.transition_out === "string" && s.transition_out.trim() ? s.transition_out.trim() : "cut",
+      ...(typeof s.prompt === "string" ? { prompt: s.prompt } : {}),
+      ...(typeof s.score === "number" && Number.isFinite(s.score) ? { score: s.score } : {}),
+      ...(typeof s.hook === "string" ? { hook: s.hook } : {}),
+      ...(subtitles && subtitles.length > 0 ? { subtitles } : {}),
+    });
+  }
+
+  return {
+    schema_version: "1.0",
+    source_tool: sourceTool,
+    generated_at: generatedAt,
+    fps,
+    aspect_ratio: aspectRatio,
+    tracks:
+      tracks.length > 0
+        ? tracks
+        : [
+            { id: "v1", kind: "video" },
+            { id: "a1", kind: "audio" },
+            { id: "s1", kind: "subtitle" },
+          ],
+    shots,
+  };
 }
 
 function formatSubtitlesForRange(
@@ -89,11 +243,11 @@ function formatSubtitlesForRange(
 
 /**
  * Build a cross-repo v1.0 `UnifiedShotManifest` from HotClip clip definitions.
- * Multi-segment clips expand into contiguous sequential shots on the output timeline.
+ * Multi-segment clips expand into contiguous sequential primary visual shots on the output timeline.
  */
 export function buildHotClipShotManifest(
   clips: ShotManifestClipInput[],
-  opts?: { fps?: number; aspectRatio?: string }
+  opts?: { fps?: number; aspectRatio?: string; tracks?: UnifiedShotManifestTrack[] }
 ): UnifiedShotManifest {
   const fps =
     opts?.fps !== undefined && Number.isFinite(opts.fps) && opts.fps > 0
@@ -162,17 +316,24 @@ export function buildHotClipShotManifest(
     }
   }
 
+  const normalizedCustomTracks = (opts?.tracks ?? [])
+    .map(normalizeShotManifestTrack)
+    .filter((t): t is UnifiedShotManifestTrack => t !== null);
+
   return {
     schema_version: "1.0",
     source_tool: "hotclip",
     generated_at: new Date().toISOString(),
     fps,
     aspect_ratio: aspectRatio,
-    tracks: [
-      { id: "v1", type: "video" },
-      { id: "a1", type: "audio" },
-      { id: "s1", type: "subtitle" },
-    ],
+    tracks:
+      normalizedCustomTracks.length > 0
+        ? normalizedCustomTracks
+        : [
+            { id: "v1", kind: "video" },
+            { id: "a1", kind: "audio" },
+            { id: "s1", kind: "subtitle" },
+          ],
     shots,
   };
 }
@@ -181,7 +342,7 @@ export function buildHotClipShotManifest(
 export async function writeHotClipShotManifest(
   outPath: string,
   clips: ShotManifestClipInput[],
-  opts?: { fps?: number; aspectRatio?: string }
+  opts?: { fps?: number; aspectRatio?: string; tracks?: UnifiedShotManifestTrack[] }
 ): Promise<UnifiedShotManifest> {
   const manifest = buildHotClipShotManifest(clips, opts);
   await mkdir(dirname(outPath), { recursive: true });

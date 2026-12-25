@@ -5,13 +5,27 @@
 import { resolve } from "path";
 import {
   buildHotClipShotManifest,
+  normalizeShotManifestTrack,
+  parseUnifiedShotManifest,
   writeHotClipShotManifest,
   type ShotManifestClipInput,
+  type ShotManifestTrackKind,
   type UnifiedShotManifest,
+  type UnifiedShotManifestTrack,
 } from "../core/shot-manifest";
 
-export { buildHotClipShotManifest, writeHotClipShotManifest };
-export type { ShotManifestClipInput, UnifiedShotManifest };
+export {
+  buildHotClipShotManifest,
+  normalizeShotManifestTrack,
+  parseUnifiedShotManifest,
+  writeHotClipShotManifest,
+};
+export type {
+  ShotManifestClipInput,
+  ShotManifestTrackKind,
+  UnifiedShotManifest,
+  UnifiedShotManifestTrack,
+};
 
 export const SHOT_MANIFEST_SCHEMA_VERSION = "1.0" as const;
 
