@@ -27,7 +27,7 @@ function readText(relPath) {
     return null;
   }
   checked.push(relPath);
-  return readFileSync(full, "utf8");
+  return readFileSync(full, "utf8").replace(/\r\n/g, "\n");
 }
 
 function readJson(relPath) {
