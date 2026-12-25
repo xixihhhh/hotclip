@@ -54,15 +54,15 @@
 
 > **[Hub](https://xixihhhh.github.io/)** · **HotClip (切片)** · **[Dramake (短剧导演)](https://github.com/xixihhhh/ai-short-drama-skill)** · **[ClipForge (带货工厂)](https://github.com/xixihhhh/clipforge)** —— 全部通过标准 `shot-manifest.json` v1.0（`tracks[].kind`）无缝互通。
 
-## ✨ v0.38.0 重大升级
+## ✨ v0.38.1 更新亮点
 
-- **全球本地 ASR 与默认体积缩小 84%**：默认 **SenseVoice** 升级为纯 int8 版（仅 **158 MiB**，较原 1.05 GB 缩小 84%），新增 **Parakeet TDT v3**（**466 MiB**，英语 + 25 种欧洲语言）与 **Whisper Large-v3-Turbo**（**538 MiB**，99 种语言），全程离线本地转写。
-- **YouTube 最多重播热力图（第 10 路信号）与小模型两两重排**：读取 YouTube 观众回放热力图与章节区间辅助定位爆点，并为本机小模型（`qwen3:8b` / `gemma4` / `llama3:8b`）自动开启 Listwise 对决重排，云端大模型零额外开销。
-- **硬件加速离屏字幕渲染器与 12 套动效字幕模板**：离屏 Chromium 字幕接入 **VideoToolbox / NVENC / QSV** 硬件 H.264 加速（透明兜底 `libx264`），新增 **12 套确定性 HTML/CSS/WAAPI 模板**（`bubble`、`hormozi-kinetic`、`news-lower-third`、`podcast-split-seam`、`minimal-glass`、`quote-card`、`headline-progress`、`step-counter`、`gaming-gg-pop`、`editorial-serif`、`neon-pulse`、`bilingual-cinema`）。
-- **FCPXML v1.10+ 专业导出、文本划删剪辑与竖屏直播直通**：一键导出标准 **FCPXML v1.10**（含画面变换、标记点与可编辑字幕轨）直通 **DaVinci Resolve / Final Cut Pro / Premiere Pro**；支持逐句稿直接划删做 VAD 守卫硬切；竖屏源素材自动走**竖屏直播直通**零开销保留原构图。
-- **离线手机框 `review.html`、12 工具 MCP 与创作者智能化**：生成零外部依赖的交互式手机框审片页（多平台安全区 + Agent 返修提示词）；MCP 扩展至 **12 工具**（新增 `export_fcpxml`、`export_review_page`，Release 自动打包 `hotclip-mcp-0.38.0.tgz` 并附 `.agents/plugins`）；上线 **创作者画像**、**免 Key 60 秒示例工程**、默认建草稿的 **Postiz / `social-auto-upload`** 发布桥接，并升级 **Electron 45.8.2**（Apple Silicon 需 macOS 13+）。
+- **大视频预览流背压加固**：合并社区贡献 PR #47（感谢 `@LucasLopes1122`），叠加 `settled` 取消竞态守卫、0 字节 / `HEAD` 请求保护与回归单测，彻底解决 4GB+ 长录播预览内存飙升与界面卡死问题。
+- **修复 Parakeet / Whisper 桌面端未注册**：修复 `parakeet-tdt-v3` 与 `whisper-turbo` 在桌面端转写注册表缺失导致静默回退成 SenseVoice 的问题，并补齐回归单测。
+- **桌面工作台核心能力全接通**：接通 **免 Key 60 秒示例工程**、**FCPXML v1.10** 与离线 **`review.html`** 导出开关、**YouTube Heatmap** sidecar 自动发现，以及工作台显式导入本地 **B站（`.xml`）/ 抖音（`.jsonl`）弹幕** 与秒级时间轴偏移校准。
+- **安全依赖清零（0 Critical / 0 High，生产依赖 0 告警）**：补齐 `pnpm-workspace.yaml`、升级 `vitest@5` 与 `tar@8` 并配置 `pnpm.overrides`，Dependabot 安全告警从 **107 → 2**，生产依赖零告警。
+- **跨仓契约、全端 Agent 插件与社区治理**：三仓统一 **`shot-manifest.json` v1.0**（`tracks[].kind`）向后兼容契约，补齐全端 Agent 插件清单与 MCP Registry 元数据，达成 **Community Health 100%** 并上线发布同步 CI 强校验。
 
-> 完整更新细节见 [v0.38.0 发布说明](docs/releases/v0.38.0.md)。
+> 完整更新细节见 [v0.38.1 发布说明](docs/releases/v0.38.1.md)（v0.38.0 大版本功能总览见 [v0.38.0 发布说明](docs/releases/v0.38.0.md)）。
 
 ## 工作台与成片效果
 
@@ -141,13 +141,13 @@
 
 ```bash
 # Claude Code 一行注册（直接拉取 GitHub Release 压缩包；发布至 npm 后可简写为 npx -y hotclip-mcp）
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.0/hotclip-mcp-0.38.0.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.1/hotclip-mcp-0.38.1.tgz
 
 # OpenAI Codex CLI 一行注册
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.0/hotclip-mcp-0.38.0.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.1/hotclip-mcp-0.38.1.tgz
 
 # 或直接通过 stdio 启动
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.0/hotclip-mcp-0.38.0.tgz
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.1/hotclip-mcp-0.38.1.tgz
 ```
 
 也可直接写入 MCP 客户端配置（`claude_desktop_config.json` / `.mcp.json` 等）：
@@ -157,7 +157,7 @@ npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.0/hotclip-mcp
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.38.0/hotclip-mcp-0.38.0.tgz"],
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.38.1/hotclip-mcp-0.38.1.tgz"],
       "env": {
         "HOTCLIP_LLM_BASE_URL": "http://localhost:11434/v1",
         "HOTCLIP_LLM_MODEL": "qwen3:8b"
@@ -239,7 +239,7 @@ HotClip 与另外两个同作者开源项目通过统一的 **`shot-manifest.jso
 - **播客主 / 访谈节目**：支持直接订阅 **播客 RSS** 或导入多人对谈视频——**多机位播客自动切镜**按 `S1`/`S2` 发言人自动切竖屏或双人分屏，纯音频自动合成波形 **Audiogram** 视频。
 - **带货与多账号矩阵团队（已授权）**：商品转化逻辑选段、**120+ 违禁词扫描**、**变形度评分**、一片多版差异化包装与分平台发布包一次齐套。
 - **知识区 UP 主 / 口播创作者**：自动去气口剪口头禅、逐句稿即点即改与热词词表、完整 SRT 导出，以及 **AI 风格克隆**保持系列栏目统一调性。
-- **AI Agent 与自动化管线**：一行接入 `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.0/hotclip-mcp-0.38.0.tgz`（发布至 npm 后为 `npx -y hotclip-mcp`），让 Claude Code、Codex 或自动化工作流全本地完成拉片、选段、克隆风格、导出 FCPXML / `review.html` 与出片。
+- **AI Agent 与自动化管线**：一行接入 `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.1/hotclip-mcp-0.38.1.tgz`（发布至 npm 后为 `npx -y hotclip-mcp`），让 Claude Code、Codex 或自动化工作流全本地完成拉片、选段、克隆风格、导出 FCPXML / `review.html` 与出片。
 
 ## 功能一览
 
@@ -340,14 +340,15 @@ pnpm cli doctor --download                                                      
 pnpm quality:eval                                                                 # 本地黄金集 CER/WER 与 recall@K
 ```
 
-- **零克隆 MCP**：`npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.0/hotclip-mcp-0.38.0.tgz`（发布至 npm 后为 `npx -y hotclip-mcp`；附 `.agents/plugins`、`.claude-plugin` 与 `.clawhub`）。
+- **零克隆 MCP**：`npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.1/hotclip-mcp-0.38.1.tgz`（发布至 npm 后为 `npx -y hotclip-mcp`；附 `.agents/plugins`、`.claude-plugin` 与 `.clawhub`）。
 - **本机视觉模型对比**：`HOTCLIP_VISION_MODELS=qwen3-vl:4b,qwen3.5:4b pnpm quality:eval:vision` 在同一组接触表上横向评测本机 Ollama 视觉模型。
 - **自带模型更自由**：默认免费本地模型，也可一键接 [Atlas Cloud](https://www.atlascloud.ai)、DeepSeek、百炼、GLM、Kimi、硅基流动、OpenRouter、OpenAI、fal.ai 或本机 Ollama 全离线运行。
 </details>
 
 ## 最近更新
 
-- **[v0.38.0](docs/releases/v0.38.0.md)**：全球本地 ASR（**158 MiB** 纯 int8 SenseVoice 体积缩小 84% + **Parakeet TDT v3** + **Whisper Turbo**）；YouTube 最多重播热力图（**Signal #10**）与紧凑小模型 Listwise 重排；硬件加速离屏字幕渲染器 + **12 套 HTML/CSS/WAAPI 动效模板**；**FCPXML v1.10** 专业后期导出；文本划删剪辑（VAD 守卫）与竖屏直播直通；离线手机框 **`review.html`** + **12 工具 MCP**（`export_fcpxml`、`export_review_page`）+ `.agents/plugins`；创作者画像、免 Key 60 秒示例工程、默认建草稿的 Postiz / `social-auto-upload` 桥接；升级 **Electron 45.8.2**（macOS 13+）、`electron-vite@6`、`sherpa-onnx-node@2.0.4`、`onnxruntime-node@1.31.1`、React 19.3.1 与 V8 沙箱稳定性修复。
+- **[v0.38.1](docs/releases/v0.38.1.md)**（2026-12-25）：大视频预览流背压加固（合并 PR #47 by `@LucasLopes1122` + `settled` 取消守卫与 0 字节/`HEAD` 保护，解决 4GB+ 长录播内存飙升卡死）；修复 **Parakeet TDT v3** 与 **Whisper Turbo** 桌面端未注册静默回退问题；桌面端接通免 Key 60 秒示例工程、**FCPXML v1.10** 与离线 **`review.html`** 导出开关、YouTube Heatmap 自动发现与本地 B站/抖音弹幕导入及偏移校准；安全依赖治理（`vitest@5`、`tar@8`、`pnpm.overrides`，Dependabot 107 → 2，0 Critical/High，生产依赖 0 告警）；三仓统一 `shot-manifest.json` v1.0（`tracks[].kind`）、全端 Agent 插件清单、Community Health 100% 与发布同步 CI 校验。
+- **[v0.38.0](docs/releases/v0.38.0.md)**（2026-12-18）：全球本地 ASR（**158 MiB** 纯 int8 SenseVoice 体积缩小 84% + **Parakeet TDT v3** + **Whisper Turbo**）；YouTube 最多重播热力图（**Signal #10**）与紧凑小模型 Listwise 重排；硬件加速离屏字幕渲染器 + **12 套 HTML/CSS/WAAPI 动效模板**；**FCPXML v1.10** 专业后期导出；文本划删剪辑（VAD 守卫）与竖屏直播直通；离线手机框 **`review.html`** + **12 工具 MCP**（`export_fcpxml`、`export_review_page`）+ `.agents/plugins`；创作者画像、免 Key 60 秒示例工程、默认建草稿的 Postiz / `social-auto-upload` 桥接；升级 **Electron 45.8.2**（macOS 13+）、`electron-vite@6`、`sherpa-onnx-node@2.0.4`、`onnxruntime-node@1.31.1`、React 19.3.1 与 V8 沙箱稳定性修复。
 - **[v0.37.0](docs/releases/v0.37.0.md)**：零克隆 10 工具 MCP Server（`npx -y hotclip-mcp`）+ `.clawhub` / `.claude-plugin`；全球链接 / 直播回放 / 播客 RSS 导入与直播聊天转弹幕热度；AI 风格克隆导出 `.hotclip.json`；多机位播客自动切镜（`S1`/`S2`）；统一 `shot-manifest.json` 跨仓库互通；英文优先文档与社区治理完善。
 - **[v0.36.0](docs/releases/v0.36.0.md)**（2026-11-30）：逐句稿新增「导出完整 SRT」与「复制 SRT」，保留最新修订稿与源时间码，不受搜索与说话人筛选影响。
 - **[v0.35.2](docs/releases/v0.35.2.md)**（2026-11-21）：全新专业剪辑工作区，分区呈现源监视器、输出取景、胶片时间线与检查器，支持浅深色与键盘操作。[工作台截图](docs/media/workspace-v0.35.2.webp)。

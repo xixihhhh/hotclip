@@ -10,7 +10,7 @@ body:
     id: version
     attributes:
       label: HotClip / hotclip-mcp Version
-      placeholder: "0.38.0"
+      placeholder: "0.38.1"
     validations:
       required: true
   - type: dropdown

@@ -1,9 +1,9 @@
 # hotclip-mcp
 
-Zero-clone local AI video clipping MCP server for [HotClip](https://github.com/xixihhhh/hotclip) (`v0.38.0`).
+Zero-clone local AI video clipping MCP server for [HotClip](https://github.com/xixihhhh/hotclip) (`v0.38.1`).
 Turn long videos, livestream replays, and podcasts into viral 9:16 vertical shorts, editable Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, offline phone-frame `review.html` pages, or cross-repo `shot-manifest.json` handoffs — 100% locally. Footage never leaves your machine.
 
-> 本地 AI 长视频切片 MCP Server（零克隆即用，通过 GitHub Release 压缩包直接运行 `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.0/hotclip-mcp-0.38.0.tgz`；待发布至 npm 后可简写为 `npx -y hotclip-mcp`），提供 12 个可组合工具：公网链接/播客下载、端侧转写、字幕与视觉证据检索、AI 爆点检测、一键出片、多段拼接、剪映草稿导出、FCPXML v1.10 专业后期导出、离线手机框 `review.html` 审片页、跨仓 `shot-manifest.json` 交接、反搬运变形度评分、平台表现反馈闭环。
+> 本地 AI 长视频切片 MCP Server（零克隆即用，通过 GitHub Release 压缩包直接运行 `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.1/hotclip-mcp-0.38.1.tgz`；待发布至 npm 后可简写为 `npx -y hotclip-mcp`），提供 12 个可组合工具：公网链接/播客下载、端侧转写、字幕与视觉证据检索、AI 爆点检测、一键出片、多段拼接、剪映草稿导出、FCPXML v1.10 专业后期导出、离线手机框 `review.html` 审片页、跨仓 `shot-manifest.json` 交接、反搬运变形度评分、平台表现反馈闭环。
 
 ## Quick Start (1-Line Install)
 
@@ -11,18 +11,18 @@ Turn long videos, livestream replays, and podcasts into viral 9:16 vertical shor
 
 ### Claude Code
 ```bash
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.0/hotclip-mcp-0.38.0.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.1/hotclip-mcp-0.38.1.tgz
 ```
 
 ### OpenAI Codex CLI
 ```bash
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.0/hotclip-mcp-0.38.0.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.1/hotclip-mcp-0.38.1.tgz
 ```
 
 ### Cursor (`~/.cursor/mcp.json`) / Claude Desktop (`claude_desktop_config.json`)
 Print a ready-to-paste config snippet:
 ```bash
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.0/hotclip-mcp-0.38.0.tgz --print-config
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.1/hotclip-mcp-0.38.1.tgz --print-config
 ```
 
 Or paste directly:
@@ -31,7 +31,7 @@ Or paste directly:
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.38.0/hotclip-mcp-0.38.0.tgz"],
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.38.1/hotclip-mcp-0.38.1.tgz"],
       "env": {
         "HOTCLIP_LLM_BASE_URL": "http://localhost:11434/v1",
         "HOTCLIP_LLM_MODEL": "qwen3:8b"
@@ -46,8 +46,8 @@ HotClip ships `.agents/plugins/marketplace.json`, `.claude-plugin/marketplace.js
 
 ## Environment Check
 ```bash
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.0/hotclip-mcp-0.38.0.tgz --doctor
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.0/hotclip-mcp-0.38.0.tgz --version
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.1/hotclip-mcp-0.38.1.tgz --doctor
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.1/hotclip-mcp-0.38.1.tgz --version
 ```
 
 ## 12 Composable MCP Tools
