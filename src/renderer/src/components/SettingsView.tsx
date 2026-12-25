@@ -27,11 +27,15 @@ import {
   LuLoaderCircle,
   LuMic,
   LuPalette,
+  LuPlus,
+  LuSend,
+  LuShieldCheck,
   LuTrendingDown,
   LuTriangleAlert,
   LuTrash2,
   LuTrophy,
   LuUpload,
+  LuUserRound,
 } from "react-icons/lu";
 import { useT, useLocaleStore } from "../i18n/store";
 import { LOCALE_LIST, REGISTRY } from "../i18n/messages";
@@ -45,10 +49,10 @@ import { Switch, SwitchRow } from "./ui";
 import { GlossaryModal } from "./GlossaryModal";
 import { BrandStyleModal } from "./BrandStyleModal";
 import { WatchFolderModal } from "./WatchFolderModal";
-import type { AsrEngineInfo, CaptionStyleChoice, DiagnosticsProgressEvent, DiagnosticsReport, ExportQuality, ModelsInfo, PerformanceEntry, PerformanceExperiment, PerformanceMatchSummary, PerformanceSummary } from "../../../shared/api-types";
+import type { AsrEngineInfo, CaptionStyleChoice, CreatorProfileInfo, DiagnosticsProgressEvent, DiagnosticsReport, ExportQuality, ModelsInfo, PerformanceEntry, PerformanceExperiment, PerformanceMatchSummary, PerformanceSummary, PublishBridgeConfig, PublishBridgeKind, PublishBridgePlatform, PublishBridgeTestResult } from "../../../shared/api-types";
 import { WEB_CAPTION_STYLE_IDS, WEB_CAPTION_TEMPLATES } from "../../../shared/caption-templates";
 
-type NavKey = "ai" | "asr" | "storage" | "diagnostics" | "performance" | "brand" | "glossary" | "watch" | "lang";
+type NavKey = "ai" | "asr" | "storage" | "diagnostics" | "performance" | "publish" | "creator" | "brand" | "glossary" | "watch" | "lang";
 
 const QUALITY_ORDER: ExportQuality[] = ["high", "standard", "compact"];
 const CAPTION_ORDER: CaptionStyleChoice[] = [
@@ -1121,6 +1125,498 @@ function DiagnosticsSection(): React.JSX.Element {
   );
 }
 
+const PUBLISH_ADAPTERS: Array<{ value: PublishBridgeKind; labelKey: string }> = [
+  { value: "webhook", labelKey: "adapterWebhook" },
+  { value: "social-auto-upload", labelKey: "adapterSocialAuto" },
+  { value: "postiz", labelKey: "adapterPostiz" },
+];
+
+const PUBLISH_PLATFORMS: PublishBridgePlatform[] = [
+  "bilibili",
+  "douyin",
+  "youtube",
+  "tiktok",
+  "xiaohongshu",
+  "channels",
+  "reels",
+];
+
+/** 发布桥接(严格默认草稿优先):配置 Webhook / social-auto-upload / Postiz。 */
+function PublishBridgeSection(): React.JSX.Element {
+  const t = useT("publishBridge");
+  const [form, setForm] = useState<PublishBridgeConfig>({
+    enabled: false,
+    kind: "webhook",
+    url: "",
+    apiKey: "",
+    integrationId: "",
+    platform: "bilibili",
+  });
+  const [testing, setTesting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [testResult, setTestResult] = useState<PublishBridgeTestResult | null>(null);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    void getApi()
+      .publishBridgeConfigGet()
+      .then((loaded) => setForm({ ...loaded, integrationId: loaded.integrationId ?? "" }))
+      .catch(() => {});
+  }, []);
+
+  const save = async (): Promise<void> => {
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const saved = await getApi().publishBridgeConfigSet(form);
+      setForm({ ...saved, integrationId: saved.integrationId ?? "" });
+      setNotice(t("saved"));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const test = async (): Promise<void> => {
+    setTesting(true);
+    setTestResult(null);
+    setError("");
+    try {
+      setTestResult(await getApi().publishBridgeTest(form));
+    } catch (e) {
+      setTestResult({ ok: false, message: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-panel-2 px-4 py-3.5">
+        <div className="flex items-center gap-2.5">
+          <LuSend aria-hidden="true" className="h-4 w-4 text-ember" />
+          <h3 className="text-[13.5px] font-bold">{t("title")}</h3>
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-300">
+            <LuShieldCheck aria-hidden="true" className="h-3 w-3" />
+            {t("draftBadge")}
+          </span>
+        </div>
+        <label className="inline-flex items-center gap-2 text-[12px] font-semibold text-fg">
+          <span>{t("enable")}</span>
+          <Switch on={form.enabled} onToggle={() => setForm((prev) => ({ ...prev, enabled: !prev.enabled }))} />
+        </label>
+      </div>
+
+      <div className="space-y-4 rounded-xl border border-line bg-panel-2/60 p-4">
+        <div>
+          <span className="text-[11px] font-semibold text-mut">{t("adapter")}</span>
+          <div className="mt-1.5 grid grid-cols-3 gap-2">
+            {PUBLISH_ADAPTERS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => {
+                  setForm((prev) => ({ ...prev, kind: opt.value }));
+                  setTestResult(null);
+                }}
+                className={`rounded-lg border px-3 py-2 text-[12px] font-semibold transition-colors ${
+                  form.kind === opt.value
+                    ? "border-ember/60 bg-ember/10 text-fg"
+                    : "border-line text-mut hover:border-mut hover:text-fg"
+                }`}
+              >
+                {t(opt.labelKey)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <label className="block">
+          <span className="text-[11px] font-semibold text-mut">{t("url")}</span>
+          <input
+            value={form.url}
+            onChange={(e) => {
+              setForm((prev) => ({ ...prev, url: e.target.value }));
+              setTestResult(null);
+            }}
+            placeholder={form.kind === "postiz" ? t("urlPostizPlaceholder") : t("urlWebhookPlaceholder")}
+            className={inputCls}
+          />
+        </label>
+
+        <label className="block">
+          <span className="text-[11px] font-semibold text-mut">{t("apiKey")}</span>
+          <input
+            type="password"
+            value={form.apiKey}
+            onChange={(e) => {
+              setForm((prev) => ({ ...prev, apiKey: e.target.value }));
+              setTestResult(null);
+            }}
+            placeholder={t("apiKeyPlaceholder")}
+            className={inputCls}
+          />
+        </label>
+
+        {form.kind === "postiz" && (
+          <label className="block">
+            <span className="text-[11px] font-semibold text-mut">{t("integrationId")}</span>
+            <input
+              value={form.integrationId ?? ""}
+              onChange={(e) => setForm((prev) => ({ ...prev, integrationId: e.target.value }))}
+              placeholder={t("integrationIdPlaceholder")}
+              className={inputCls}
+            />
+          </label>
+        )}
+
+        <div>
+          <span className="text-[11px] font-semibold text-mut">{t("platform")}</span>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {PUBLISH_PLATFORMS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setForm((prev) => ({ ...prev, platform: p }))}
+                className={`rounded-full border px-3 py-1 text-[11.5px] font-semibold transition-colors ${
+                  form.platform === p
+                    ? "border-ember/60 bg-ember/10 text-fg"
+                    : "border-line text-mut hover:border-mut hover:text-fg"
+                }`}
+              >
+                {t(`platform_${p}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <button
+            type="button"
+            disabled={testing || !form.url.trim()}
+            onClick={() => void test()}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line px-3.5 py-1.5 text-[12px] font-semibold text-fg transition-colors hover:border-mut disabled:opacity-40"
+          >
+            {testing && <LuLoaderCircle aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />}
+            {testing ? t("testing") : t("test")}
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void save()}
+            className="btn-flame inline-flex min-h-9 items-center gap-1.5 rounded-lg px-4 py-1.5 text-[12px] font-bold text-white disabled:opacity-40"
+          >
+            {saving && <LuLoaderCircle aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />}
+            {saving ? t("saving") : t("save")}
+          </button>
+        </div>
+
+        {testResult && (
+          <p
+            role="status"
+            className={`flex items-start gap-2 rounded-lg px-3 py-2 text-[11.5px] ${
+              testResult.ok ? "bg-emerald-500/10 text-emerald-300" : "bg-red-500/10 text-red-300"
+            }`}
+          >
+            {testResult.ok ? (
+              <LuCircleCheck aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <LuTriangleAlert aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            )}
+            <span className="break-all">{testResult.message}</span>
+          </p>
+        )}
+        {notice && (
+          <p aria-live="polite" className="flex items-center gap-1.5 text-[11.5px] text-emerald-300">
+            <LuCircleCheck aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+            {notice}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-[11.5px] break-all text-red-300">
+            {error}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const HOOK_STYLE_OPTIONS = [
+  { id: "contrarian-claim", labelKey: "hook_contrarian" },
+  { id: "question-hook", labelKey: "hook_question" },
+  { id: "number-payoff", labelKey: "hook_number" },
+  { id: "cold-open-conflict", labelKey: "hook_conflict" },
+  { id: "reveal-secret", labelKey: "hook_reveal" },
+] as const;
+
+function splitCsv(raw: string): string[] {
+  return raw
+    .split(/[,，、\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/** 创作者风格档案:新建 / 切换 / 编辑 / 删除频道画像,检测与导出自动应用。 */
+function CreatorProfileSection(): React.JSX.Element {
+  const t = useT("creatorProfile");
+  const { prefs, setPref } = useRenderPrefs();
+  const [profiles, setProfiles] = useState<CreatorProfileInfo[]>([]);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [channelName, setChannelName] = useState("");
+  const [entitiesText, setEntitiesText] = useState("");
+  const [catchphrasesText, setCatchphrasesText] = useState("");
+  const [themesText, setThemesText] = useState("");
+  const [hookStyles, setHookStyles] = useState<string[]>([]);
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  const loadForm = useCallback((p: CreatorProfileInfo | null): void => {
+    setEditingId(p?.channelId ?? null);
+    setChannelName(p?.channelName ?? "");
+    setEntitiesText(p ? p.entities.map((e) => e.name).join(", ") : "");
+    setCatchphrasesText(p ? p.catchphrases.join(", ") : "");
+    setThemesText(p ? p.seriesThemes.join(", ") : "");
+    setHookStyles(p ? [...p.preferredHookStyles] : []);
+    setNotes(p?.notes ?? "");
+    setNotice("");
+    setError("");
+  }, []);
+
+  const refresh = useCallback(async (selectId?: string): Promise<void> => {
+    try {
+      const list = await getApi().creatorProfilesList();
+      setProfiles(list);
+      const targetId = selectId ?? prefs.creatorProfileId;
+      const found = targetId ? list.find((p) => p.channelId === targetId) ?? null : null;
+      if (found) loadForm(found);
+    } catch {
+      setProfiles([]);
+    }
+  }, [loadForm, prefs.creatorProfileId]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const toggleHook = (id: string): void => {
+    setHookStyles((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const save = async (): Promise<void> => {
+    const cleanName = channelName.trim();
+    if (!cleanName) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const channelId = editingId || cleanName;
+      const saved = await getApi().creatorProfilesSave({
+        channelId,
+        channelName: cleanName,
+        entities: splitCsv(entitiesText),
+        catchphrases: splitCsv(catchphrasesText),
+        seriesThemes: splitCsv(themesText),
+        preferredHookStyles: hookStyles,
+        notes: notes.trim() || undefined,
+      });
+      setPref({ creatorProfileId: saved.channelId });
+      await refresh(saved.channelId);
+      setNotice(t("saved"));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async (channelId: string): Promise<void> => {
+    await getApi().creatorProfilesDelete(channelId);
+    if (prefs.creatorProfileId === channelId) setPref({ creatorProfileId: "" });
+    if (editingId === channelId) loadForm(null);
+    const list = await getApi().creatorProfilesList().catch(() => []);
+    setProfiles(list);
+  };
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-[13.5px] font-bold">
+          <LuUserRound aria-hidden="true" className="h-4 w-4 text-ember" />
+          {t("title")}
+        </h3>
+        <div className="flex items-center gap-2">
+          {prefs.creatorProfileId && (
+            <button
+              type="button"
+              onClick={() => setPref({ creatorProfileId: "" })}
+              className="rounded-lg border border-line px-2.5 py-1 text-[11.5px] font-semibold text-mut transition-colors hover:border-mut hover:text-fg"
+            >
+              {t("disableProfile")}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => loadForm(null)}
+            className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-[11.5px] font-semibold text-fg transition-colors hover:border-ember/50"
+          >
+            <LuPlus aria-hidden="true" className="h-3.5 w-3.5" />
+            {t("newProfile")}
+          </button>
+        </div>
+      </div>
+
+      {profiles.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-line px-4 py-5 text-center text-[12px] text-mut">
+          {t("empty")}
+        </div>
+      ) : (
+        <ul className="space-y-2">
+          {profiles.map((p) => {
+            const active = prefs.creatorProfileId === p.channelId;
+            return (
+              <li
+                key={p.channelId}
+                className={`flex items-center gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
+                  active ? "border-ember/60 bg-ember/10" : "border-line bg-panel-2 hover:border-mut"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPref({ creatorProfileId: p.channelId });
+                    loadForm(p);
+                  }}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="truncate text-[12.5px] font-bold text-fg">{p.channelName}</span>
+                    {active && (
+                      <span className="shrink-0 rounded-full bg-ember/15 px-2 py-0.5 text-[10px] font-semibold text-ember">
+                        {t("activeBadge")}
+                      </span>
+                    )}
+                  </div>
+                  {(p.catchphrases.length > 0 || p.entities.length > 0) && (
+                    <p className="mt-0.5 truncate text-[11px] text-mut">
+                      {[...p.entities.slice(0, 3).map((e) => e.name), ...p.catchphrases.slice(0, 3)].join(" · ")}
+                    </p>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  aria-label={t("delete")}
+                  title={t("delete")}
+                  onClick={() => void remove(p.channelId)}
+                  className="shrink-0 rounded-lg border border-line p-1.5 text-mut transition-colors hover:border-red-500/50 hover:text-red-300"
+                >
+                  <LuTrash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <div className="space-y-3 rounded-xl border border-line bg-panel-2/60 p-4">
+        <label className="block">
+          <span className="text-[11px] font-semibold text-mut">{t("channelName")}</span>
+          <input
+            value={channelName}
+            onChange={(e) => setChannelName(e.target.value)}
+            placeholder={t("channelNamePlaceholder")}
+            className={inputCls}
+          />
+        </label>
+        <label className="block">
+          <span className="text-[11px] font-semibold text-mut">{t("entities")}</span>
+          <input
+            value={entitiesText}
+            onChange={(e) => setEntitiesText(e.target.value)}
+            placeholder={t("entitiesPlaceholder")}
+            className={inputCls}
+          />
+        </label>
+        <label className="block">
+          <span className="text-[11px] font-semibold text-mut">{t("catchphrases")}</span>
+          <input
+            value={catchphrasesText}
+            onChange={(e) => setCatchphrasesText(e.target.value)}
+            placeholder={t("catchphrasesPlaceholder")}
+            className={inputCls}
+          />
+        </label>
+        <label className="block">
+          <span className="text-[11px] font-semibold text-mut">{t("seriesThemes")}</span>
+          <input
+            value={themesText}
+            onChange={(e) => setThemesText(e.target.value)}
+            placeholder={t("seriesThemesPlaceholder")}
+            className={inputCls}
+          />
+        </label>
+        <div>
+          <span className="text-[11px] font-semibold text-mut">{t("hookStyles")}</span>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {HOOK_STYLE_OPTIONS.map((opt) => {
+              const on = hookStyles.includes(opt.id);
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => toggleHook(opt.id)}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    on ? "border-ember/60 bg-ember/10 text-fg" : "border-line text-mut hover:border-mut hover:text-fg"
+                  }`}
+                >
+                  {t(opt.labelKey)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <label className="block">
+          <span className="text-[11px] font-semibold text-mut">{t("notes")}</span>
+          <input
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder={t("notesPlaceholder")}
+            className={inputCls}
+          />
+        </label>
+
+        <div className="flex items-center gap-3 pt-1">
+          <button
+            type="button"
+            disabled={saving || !channelName.trim()}
+            onClick={() => void save()}
+            className="btn-flame inline-flex min-h-9 items-center gap-1.5 rounded-lg px-4 py-1.5 text-[12px] font-bold text-white disabled:opacity-40"
+          >
+            {saving && <LuLoaderCircle aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />}
+            {saving ? t("saving") : t("save")}
+          </button>
+          {notice && (
+            <span aria-live="polite" className="flex items-center gap-1 text-[11.5px] text-emerald-300">
+              <LuCircleCheck aria-hidden="true" className="h-3.5 w-3.5" />
+              {notice}
+            </span>
+          )}
+        </div>
+        {error && (
+          <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-[11.5px] break-all text-red-300">
+            {error}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function SettingsView(): React.JSX.Element {
   const t = useT("workbench");
   const tb = useT("brand");
@@ -1139,6 +1635,8 @@ export function SettingsView(): React.JSX.Element {
     { key: "storage", label: t("navStorage"), Icon: LuHardDrive },
     { key: "diagnostics", label: t("navDiagnostics"), Icon: LuGauge },
     { key: "performance", label: t("navPerformance"), Icon: LuChartNoAxesCombined },
+    { key: "publish", label: t("navPublish"), Icon: LuSend },
+    { key: "creator", label: t("navCreator"), Icon: LuUserRound },
     { key: "brand", label: t("navBrand"), Icon: LuPalette },
     { key: "glossary", label: t("navGlossary"), Icon: LuBookOpen },
     { key: "watch", label: t("navWatch"), Icon: LuFolderSearch },
@@ -1187,6 +1685,8 @@ export function SettingsView(): React.JSX.Element {
           {nav === "storage" && <StorageSection />}
           {nav === "diagnostics" && <DiagnosticsSection />}
           {nav === "performance" && <PerformanceSection />}
+          {nav === "publish" && <PublishBridgeSection />}
+          {nav === "creator" && <CreatorProfileSection />}
           {nav === "brand" && entry(tb("desc"), tb("title"), () => setShowBrand(true))}
           {nav === "glossary" && entry(tg("desc"), tg("title"), () => setShowGlossary(true))}
           {nav === "watch" && entry(twatch("desc"), twatch("title"), () => setShowWatch(true))}

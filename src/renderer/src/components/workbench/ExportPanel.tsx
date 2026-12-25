@@ -4,7 +4,7 @@
  */
 import { EpisodeRecipes } from "../EpisodeRecipes";
 import { useEffect, useRef, useState } from "react";
-import { LuX, LuPalette, LuTrash2, LuLoaderCircle, LuRectangleVertical, LuScissors, LuAudioLines, LuCaptions, LuUpload, LuPackage, LuLayers } from "react-icons/lu";
+import { LuX, LuPalette, LuTrash2, LuLoaderCircle, LuRectangleVertical, LuScissors, LuAudioLines, LuCaptions, LuUpload, LuPackage, LuLayers, LuSend } from "react-icons/lu";
 import { useT, useLocaleStore } from "../../i18n/store";
 import { getApi } from "../../api/provider";
 import { useRenderPrefs } from "../../stores/render-prefs-store";
@@ -12,7 +12,7 @@ import { useLlmStore } from "../../stores/llm-store";
 import { useSchemes, BUILTIN_SCHEMES, matchesScheme } from "../../stores/scheme-store";
 import { PLATFORM_SPECS } from "../../../../shared/platform-specs";
 import { ModalShell, Segmented, SwitchRow } from "../ui";
-import type { CaptionStyleChoice } from "../../../../shared/api-types";
+import type { CaptionStyleChoice, PublishBridgeConfig } from "../../../../shared/api-types";
 import { WEB_CAPTION_STYLE_IDS, WEB_CAPTION_TEMPLATES } from "../../../../shared/caption-templates";
 
 const CAPTION_ORDER: CaptionStyleChoice[] = [
@@ -66,12 +66,21 @@ export function ExportPanel({
   const t = useT("workbench");
   const th = useT("highlights");
   const ts = useT("settings");
+  const tp = useT("publishBridge");
   const lang = useLocaleStore((s) => s.locale);
   const { config } = useLlmStore();
   const { prefs, setPref } = useRenderPrefs();
   const { userSchemes, saveCurrent, remove } = useSchemes();
   const [schemeName, setSchemeName] = useState("");
   const [bgmBusy, setBgmBusy] = useState(false);
+  const [bridge, setBridge] = useState<PublishBridgeConfig | null>(null);
+
+  useEffect(() => {
+    void getApi()
+      .publishBridgeConfigGet()
+      .then(setBridge)
+      .catch(() => {});
+  }, []);
 
   const [panel, setPanel] = useState<Panel>("groupPicture");
   const consoleRef = useRef<HTMLElement>(null);
@@ -339,6 +348,12 @@ export function ExportPanel({
                     </button>
                   );
                 })}
+              </div>
+            )}
+            {bridge?.enabled && bridge.url.trim() && (
+              <div className="mt-2 flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[11.5px] font-semibold text-emerald-300">
+                <LuSend aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                <span>{t("publishBridgeReady", { platform: tp(`platform_${bridge.platform}`) })}</span>
               </div>
             )}
           </Group>

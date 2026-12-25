@@ -10,11 +10,14 @@ import {
   publishClip,
   publishToPostiz,
   publishToWebhookBridge,
+  pushDraftViaBridge,
   syncPostizAnalyticsToMemory,
+  testPublishBridgeConnection,
   validateBridgeUrl,
   validatePublishRequest,
   type PublishFetchFn,
 } from "../publish-bridge";
+import { readPublishBridgeConfig, writePublishBridgeConfig } from "../app-settings";
 import { loadPerformanceMemory } from "../performance-memory";
 
 function mockFetch(
@@ -305,5 +308,78 @@ describe("Generic Webhook & social-auto-upload local bridge", () => {
         fn
       )
     ).rejects.toThrow(/502.*bridge offline/);
+  });
+});
+
+describe("Desktop IPC bridge helpers: strict draft:true lock, connection test & settings persistence", () => {
+  it("forces draft: true even if a caller attempts to pass draft: false at runtime", async () => {
+    const { fn, calls } = mockFetch(() => ({ status: 200, body: { id: "bili_draft_01" } }));
+    const res = await pushDraftViaBridge(
+      {
+        enabled: true,
+        kind: "webhook",
+        url: "http://127.0.0.1:5409/api/upload",
+        apiKey: "tok_abc",
+        platform: "bilibili",
+      },
+      {
+        title: "B站高能切片",
+        videoPath: "/out/01.mp4",
+        // 模拟运行时恶意/误传 draft: false,主进程封装必须强制覆写为 draft: true
+        ...({ draft: false } as unknown as { draft: true }),
+      },
+      fn
+    );
+
+    expect(res.draft).toBe(true);
+    expect(res.platform).toBe("bilibili");
+    expect(res.remoteId).toBe("bili_draft_01");
+    const sent = JSON.parse(String(calls[0].init?.body)) as { draft: boolean; status: string };
+    expect(sent.draft).toBe(true);
+    expect(sent.status).toBe("draft");
+  });
+
+  it("tests Webhook (accepts 200 and 405 HEAD) and Postiz (GET /public/v1/posts) read-only without mutating", async () => {
+    const { fn: head405, calls: headCalls } = mockFetch(() => ({ ok: false, status: 405, body: "Method Not Allowed" }));
+    const webhookRes = await testPublishBridgeConnection(
+      { enabled: true, kind: "webhook", url: "http://127.0.0.1:5409/api/upload", apiKey: "sec", platform: "douyin" },
+      head405
+    );
+    expect(webhookRes.ok).toBe(true);
+    expect(headCalls[0].init?.method).toBe("HEAD");
+
+    const { fn: postiz401 } = mockFetch(() => ({ ok: false, status: 401, body: "Unauthorized" }));
+    const authFail = await testPublishBridgeConnection(
+      { enabled: true, kind: "postiz", url: "https://api.postiz.com", apiKey: "bad_key", platform: "youtube" },
+      postiz401
+    );
+    expect(authFail.ok).toBe(false);
+    expect(authFail.status).toBe(401);
+
+    const invalidUrl = await testPublishBridgeConnection({
+      enabled: true,
+      kind: "webhook",
+      url: "file:///etc/passwd",
+      apiKey: "",
+      platform: "tiktok",
+    });
+    expect(invalidUrl.ok).toBe(false);
+  });
+
+  it("persists PublishBridgeConfig cleanly in app settings without losing other fields", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "hotclip-bridge-settings-"));
+    try {
+      const saved = writePublishBridgeConfig(dir, {
+        enabled: true,
+        kind: "social-auto-upload",
+        url: "http://127.0.0.1:5409/api/upload",
+        apiKey: "tok_secret",
+        platform: "bilibili",
+      });
+      expect(saved.enabled).toBe(true);
+      expect(readPublishBridgeConfig(dir)).toEqual(saved);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

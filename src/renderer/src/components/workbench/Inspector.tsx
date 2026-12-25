@@ -4,7 +4,7 @@
  *  - 检测参数:品类/时长档/商品词/点题/多人对谈/参考爆款,改动只标脏,
  *    「重新检测」按钮是唯一会重跑 AI 的东西(废除静默重跑)
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   LuChevronLeft,
   LuChevronRight,
@@ -29,7 +29,7 @@ import { clipDurationSec, isStitched } from "../../../../shared/pieces";
 import { summarizeTimingQuality, wordsForClip } from "../../../../shared/transcript-quality";
 import { SectionLabel, Segmented, SwitchRow } from "../ui";
 import { DetectionLimits } from "../DetectionLimits";
-import type { HighlightCandidate, Transcript } from "../../../../shared/api-types";
+import type { CreatorProfileInfo, HighlightCandidate, Transcript } from "../../../../shared/api-types";
 
 function formatClock(totalSeconds: number): string {
   const s = Math.floor(totalSeconds);
@@ -305,6 +305,14 @@ function ParamsTab({ onRedetect }: { onRedetect: () => void }): React.JSX.Elemen
   const lang = useLocaleStore((s) => s.locale);
   const { prefs, setPref } = useRenderPrefs();
   const { diarize, setDiarize, referencePath, setReferencePath, paramsDirty, markParamsDirty, detecting } = useSession();
+  const [creatorProfiles, setCreatorProfiles] = useState<CreatorProfileInfo[]>([]);
+
+  useEffect(() => {
+    void getApi()
+      .creatorProfilesList()
+      .then(setCreatorProfiles)
+      .catch(() => setCreatorProfiles([]));
+  }, []);
 
   const dirty = (): void => markParamsDirty(true);
 
@@ -359,6 +367,25 @@ function ParamsTab({ onRedetect }: { onRedetect: () => void }): React.JSX.Elemen
             className="w-full rounded-lg border border-line bg-panel-2 px-2.5 py-1.5 text-[11.5px] outline-none focus:border-ember/60"
           />
         )}
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <SectionLabel>{t("paramCreatorProfile")}</SectionLabel>
+        <select
+          value={creatorProfiles.some((p) => p.channelId === prefs.creatorProfileId) ? prefs.creatorProfileId : ""}
+          onChange={(e) => {
+            setPref({ creatorProfileId: e.target.value });
+            dirty();
+          }}
+          className="w-full rounded-lg border border-line bg-panel-2 px-2.5 py-1.5 text-[12px] outline-none focus:border-ember/60"
+        >
+          <option value="">{t("creatorProfileNone")}</option>
+          {creatorProfiles.map((p) => (
+            <option key={p.channelId} value={p.channelId}>
+              {p.channelName}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="flex flex-col gap-1.5">

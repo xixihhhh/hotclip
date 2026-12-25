@@ -23,6 +23,8 @@ import type {
   AutomationTask,
   ProjectOpenResult,
   ProjectSummary,
+  PublishBridgeConfig,
+  CreatorProfileInfo,
 } from "../../../shared/api-types";
 import { applyGlossaryToTranscript, sanitizeGlossary } from "../../../shared/glossary";
 import { parseSubtitleTranscript } from "../../../shared/subtitle-import";
@@ -155,8 +157,46 @@ function mockPerformanceSummary(): PerformanceSummary {
     },
   };
 }
-// 浏览器预览的词表持久化:localStorage 模拟主进程的 glossary.json
+// 浏览器预览的词表/桥接/创作者档案持久化:localStorage 模拟主进程存储
 const GLOSSARY_LS_KEY = "hotclip-glossary";
+const BRIDGE_LS_KEY = "hotclip-publish-bridge";
+const CREATOR_LS_KEY = "hotclip-creator-profiles";
+
+const MOCK_DEFAULT_BRIDGE: PublishBridgeConfig = {
+  enabled: false,
+  kind: "webhook",
+  url: "",
+  apiKey: "",
+  integrationId: "",
+  platform: "bilibili",
+};
+
+function mockBridgeLoad(): PublishBridgeConfig {
+  try {
+    const raw = JSON.parse(localStorage.getItem(BRIDGE_LS_KEY) ?? "null") as Partial<PublishBridgeConfig> | null;
+    if (!raw || typeof raw !== "object") return { ...MOCK_DEFAULT_BRIDGE };
+    return {
+      enabled: raw.enabled === true,
+      kind: raw.kind === "postiz" || raw.kind === "social-auto-upload" ? raw.kind : "webhook",
+      url: typeof raw.url === "string" ? raw.url.trim() : "",
+      apiKey: typeof raw.apiKey === "string" ? raw.apiKey.trim() : "",
+      ...(typeof raw.integrationId === "string" && raw.integrationId.trim() ? { integrationId: raw.integrationId.trim() } : {}),
+      platform: raw.platform ?? "bilibili",
+    };
+  } catch {
+    return { ...MOCK_DEFAULT_BRIDGE };
+  }
+}
+
+function mockCreatorsLoad(): CreatorProfileInfo[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CREATOR_LS_KEY) ?? "[]");
+    return Array.isArray(raw) ? (raw as CreatorProfileInfo[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 function mockGlossaryLoad(): GlossaryEntry[] {
   try {
     return sanitizeGlossary(JSON.parse(localStorage.getItem(GLOSSARY_LS_KEY) ?? "[]"));
@@ -697,6 +737,75 @@ const browserMock: HotClipApi = {
   },
   async glossarySet(entries) {
     localStorage.setItem(GLOSSARY_LS_KEY, JSON.stringify(sanitizeGlossary(entries)));
+  },
+  async publishBridgeConfigGet() {
+    await sleep(60);
+    return mockBridgeLoad();
+  },
+  async publishBridgeConfigSet(config) {
+    const next: PublishBridgeConfig = {
+      enabled: config.enabled === true,
+      kind: config.kind === "postiz" || config.kind === "social-auto-upload" ? config.kind : "webhook",
+      url: (config.url ?? "").trim(),
+      apiKey: (config.apiKey ?? "").trim(),
+      ...(config.integrationId?.trim() ? { integrationId: config.integrationId.trim() } : {}),
+      platform: config.platform ?? "bilibili",
+    };
+    localStorage.setItem(BRIDGE_LS_KEY, JSON.stringify(next));
+    return next;
+  },
+  async publishBridgeTest(config) {
+    await sleep(260);
+    const active = config ?? mockBridgeLoad();
+    if (!active.url.trim() || !/^https?:\/\//i.test(active.url.trim())) {
+      return { ok: false, message: "请输入有效的 http:// 或 https:// 地址" };
+    }
+    if (active.kind === "postiz" && !active.apiKey.trim()) {
+      return { ok: false, message: "Postiz 模式需要填写 API Key" };
+    }
+    return { ok: true, status: 200, message: "连接正常（草稿模式已就绪）" };
+  },
+  async publishBridgePush(input, config) {
+    await sleep(320);
+    const active = config ?? mockBridgeLoad();
+    if (!active.url.trim()) throw new Error("请先在设置页配置发布桥接地址");
+    return {
+      ok: true,
+      adapter: active.kind,
+      platform: input.platform ?? active.platform,
+      draft: true,
+      status: "draft",
+      remoteId: `draft_${Date.now().toString(36)}`,
+      ...(input.contentId ? { contentId: input.contentId } : {}),
+    };
+  },
+  async creatorProfilesList() {
+    await sleep(60);
+    return mockCreatorsLoad().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  },
+  async creatorProfilesSave(input) {
+    const channelId = input.channelId.trim();
+    if (!channelId) throw new Error("creator profile requires a non-empty channelId");
+    const list = mockCreatorsLoad().filter((item) => item.channelId !== channelId);
+    const saved: CreatorProfileInfo = {
+      version: 1,
+      channelId,
+      channelName: (input.channelName ?? channelId).trim() || channelId,
+      entities: (input.entities ?? []).map((item) => (typeof item === "string" ? { name: item.trim() } : item)).filter((e) => e.name),
+      catchphrases: (input.catchphrases ?? []).map((s) => s.trim()).filter(Boolean),
+      seriesThemes: (input.seriesThemes ?? []).map((s) => s.trim()).filter(Boolean),
+      preferredHookStyles: (input.preferredHookStyles ?? []).map((s) => s.trim()).filter(Boolean),
+      ...(input.notes?.trim() ? { notes: input.notes.trim() } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+    localStorage.setItem(CREATOR_LS_KEY, JSON.stringify([saved, ...list]));
+    return saved;
+  },
+  async creatorProfilesDelete(channelId) {
+    const list = mockCreatorsLoad();
+    const next = list.filter((item) => item.channelId !== channelId);
+    localStorage.setItem(CREATOR_LS_KEY, JSON.stringify(next));
+    return next.length !== list.length;
   },
   openUrl(url) {
     window.open(url, "_blank", "noreferrer");

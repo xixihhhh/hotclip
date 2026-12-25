@@ -13,10 +13,12 @@ import {
   listCreatorProfiles,
   loadCreatorProfile,
   mergeCreatorProfile,
+  mergeCreatorProfileKeywords,
   normalizeCreatorProfile,
   saveCreatorProfile,
   type CreatorProfile,
 } from "../creator-profile";
+import { highlightSystemPrompt } from "../highlight/prompt";
 import type { HighlightCandidate } from "../../shared/api-types";
 
 let tempDir: string | undefined;
@@ -248,5 +250,41 @@ describe("computeCreatorProfileBoost & applyCreatorProfileBoost", () => {
     expect(out[0].reason).toContain("channel profile boost +");
     expect(out[1].score).toBe(80); // signal candidate skipped
     expect(out[2].score).toBe(80); // no match
+  });
+
+  it("merges matched catchphrases and entities into export keywords without hallucinating absent terms", () => {
+    const merged = mergeCreatorProfileKeywords(
+      ["已有关键词"],
+      "今天 Maya 现场聊 AI 指标，一定要 ship it live！",
+      profile
+    );
+    expect(merged).toEqual(["已有关键词", "ship it live", "Maya", "AI"]);
+
+    // 片段里没有出现任何档案词时保持原样,绝不幻觉注入
+    const untouched = mergeCreatorProfileKeywords(["原词"], "Please wait a second.", profile);
+    expect(untouched).toEqual(["原词"]);
+  });
+
+  it("injects CreatorProfile hint into highlightSystemPrompt when selected", () => {
+    const transcript = {
+      language: "zh",
+      engine: "sensevoice-local",
+      durationSec: 60,
+      segments: [{ id: 1, startSec: 0, endSec: 5, text: "大家好欢迎回来", words: [] }],
+    };
+    const promptWithProfile = highlightSystemPrompt(
+      transcript,
+      "standard",
+      [],
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      profile
+    );
+    expect(promptWithProfile).toContain("频道知识画像");
+    expect(promptWithProfile).toContain("Indie Foundry");
+    expect(promptWithProfile).toContain("ship it live");
   });
 });

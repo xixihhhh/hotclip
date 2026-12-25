@@ -481,3 +481,37 @@ export function applyCreatorProfileBoost(
     };
   });
 }
+
+/**
+ * 导出阶段应用创作者档案的风格偏好:将命中片段原文的频道口头禅与常驻实体名
+ * 确定性并入 keywords(去重保序、不编造片内不存在的词),让关键词字幕与发布文案
+ * 自动突出创作者标志性表达。纯函数。
+ */
+export function mergeCreatorProfileKeywords(
+  keywords: string[],
+  clipText: string,
+  profile: CreatorProfile | null | undefined,
+  maxKeywords = 12
+): string[] {
+  if (!profile || !clipText.trim()) return keywords;
+  const lower = clipText.toLowerCase();
+  const seen = new Set(keywords.map((k) => k.trim().toLowerCase()).filter(Boolean));
+  const merged = [...keywords];
+  const tryAdd = (term: string): void => {
+    if (merged.length >= maxKeywords) return;
+    const clean = term.trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    if (containsPhrase(lower, clean)) {
+      seen.add(key);
+      merged.push(clean);
+    }
+  };
+  for (const phrase of profile.catchphrases) tryAdd(phrase);
+  for (const entity of profile.entities) {
+    tryAdd(entity.name);
+    for (const alias of entity.aliases ?? []) tryAdd(alias);
+  }
+  return merged;
+}

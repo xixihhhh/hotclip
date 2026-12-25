@@ -95,6 +95,8 @@ export interface RenderPrefs {
   outDir: string;
   /** 导出画质档(CRF 18/23/28);出厂 high = 历史默认画质。 */
   quality: ExportQuality;
+  /** 当前启用的创作者风格档案 ID;空串 = 不启用。 */
+  creatorProfileId: string;
 }
 
 /** 与出厂默认一致:开箱即出竖屏卡拉OK跳剪片;花钱/额外文件的默认关。 */
@@ -151,6 +153,7 @@ export const RENDER_PREF_DEFAULTS: RenderPrefs = {
   fullScan: false, // 全场扫描费时(云端还计费),默认关由用户开
   outDir: "", // 出厂跟随系统默认目录,用户选过才存绝对路径
   quality: "high", // 与升级前的成片一致,换档是用户的主动选择
+  creatorProfileId: "", // 出厂未绑定特定频道画像,用户在设置或检测参数里选择
 };
 
 export function normalizeRenderPrefs(p: Partial<RenderPrefs>): RenderPrefs {

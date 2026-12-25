@@ -13,6 +13,7 @@ import type { MediaSignals } from "../signals";
 import { referencePromptSection, type ReferenceProfile } from "../reference";
 import { reviewMemorySection, type ReviewRecord } from "../review-memory";
 import { performanceMemorySection, type PerformanceEntry } from "../performance-memory";
+import { buildCreatorProfilePromptHint, type CreatorProfile } from "../creator-profile";
 import { genreSection } from "../genre";
 import { clipDurationSec, isStitched, type ClipPiece } from "../../shared/pieces";
 import { CLIP_LENGTH_RANGES } from "../../shared/detection-options";
@@ -141,7 +142,8 @@ export function highlightSystemPrompt(
   reviewMemory?: ReviewRecord[],
   genre?: { id?: string; custom?: string },
   brief?: import("../../shared/api-types").DetectBrief,
-  performanceMemory?: PerformanceEntry[]
+  performanceMemory?: PerformanceEntry[],
+  creatorProfile?: CreatorProfile | null
 ): string {
   const zh = isChineseTranscript(transcript);
   let base = zh ? HIGHLIGHT_SYSTEM_PROMPT_ZH : HIGHLIGHT_SYSTEM_PROMPT_EN;
@@ -167,6 +169,8 @@ export function highlightSystemPrompt(
   if (reviewMemory && reviewMemory.length > 0) base += reviewMemorySection(reviewMemory, zh);
   // 真实发布表现:观众结果信号比模型猜热点更硬,但仍只作趋势证据
   if (performanceMemory && performanceMemory.length > 0) base += performanceMemorySection(performanceMemory, zh);
+  // 创作者频道知识画像:常驻人物/热梗/栏目主题/偏好钩子风格(严格限长)
+  if (creatorProfile) base += buildCreatorProfilePromptHint(creatorProfile, zh);
   return base;
 }
 

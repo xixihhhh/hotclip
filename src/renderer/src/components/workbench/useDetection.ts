@@ -35,7 +35,8 @@ export function useDetection(): { run: () => Promise<void> } {
         { id: prefs.genreId, custom: prefs.genreCustom },
         focus || exclude || prefs.episode ? { focus: focus || undefined, exclude: exclude || undefined, episode: prefs.episode ?? undefined } : null,
         prefs.fullScan && vision.enabled,
-        prefs.maxClips
+        prefs.maxClips,
+        prefs.creatorProfileId || null
       );
       const st = useSession.getState();
       if (st.file !== s.file || st.transcript !== s.transcript) return;

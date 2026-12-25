@@ -4,7 +4,7 @@
  * with reveal-in-folder actions.
  */
 import { useEffect, useRef, useState } from "react";
-import { LuScissors, LuCircleCheck, LuFolderOpen, LuArrowLeft, LuRotateCcw, LuFilm, LuCircleStop } from "react-icons/lu";
+import { LuScissors, LuCircleCheck, LuFolderOpen, LuArrowLeft, LuRotateCcw, LuFilm, LuCircleStop, LuSend, LuLoaderCircle } from "react-icons/lu";
 import { useT } from "../i18n/store";
 import { getApi, isElectron } from "../api/provider";
 import { exportProgressPercent } from "../../../shared/export-progress";
@@ -13,6 +13,7 @@ import type {
   HighlightCandidate,
   ExportedClip,
   ExportProgressEvent,
+  PublishBridgeConfig,
   RenderToggles,
   Transcript,
 } from "../../../shared/api-types";
@@ -38,13 +39,66 @@ export function ExportView({
   onRestart: () => void;
 }): React.JSX.Element {
   const t = useT("exportPage");
+  const tp = useT("publishBridge");
   const [progress, setProgress] = useState<ExportProgressEvent | null>(null);
   const [results, setResults] = useState<ExportedClip[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [bridge, setBridge] = useState<PublishBridgeConfig | null>(null);
+  const [pushState, setPushState] = useState<Record<number, { status: "pushing" | "ok" | "error"; detail?: string }>>({});
   const running = useRef(false);
   const requestId = useRef(0);
   const unsubscribeProgress = useRef(() => {});
+
+  useEffect(() => {
+    void getApi()
+      .publishBridgeConfigGet()
+      .then(setBridge)
+      .catch(() => {});
+  }, []);
+
+  const bridgeReady = Boolean(bridge?.enabled && bridge.url.trim());
+
+  const pushOneDraft = async (clip: ExportedClip): Promise<void> => {
+    if (!bridgeReady || !bridge) return;
+    setPushState((prev) => ({ ...prev, [clip.id]: { status: "pushing" } }));
+    const source = clips.find((c) => c.id === clip.id);
+    try {
+      const res = await getApi().publishBridgePush({
+        title: clip.title,
+        videoPath: clip.path,
+        coverPath: clip.coverPath,
+        platform: bridge.platform,
+        hook: source?.hook,
+        hashtags: source?.keywords,
+        aigcLabel: options.aigcLabel,
+        draft: true,
+      });
+      setPushState((prev) => ({
+        ...prev,
+        [clip.id]: {
+          status: "ok",
+          detail: res.remoteId ? t("pushedDraftWithId", { id: res.remoteId }) : t("pushedDraft"),
+        },
+      }));
+    } catch (e) {
+      setPushState((prev) => ({
+        ...prev,
+        [clip.id]: {
+          status: "error",
+          detail: t("pushDraftFailed", { msg: e instanceof Error ? e.message : String(e) }),
+        },
+      }));
+    }
+  };
+
+  const pushAllDrafts = async (): Promise<void> => {
+    if (!results || !bridgeReady) return;
+    for (const clip of results) {
+      if (pushState[clip.id]?.status === "ok") continue;
+      await pushOneDraft(clip);
+    }
+  };
 
   // 可重入的导出启动:失败/取消后「重试」直接再跑一轮,不再 reload 整个应用
   // (reload 会把整个会话状态一起炸掉——工作台时代候选还在 store 里,不能陪葬)
@@ -163,10 +217,24 @@ export function ExportView({
             <h1 className="mt-3 text-3xl font-extrabold tracking-tight">{t("doneTitle")}</h1>
             <p className="mt-2 text-[14px] text-mut">{t("doneDesc", { n: results.length })}</p>
             <p className="mx-auto mt-1.5 max-w-md text-[12px] text-mut/80">{t("doneMeta")}</p>
+            {bridgeReady && bridge && results.length > 1 && (
+              <div className="mt-4">
+                <button
+                  type="button"
+                  onClick={() => void pushAllDrafts()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-ember/50 bg-ember/10 px-3.5 py-1.5 text-[12px] font-semibold text-ember transition-colors hover:bg-ember/20"
+                >
+                  <LuSend aria-hidden="true" className="h-3.5 w-3.5" />
+                  {t("pushAllDrafts", { platform: tp(`platform_${bridge.platform}`) })}
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="card mt-7 rounded-2xl p-2">
-            {results.map((clip) => (
+            {results.map((clip) => {
+              const pushed = pushState[clip.id];
+              return (
               <div
                 key={clip.id}
                 className="flex items-center gap-3.5 rounded-xl px-4 py-3 transition-colors hover:bg-panel-2"
@@ -211,7 +279,35 @@ export function ExportView({
                   <p className="mt-0.5 truncate text-[11px] text-mut">
                     {Math.round(clip.durationSec)}s · {formatSize(clip.sizeBytes)} · {clip.path}
                   </p>
+                  {pushed?.detail && (
+                    <p className={`mt-1 truncate text-[11px] ${pushed.status === "ok" ? "text-emerald-300" : "text-red-300"}`}>
+                      {pushed.detail}
+                    </p>
+                  )}
                 </div>
+                {bridgeReady && (
+                  <button
+                    type="button"
+                    disabled={pushed?.status === "pushing"}
+                    onClick={() => void pushOneDraft(clip)}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11.5px] font-semibold transition-colors disabled:opacity-50 ${
+                      pushed?.status === "ok"
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                        : "border-ember/50 text-ember hover:bg-ember/10"
+                    }`}
+                  >
+                    {pushed?.status === "pushing" ? (
+                      <LuLoaderCircle aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <LuSend aria-hidden="true" className="h-3.5 w-3.5" />
+                    )}
+                    {pushed?.status === "pushing"
+                      ? t("pushingDraft")
+                      : pushed?.status === "ok"
+                        ? t("pushedDraft")
+                        : t("pushDraft")}
+                  </button>
+                )}
                 {isElectron() && (
                   <button
                     type="button"
@@ -223,7 +319,8 @@ export function ExportView({
                   </button>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="mt-6 flex items-center justify-center gap-3">

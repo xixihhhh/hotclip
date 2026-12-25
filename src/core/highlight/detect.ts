@@ -7,6 +7,7 @@ import type { MediaSignals } from "../signals";
 import type { ReferenceProfile } from "../reference";
 import type { ReviewRecord } from "../review-memory";
 import type { PerformanceEntry } from "../performance-memory";
+import { applyCreatorProfileBoost, type CreatorProfile } from "../creator-profile";
 import type { HighlightCandidate, LlmConfig, PrefilterConfig, FunnelStats, ClipLength } from "../../shared/api-types";
 import {
   highlightSystemPrompt,
@@ -587,7 +588,9 @@ export async function detectHighlights(
   brief?: import("../../shared/api-types").DetectBrief,
   /** 用户导入的真实发布表现(本地记忆,只注入高/低表现摘要)。 */
   performanceMemory?: PerformanceEntry[],
-  maxClips?: number
+  maxClips?: number,
+  /** 创作者频道风格档案(注入提示词并给予有界加权)。 */
+  creatorProfile?: CreatorProfile | null
 ): Promise<DetectOutcome> {
   if (transcript.segments.length === 0) return { candidates: [] };
   const zh = isChineseTranscript(transcript);
@@ -620,7 +623,7 @@ export async function detectHighlights(
 
   const selections = await chatCompleteJson(
     llm,
-    highlightSystemPrompt(promptTranscript, length, products ?? [], reference, reviewMemory, genre, brief, performanceMemory),
+    highlightSystemPrompt(promptTranscript, length, products ?? [], reference, reviewMemory, genre, brief, performanceMemory, creatorProfile),
     buildHighlightPrompt(promptTranscript, limit, signals),
     parseSelections,
     signal
@@ -691,7 +694,11 @@ export async function detectHighlights(
   // 实用密度在复评之后加分(复评会覆写 score),在归一化之前(要影响排序)。
   const publishable = (c: HighlightCandidate): number => Number(c.recommended && (c.gate === undefined || c.gate === "publish"));
   const finish = (list: HighlightCandidate[]): HighlightCandidate[] =>
-    applyRuleGate(transcript, normalizeScores(applyUtilitySignal(list, zh)), zh)
+    applyRuleGate(
+      transcript,
+      normalizeScores(applyCreatorProfileBoost(applyUtilitySignal(list, zh), creatorProfile, zh)),
+      zh
+    )
       // Choose the strongest usable candidates before restoring timeline order.
       // Taking the earliest N first can discard every publishable late highlight.
       .sort((a, b) => publishable(b) - publishable(a) || b.score - a.score)

@@ -62,5 +62,6 @@ export function buildRenderToggles(opts: {
     aiCover: prefs.aiCover !== "off" && atlasReady ? { tier: prefs.aiCover, llm: config } : undefined,
     outDir: prefs.outDir,
     quality: prefs.quality,
+    creatorProfileId: prefs.creatorProfileId || undefined,
   };
 }

@@ -14,7 +14,13 @@
  *    draft/scheduled jobs to local uploaders or n8n/Make workflows for Douyin,
  *    Xiaohongshu (RedNote), WeChat Channels, and Bilibili.
  */
-import type { PerformanceEntry } from "../shared/api-types";
+import type {
+  PerformanceEntry,
+  PublishBridgeConfig,
+  PublishBridgePushInput,
+  PublishBridgePushResult,
+  PublishBridgeTestResult,
+} from "../shared/api-types";
 import { metricNumber, savePerformanceMemory } from "./performance-memory";
 import { correlatePerformanceEntries } from "./publish-ledger";
 
@@ -632,4 +638,131 @@ export async function publishClip(
     return publishToPostiz(target, request, fetchImpl, signal);
   }
   return publishToWebhookBridge(target, request, fetchImpl, signal);
+}
+
+/** Convert persisted desktop PublishBridgeConfig into a validated PublishBridgeTarget. */
+export function buildPublishBridgeTarget(config: PublishBridgeConfig): PublishBridgeTarget {
+  const url = validateBridgeUrl(config?.url ?? "", "Publish bridge URL").toString();
+  if (config.kind === "postiz") {
+    const apiKey = String(config.apiKey ?? "").trim();
+    if (!apiKey) throw new Error("Postiz apiKey is required");
+    return {
+      kind: "postiz",
+      baseUrl: url,
+      apiKey,
+      ...(config.integrationId?.trim() ? { defaultIntegrationId: config.integrationId.trim() } : {}),
+    };
+  }
+  return {
+    kind: config.kind === "social-auto-upload" ? "social-auto-upload" : "webhook",
+    endpointUrl: url,
+    ...(config.apiKey?.trim() ? { token: config.apiKey.trim() } : {}),
+  };
+}
+
+/**
+ * Read-only connectivity & auth check for the configured Publish Bridge.
+ * Never creates a post or mutates remote state.
+ */
+export async function testPublishBridgeConnection(
+  config: PublishBridgeConfig,
+  fetchImpl?: PublishFetchFn,
+  signal?: AbortSignal
+): Promise<PublishBridgeTestResult> {
+  let parsedUrl: URL;
+  try {
+    parsedUrl = validateBridgeUrl(config?.url ?? "", "Publish bridge URL");
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+  }
+
+  const timeout = AbortSignal.timeout(10_000);
+  const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  const doFetch = resolveFetch(fetchImpl);
+
+  try {
+    if (config.kind === "postiz") {
+      const apiKey = String(config.apiKey ?? "").trim();
+      if (!apiKey) return { ok: false, message: "Postiz API Key is required" };
+      const probeUrl = `${parsedUrl.origin}${parsedUrl.pathname.replace(/\/+$/, "")}/public/v1/posts?date=1`;
+      const res = await doFetch(probeUrl, {
+        method: "GET",
+        headers: { authorization: apiKey, accept: "application/json" },
+        signal: combined,
+      });
+      if (res.status === 401 || res.status === 403) {
+        return { ok: false, status: res.status, message: `Authentication failed (HTTP ${res.status})` };
+      }
+      if (!res.ok) {
+        const snippet = (await res.text()).slice(0, 160);
+        return { ok: false, status: res.status, message: `HTTP ${res.status}${snippet ? `: ${snippet}` : ""}` };
+      }
+      return { ok: true, status: res.status, message: "Postiz API reachable (draft mode ready)" };
+    }
+
+    const headers: Record<string, string> = {};
+    const token = String(config.apiKey ?? "").trim();
+    if (token) {
+      headers["x-hotclip-token"] = token;
+      headers.authorization = `Bearer ${token}`;
+    }
+    const res = await doFetch(parsedUrl.toString(), {
+      method: "HEAD",
+      headers,
+      signal: combined,
+    });
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, status: res.status, message: `Authentication failed (HTTP ${res.status})` };
+    }
+    // Many POST-only webhook / social-auto-upload endpoints answer 405/400 to HEAD;
+    // that still proves the endpoint is reachable without creating a dummy draft.
+    if (res.ok || res.status === 405 || res.status === 400) {
+      return { ok: true, status: res.status, message: `Endpoint reachable (HTTP ${res.status}, draft-first ready)` };
+    }
+    return { ok: false, status: res.status, message: `Endpoint returned HTTP ${res.status}` };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/**
+ * Desktop-safe draft push wrapper: strictly enforces `draft: true` regardless of
+ * any caller-provided properties so desktop IPC can never bypass draft-first safety.
+ */
+export async function pushDraftViaBridge(
+  config: PublishBridgeConfig,
+  input: PublishBridgePushInput,
+  fetchImpl?: PublishFetchFn,
+  signal?: AbortSignal
+): Promise<PublishBridgePushResult> {
+  const target = buildPublishBridgeTarget(config);
+  const result = await publishClip(
+    target,
+    {
+      platform: input.platform ?? config.platform,
+      title: input.title,
+      description: input.description,
+      hashtags: input.hashtags,
+      videoPath: input.videoPath,
+      mediaUrl: input.mediaUrl,
+      coverPath: input.coverPath,
+      contentId: input.contentId,
+      hook: input.hook,
+      aigcLabel: input.aigcLabel,
+      // Hard compliance lock: desktop bridge IPC ALWAYS creates drafts only.
+      draft: true,
+    },
+    fetchImpl,
+    signal
+  );
+  return {
+    ok: true,
+    adapter: result.adapter,
+    platform: result.platform,
+    draft: true,
+    status: result.status,
+    ...(result.remoteId ? { remoteId: result.remoteId } : {}),
+    ...(result.remoteUrl ? { remoteUrl: result.remoteUrl } : {}),
+    ...(result.contentId ? { contentId: result.contentId } : {}),
+  };
 }

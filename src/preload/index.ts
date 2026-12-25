@@ -44,8 +44,8 @@ const api: HotClipApi = {
     ipcRenderer.on("hotclip:transcribe-progress", listener);
     return () => ipcRenderer.removeListener("hotclip:transcribe-progress", listener);
   },
-  detectHighlights: (transcript, llm, filePath, diarize, prefilter, vision, length, products, referencePath, genre, brief, scan, maxClips) =>
-    ipcRenderer.invoke("hotclip:detect-highlights", transcript, llm, filePath, diarize, prefilter, vision, length, products, referencePath, genre, brief, scan, maxClips),
+  detectHighlights: (transcript, llm, filePath, diarize, prefilter, vision, length, products, referencePath, genre, brief, scan, maxClips, creatorProfileId) =>
+    ipcRenderer.invoke("hotclip:detect-highlights", transcript, llm, filePath, diarize, prefilter, vision, length, products, referencePath, genre, brief, scan, maxClips, creatorProfileId),
   exportClips: (filePath, clips, options) => ipcRenderer.invoke("hotclip:export-clips", filePath, clips, options),
   onExportProgress: (cb) => {
     const listener = (_e: IpcRendererEvent, p: ExportProgressEvent): void => cb(p);
@@ -111,6 +111,13 @@ const api: HotClipApi = {
   openUrl: (url) => ipcRenderer.send("hotclip:open-url", url),
   glossaryGet: () => ipcRenderer.invoke("hotclip:glossary-get"),
   glossarySet: (entries) => ipcRenderer.invoke("hotclip:glossary-set", entries),
+  publishBridgeConfigGet: () => ipcRenderer.invoke("hotclip:publish-bridge-config-get"),
+  publishBridgeConfigSet: (config) => ipcRenderer.invoke("hotclip:publish-bridge-config-set", config),
+  publishBridgeTest: (config) => ipcRenderer.invoke("hotclip:publish-bridge-test", config),
+  publishBridgePush: (input, config) => ipcRenderer.invoke("hotclip:publish-bridge-push", input, config),
+  creatorProfilesList: () => ipcRenderer.invoke("hotclip:creator-profiles-list"),
+  creatorProfilesSave: (input) => ipcRenderer.invoke("hotclip:creator-profiles-save", input),
+  creatorProfilesDelete: (channelId) => ipcRenderer.invoke("hotclip:creator-profiles-delete", channelId),
 };
 
 contextBridge.exposeInMainWorld("hotclip", api);

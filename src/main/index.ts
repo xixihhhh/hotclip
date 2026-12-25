@@ -46,7 +46,9 @@ import { extractFilmstrip } from "@core/filmstrip";
 import { collectVoiceEmotionSignal } from "@core/voice-emotion";
 import { checkForUpdate } from "@core/update-check";
 import { clipOutDir } from "@core/appenv";
-import { defaultModelsRoot, readAppSettings, resolveModelsRoot, writeAppSettings } from "@core/app-settings";
+import { defaultModelsRoot, normalizePublishBridgeConfig, readAppSettings, readPublishBridgeConfig, resolveModelsRoot, writeAppSettings, writePublishBridgeConfig } from "@core/app-settings";
+import { pushDraftViaBridge, testPublishBridgeConnection } from "@core/publish-bridge";
+import { deleteCreatorProfile, listCreatorProfiles, loadCreatorProfile, mergeCreatorProfileKeywords, saveCreatorProfile } from "@core/creator-profile";
 import { inspectModels, moveModelsDir } from "@core/models-inventory";
 import { loadGlossary, saveGlossary } from "@core/glossary-store";
 import { loadReviewMemory, recordReview, type ReviewedCandidate } from "@core/review-memory";
@@ -238,14 +240,20 @@ ipcMain.handle("hotclip:import-media-url", async (event, url: unknown) => {
   const controller = new AbortController();
   urlImportAbort = controller;
   try {
-    return await downloadMediaUrl(url, {
+    const imported = await downloadMediaUrl(url, {
       toolsDir: join(app.getPath("userData"), "tools", "yt-dlp"),
       destDir: join(app.getPath("videos"), "HotClip", "Imports"),
+      includeLiveChat: true,
       signal: controller.signal,
       onProgress: (progress) => {
         if (!event.sender.isDestroyed()) event.sender.send("hotclip:url-import-progress", progress);
       },
     });
+    if (imported.liveChatPath && imported.liveChatPath.toLowerCase().endsWith(".xml")) {
+      danmakuOverrides.set(imported.filePath, { path: imported.liveChatPath, offsetSec: 0 });
+      timelineCache.clear();
+    }
+    return imported;
   } finally {
     if (urlImportAbort === controller) urlImportAbort = null;
   }
@@ -825,7 +833,7 @@ ipcMain.handle("hotclip:transcribe", async (event, filePath: unknown, engineId: 
 
 ipcMain.handle(
   "hotclip:detect-highlights",
-  async (_event, transcript: unknown, llm: unknown, filePath: unknown, diarize: unknown, prefilter: unknown, vision: unknown, length: unknown, products: unknown, referencePath: unknown, genre: unknown, brief: unknown, scan: unknown, maxClips: unknown) => {
+  async (_event, transcript: unknown, llm: unknown, filePath: unknown, diarize: unknown, prefilter: unknown, vision: unknown, length: unknown, products: unknown, referencePath: unknown, genre: unknown, brief: unknown, scan: unknown, maxClips: unknown, creatorProfileId: unknown) => {
     let t = transcript as Transcript;
     const config = llm as LlmConfig;
     if (!t || !Array.isArray(t.segments)) throw new Error("detect-highlights requires a transcript");
@@ -1011,7 +1019,11 @@ ipcMain.handle(
             exclude: typeof b.exclude === "string" ? b.exclude.trim() : undefined,
           }
         : undefined;
-    const outcome = await detectHighlights(t, config, undefined, signals, localFilter, clipLength, productWords, reference, reviewMemory, genreArg, briefArg, performanceMemory, normalizeMaxClips(maxClips));
+    const creatorProfile =
+      typeof creatorProfileId === "string" && creatorProfileId.trim()
+        ? await loadCreatorProfile(app.getPath("userData"), creatorProfileId.trim())
+        : null;
+    const outcome = await detectHighlights(t, config, undefined, signals, localFilter, clipLength, productWords, reference, reviewMemory, genreArg, briefArg, performanceMemory, normalizeMaxClips(maxClips), creatorProfile);
     // 候选段画面复核(v0.12):每条候选一张接触表让 VL 看画面,画面分回流
     // 排序、看点进 reason。fail-open:失败/超时沿用原候选。
     let candidates = outcome.candidates;
@@ -1107,7 +1119,18 @@ ipcMain.handle("hotclip:export-clips", async (event, filePath: unknown, clips: u
   // 发布文案(可选):一次 LLM 批量为所有切片生成标题+话题+简介(fail-open)。
   const zh = !(opts.transcript?.language ?? "zh").startsWith("en");
   // saveWorthy:实用密度达线的候选(v0.14),发布文案转收藏/搜索导向
-  const copySources = list.map((c) => ({ id: c.id, title: c.title, hook: c.hook, text: c.text, keywords: c.keywords, saveWorthy: Boolean(c.utility) }));
+  const activeCreatorProfile =
+    typeof opts.creatorProfileId === "string" && opts.creatorProfileId.trim()
+      ? await loadCreatorProfile(app.getPath("userData"), opts.creatorProfileId.trim())
+      : null;
+  const copySources = list.map((c) => ({
+    id: c.id,
+    title: c.title,
+    hook: c.hook,
+    text: c.text,
+    keywords: mergeCreatorProfileKeywords(c.keywords, c.text, activeCreatorProfile),
+    saveWorthy: Boolean(c.utility),
+  }));
   let publishCopies: Map<number, import("@core/publish").PublishCopy> | null = null;
   const pub = opts.publishCopy;
   if (pub?.llm?.baseUrl && pub.llm.model) {
@@ -1153,7 +1176,7 @@ ipcMain.handle("hotclip:export-clips", async (event, filePath: unknown, clips: u
         ? clipTranslationLines(translatable, translations, c.startSec - 1.5, c.endSec + 1.5)
         : undefined,
       publish: publishCopies?.get(c.id),
-      keywords: c.keywords,
+      keywords: mergeCreatorProfileKeywords(c.keywords, c.text, activeCreatorProfile),
       meta: {
         hook: c.hook,
         score: c.score,
@@ -1615,6 +1638,60 @@ ipcMain.handle("hotclip:check-update", async () => {
 ipcMain.handle("hotclip:glossary-get", async () => loadGlossary(app.getPath("userData")));
 ipcMain.handle("hotclip:glossary-set", async (_event, entries: unknown) => {
   await saveGlossary(app.getPath("userData"), Array.isArray(entries) ? entries : []);
+});
+
+// ---- 发布桥接(严格默认 draft: true 草稿优先) ----
+ipcMain.handle("hotclip:publish-bridge-config-get", async () =>
+  readPublishBridgeConfig(app.getPath("userData"))
+);
+ipcMain.handle("hotclip:publish-bridge-config-set", async (_event, config: unknown) =>
+  writePublishBridgeConfig(app.getPath("userData"), config)
+);
+ipcMain.handle("hotclip:publish-bridge-test", async (_event, config: unknown) => {
+  const effective =
+    config && typeof config === "object"
+      ? normalizePublishBridgeConfig(config)
+      : readPublishBridgeConfig(app.getPath("userData"));
+  return testPublishBridgeConnection(effective);
+});
+ipcMain.handle("hotclip:publish-bridge-push", async (_event, input: unknown, config: unknown) => {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new Error("publish-bridge-push requires a clip payload");
+  }
+  const effective =
+    config && typeof config === "object"
+      ? normalizePublishBridgeConfig(config)
+      : readPublishBridgeConfig(app.getPath("userData"));
+  const raw = input as Record<string, unknown>;
+  // 严格透传 draft: true,绝不允许渲染进程绕过草稿安全约束
+  return pushDraftViaBridge(effective, {
+    title: String(raw.title ?? ""),
+    description: typeof raw.description === "string" ? raw.description : undefined,
+    hashtags: Array.isArray(raw.hashtags) ? raw.hashtags.filter((h): h is string => typeof h === "string") : undefined,
+    videoPath: typeof raw.videoPath === "string" ? raw.videoPath : undefined,
+    mediaUrl: typeof raw.mediaUrl === "string" ? raw.mediaUrl : undefined,
+    coverPath: typeof raw.coverPath === "string" ? raw.coverPath : undefined,
+    platform: typeof raw.platform === "string" ? (raw.platform as import("../shared/api-types").PublishBridgePlatform) : undefined,
+    contentId: typeof raw.contentId === "string" ? raw.contentId : undefined,
+    hook: typeof raw.hook === "string" ? raw.hook : undefined,
+    aigcLabel: raw.aigcLabel === true,
+    draft: true,
+  });
+});
+
+// ---- 创作者风格档案(频道知识图谱:常驻人物/热梗/主题/开场钩子偏好) ----
+ipcMain.handle("hotclip:creator-profiles-list", async () =>
+  listCreatorProfiles(app.getPath("userData"))
+);
+ipcMain.handle("hotclip:creator-profiles-save", async (_event, input: unknown) => {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new Error("creator-profiles-save requires a profile object");
+  }
+  return saveCreatorProfile(app.getPath("userData"), input as import("@core/creator-profile").CreatorProfileInput);
+});
+ipcMain.handle("hotclip:creator-profiles-delete", async (_event, channelId: unknown) => {
+  if (typeof channelId !== "string" || !channelId.trim()) return false;
+  return deleteCreatorProfile(app.getPath("userData"), channelId.trim());
 });
 
 // 外链只放行本项目 GitHub(防任意 URL 注入系统浏览器)

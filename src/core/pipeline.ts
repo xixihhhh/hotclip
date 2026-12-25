@@ -19,6 +19,7 @@ import { collectSignalsEvidence, detectShotBoundariesEvidence } from "./media-ev
 import { buildReferenceProfile, type ReferenceProfile } from "./reference";
 import type { ReviewRecord } from "./review-memory";
 import type { PerformanceEntry } from "./performance-memory";
+import type { CreatorProfile } from "./creator-profile";
 import { collectEmotionSignal } from "./emotion";
 import { collectDanmakuSignal } from "./danmaku";
 import { collectVoiceEmotionSignal } from "./voice-emotion";
@@ -62,6 +63,8 @@ export interface AutoClipConfig extends DetectionOptions {
   reviewMemory?: ReviewRecord[];
   /** 真实发布表现记忆(CSV/JSON 导入);选段向观众验证过的模式靠拢。 */
   performanceMemory?: PerformanceEntry[];
+  /** 创作者频道风格档案(人物/热梗/栏目主题/开场钩子偏好)。 */
+  creatorProfile?: CreatorProfile | null;
   onStage?: (stage: "transcribing" | "detecting" | "exporting") => void;
   signal?: AbortSignal;
 }
@@ -138,7 +141,7 @@ export async function analyzeReferenceVideo(
 export async function detectForPipeline(
   videoPath: string,
   transcript: Transcript,
-  cfg: Pick<AutoClipConfig, "modelsRoot" | "evidenceCacheDir" | "llm" | "maxClips" | "clipLength" | "genre" | "reference" | "reviewMemory" | "performanceMemory" | "signal">
+  cfg: Pick<AutoClipConfig, "modelsRoot" | "evidenceCacheDir" | "llm" | "maxClips" | "clipLength" | "genre" | "reference" | "reviewMemory" | "performanceMemory" | "creatorProfile" | "signal">
 ): Promise<HighlightCandidate[]> {
   const selection = validateDetectionOptions(cfg);
   if (transcript.segments.length === 0) throw new Error("转写结果为空(可能是无人声素材)");
@@ -206,7 +209,7 @@ export async function detectForPipeline(
   const outcome = await detectHighlights(
     transcript, cfg.llm, cfg.signal, merged,
     undefined, selection.clipLength, undefined, cfg.reference, cfg.reviewMemory,
-    selection.genre, undefined, cfg.performanceMemory, cfg.maxClips
+    selection.genre, undefined, cfg.performanceMemory, cfg.maxClips, cfg.creatorProfile
   );
   return outcome.candidates.slice(0, selection.maxClips);
 }

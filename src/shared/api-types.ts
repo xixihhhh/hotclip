@@ -590,6 +590,8 @@ export interface ExportOptions {
   outDir?: string;
   /** 导出画质档;缺省 high——与历史默认(CRF 18)一致,升级不改变成片。 */
   quality?: ExportQuality;
+  /** 可选创作者档案 ID:导出时自动应用档案中的口头禅/实体关键词强调偏好。 */
+  creatorProfileId?: string;
   /** Needed for captions/jump-cut: source of word-level timestamps. */
   transcript?: Transcript;
 }
@@ -868,6 +870,90 @@ export interface DanmakuAttachResult {
   stats: DanmakuStats;
 }
 
+export type PublishBridgeKind = "webhook" | "social-auto-upload" | "postiz";
+
+export type PublishBridgePlatform =
+  | "bilibili"
+  | "douyin"
+  | "youtube"
+  | "tiktok"
+  | "xiaohongshu"
+  | "channels"
+  | "reels";
+
+export interface PublishBridgeConfig {
+  enabled: boolean;
+  kind: PublishBridgeKind;
+  /** Webhook endpoint URL or Postiz API base URL. */
+  url: string;
+  /** Postiz API Key or Webhook auth token. */
+  apiKey: string;
+  /** Default Postiz integration ID (optional; only for Postiz). */
+  integrationId?: string;
+  /** Default target platform. */
+  platform: PublishBridgePlatform;
+}
+
+export interface PublishBridgeTestResult {
+  ok: boolean;
+  status?: number;
+  message: string;
+}
+
+export interface PublishBridgePushInput {
+  title: string;
+  description?: string;
+  hashtags?: string[];
+  videoPath?: string;
+  mediaUrl?: string;
+  coverPath?: string;
+  platform?: PublishBridgePlatform;
+  contentId?: string;
+  hook?: string;
+  aigcLabel?: boolean;
+  /** 桌面端推送严格锁定草稿模式(主进程始终强制 draft: true)。 */
+  draft?: true;
+}
+
+export interface PublishBridgePushResult {
+  ok: true;
+  adapter: PublishBridgeKind;
+  platform: string;
+  draft: true;
+  status: "draft" | "scheduled" | "published" | "queued";
+  remoteId?: string;
+  remoteUrl?: string;
+  contentId?: string;
+}
+
+export interface CreatorEntityInfo {
+  name: string;
+  role?: string;
+  aliases?: string[];
+}
+
+export interface CreatorProfileInfo {
+  version: 1;
+  channelId: string;
+  channelName: string;
+  entities: CreatorEntityInfo[];
+  catchphrases: string[];
+  seriesThemes: string[];
+  preferredHookStyles: string[];
+  notes?: string;
+  updatedAt: string;
+}
+
+export interface CreatorProfileSaveInput {
+  channelId: string;
+  channelName?: string;
+  entities?: Array<string | CreatorEntityInfo>;
+  catchphrases?: string[];
+  seriesThemes?: string[];
+  preferredHookStyles?: string[];
+  notes?: string;
+}
+
 export interface HotClipApi {
   /** Open a file picker; resolves to a path/handle or null when cancelled. */
   selectMedia: () => Promise<string | null>;
@@ -940,7 +1026,9 @@ export interface HotClipApi {
     brief?: DetectBrief | null,
     /** 全场画面扫描:视觉端点已配置时按 ~30s 一帧扫完整场,画面时刻线进选段证据(费时/云端计费,默认关)。 */
     scan?: boolean,
-    maxClips?: number
+    maxClips?: number,
+    /** 可选创作者风格档案 ID:注入频道人物/热梗/钩子偏好并给予有界加权。 */
+    creatorProfileId?: string | null
   ) => Promise<DetectHighlightsResult>;
   /** Cut the selected highlights into mp4 files; resolves with the file list. */
   exportClips: (filePath: string, clips: HighlightCandidate[], options?: ExportOptions) => Promise<ExportedClip[]>;
@@ -1037,6 +1125,20 @@ export interface HotClipApi {
   glossaryGet: () => Promise<GlossaryEntry[]>;
   /** 整表写回热词词表(增删改统一走这里)。 */
   glossarySet: (entries: GlossaryEntry[]) => Promise<void>;
+  /** 读取持久化发布桥接配置(严格默认草稿模式)。 */
+  publishBridgeConfigGet: () => Promise<PublishBridgeConfig>;
+  /** 持久化发布桥接配置。 */
+  publishBridgeConfigSet: (config: PublishBridgeConfig) => Promise<PublishBridgeConfig>;
+  /** 测试发布桥接地址与凭据连通性(只读探测,不创建真实帖子)。 */
+  publishBridgeTest: (config?: PublishBridgeConfig) => Promise<PublishBridgeTestResult>;
+  /** 将已导出切片推送到外部发布桥接(主进程严格强制 draft: true 草稿模式)。 */
+  publishBridgePush: (input: PublishBridgePushInput, config?: PublishBridgeConfig) => Promise<PublishBridgePushResult>;
+  /** 列出所有创作者风格档案(按最近更新时间倒序)。 */
+  creatorProfilesList: () => Promise<CreatorProfileInfo[]>;
+  /** 新建或更新一条创作者风格档案。 */
+  creatorProfilesSave: (input: CreatorProfileSaveInput) => Promise<CreatorProfileInfo>;
+  /** 删除一条创作者风格档案。 */
+  creatorProfilesDelete: (channelId: string) => Promise<boolean>;
 }
 
 /** 模型清点结果(设置页「模型存放位置」)。 */
