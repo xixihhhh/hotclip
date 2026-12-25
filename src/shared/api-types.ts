@@ -568,6 +568,8 @@ export interface ExportOptions {
   timeline?: boolean;
   /** 输出目录落 timeline.fcpxml(FCPXML v1.10)——导入 DaVinci Resolve / Final Cut Pro / Premiere 精修。 */
   fcpxml?: boolean;
+  /** 输出目录落离线手机壳审阅页 review.html(安全区叠层、变形度评分、一键批注反馈)。 */
+  reviewPage?: boolean;
   /** 剪映草稿:每条切片一个草稿文件夹,拷进剪映草稿目录即可打开精修。 */
   jianyingDraft?: boolean;
   /** Text-based cutting: source-absolute [startSec, endSec] spans struck through for removal. */
@@ -853,9 +855,28 @@ export interface DiagnosticsProgressEvent {
   fraction: number;
 }
 
+export interface SampleProjectOpenResult {
+  id: string;
+  name: string;
+  checkpoint: SessionCheckpoint;
+  timeline: TimelineData;
+}
+
+export interface DanmakuAttachResult {
+  path: string;
+  offsetSec: number;
+  stats: DanmakuStats;
+}
+
 export interface HotClipApi {
   /** Open a file picker; resolves to a path/handle or null when cancelled. */
   selectMedia: () => Promise<string | null>;
+  /** Open the built-in 60s zero-API-key interactive demo project. */
+  openSampleProject: (locale?: "zh" | "en") => Promise<SampleProjectOpenResult>;
+  /** Explicitly attach a Bilibili (.xml) or Douyin (.jsonl) danmaku file to the current video. */
+  importDanmaku: (filePath: string, durationSec: number, offsetSec?: number) => Promise<DanmakuAttachResult | null>;
+  /** Adjust the time offset (seconds) of the current video's danmaku signal and refresh stats. */
+  setDanmakuOffset: (filePath: string, durationSec: number, offsetSec: number) => Promise<DanmakuAttachResult | null>;
   /** 下载 HTTP(S) 视频页面/直链到应用管理目录。 */
   importMediaUrl: (url: string) => Promise<UrlImportResult>;
   /** 订阅下载器安装、解析、媒体下载与合并进度。 */

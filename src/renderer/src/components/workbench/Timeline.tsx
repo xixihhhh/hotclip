@@ -38,6 +38,7 @@ export function tickMarks(durationSec: number): Array<{ sec: number; frac: numbe
 export function Timeline({
   filePath,
   durationSec,
+  refreshKey = 0,
   candidates,
   focusedId,
   currentSec,
@@ -46,6 +47,7 @@ export function Timeline({
 }: {
   filePath: string | null;
   durationSec: number;
+  refreshKey?: number;
   candidates: HighlightCandidate[] | null;
   focusedId: number | null;
   currentSec: number;
@@ -68,7 +70,7 @@ export function Timeline({
     return () => {
       alive = false;
     };
-  }, [filePath, durationSec]);
+  }, [filePath, durationSec, refreshKey]);
 
   const W = 1000;
   const H = 44;

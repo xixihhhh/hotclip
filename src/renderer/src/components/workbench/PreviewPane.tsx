@@ -188,7 +188,11 @@ export function PreviewPane({
             />
           ) : (
             <div className="flex h-full items-center justify-center px-6 text-center text-[12px] text-mut">
-              {mainErrCode > 0 ? t("previewReadFailed").replace("{code}", String(mainErrCode)) : t("noPreview")}
+              {filePath?.startsWith("sample://")
+                ? t("samplePreviewHint")
+                : mainErrCode > 0
+                  ? t("previewReadFailed").replace("{code}", String(mainErrCode))
+                  : t("noPreview")}
             </div>
           )}
           <span className="monitor-name pointer-events-none absolute top-2 left-2">

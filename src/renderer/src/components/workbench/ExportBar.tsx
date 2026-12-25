@@ -26,7 +26,8 @@ export function ExportBar({
   const { prefs, setPref } = useRenderPrefs();
   const { userSchemes } = useSchemes();
   const brandState = useBrandStore();
-  const { candidates, selected } = useSession();
+  const { file, candidates, selected } = useSession();
+  const isSample = Boolean(file?.path.startsWith("sample://"));
   const picked = (candidates ?? []).filter((c) => selected.has(c.id));
   const totalSec = Math.round(picked.reduce((a, c) => a + clipDurationSec(c), 0));
 
@@ -105,12 +106,13 @@ export function ExportBar({
       </span>
       <button
         type="button"
-        disabled={picked.length === 0}
+        disabled={picked.length === 0 || isSample}
+        title={isSample ? t("sampleExportHint") : undefined}
         onClick={onExport}
         className="btn-flame flex h-8.5 shrink-0 items-center gap-1.5 rounded-lg px-5 text-[13px] font-extrabold whitespace-nowrap text-white disabled:opacity-40"
       >
         <LuScissors className="h-4 w-4" />
-        {t("startExport", { n: picked.length })}
+        {isSample ? t("sampleExportDisabled") : t("startExport", { n: picked.length })}
       </button>
     </div>
   );

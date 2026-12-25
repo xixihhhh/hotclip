@@ -22,6 +22,7 @@ import { buildSeriesPack, type SeriesPackSummary } from "./series-pack";
 import { buildSrt, srtLinesFromWords } from "./srt";
 import { buildEdl, type EdlClip } from "./edl";
 import { buildFcpxml, type FcpxmlClipInput } from "./fcpxml";
+import { loadReviewPageInputFromDir, writeReviewPage } from "./review-page";
 import { draftCuesFromAss, shiftDraftCues, trimDraftSegments, type DraftCue } from "./draft-cues";
 import { buildDraftContent, buildDraftMetaInfo } from "./jianying";
 import { generateAiCover, type CoverTier } from "./cover-ai";
@@ -399,6 +400,8 @@ export interface ExportRenderOptions {
   timeline?: boolean;
   /** 输出目录落 timeline.fcpxml(FCPXML v1.10)——带标记/裁切关键帧/字幕轨导入 Resolve/FCP/Premiere。 */
   fcpxml?: boolean;
+  /** 输出目录落离线手机壳审阅页 review.html(含安全区叠层、变形度评分与一键批注)。 */
+  reviewPage?: boolean;
   /** 剪映草稿:每条切片一个草稿文件夹(拷进剪映草稿目录即可打开精修)。 */
   jianyingDraft?: boolean;
   /** Text-based cutting: source-absolute [startSec, endSec] spans struck through for removal. */
@@ -1832,6 +1835,8 @@ export async function exportClips(
         translateLang: options.translateLang ?? null,
         subtitleFile: Boolean(options.subtitleFile),
         timeline: Boolean(options.timeline),
+        fcpxml: Boolean(options.fcpxml),
+        reviewPage: Boolean(options.reviewPage),
         aigcLabel: Boolean(options.aigcLabel),
         qa: options.qa !== false,
         qaRepair: options.qa !== false && options.qaRepair !== false,
@@ -1898,6 +1903,13 @@ export async function exportClips(
     };
     await writeFile(join(outDir, "clips.json"), JSON.stringify(metadata, null, 2), "utf8").catch(() => {});
 
+    // 离线手机壳审阅页 review.html(零 CDN 自包含 HTML):基于刚落盘的 clips.json 与同级 .srt 构建。
+    if (options.reviewPage && results.length > 0) {
+      await loadReviewPageInputFromDir(outDir)
+        .then((reviewInput) => writeReviewPage(join(outDir, "review.html"), reviewInput))
+        .catch(() => {});
+    }
+
     // 分发台账(v0.14):逐条「成片↔源区间↔导出时间」记录 + 发布侧留空列,
     // 对上 2026-07 授权审核「一视频一条分发记录」的台账要求。零成本常开。
     const ledgerRows: LedgerRow[] = results
@@ -1934,7 +1946,7 @@ export async function exportClips(
         // 标题贴片/悬念句大字是竖屏短视频形态,横屏版去掉(标题交给平台标题字段);
         // 字幕沿用横屏布局(底部小号),封面/回执/SRT 在子目录各自成套
         // publishPack 只在主目录打一次(横屏版在包 manifest 的备注里指路)
-        { ...options, vertical: false, alsoLandscape: false, faceTrack: false, compilation: false, timeline: false, titleCard: false, openingHook: false, publishPack: undefined, seriesPack: false },
+        { ...options, vertical: false, alsoLandscape: false, faceTrack: false, compilation: false, timeline: false, fcpxml: false, reviewPage: false, titleCard: false, openingHook: false, publishPack: undefined, seriesPack: false },
         onProgress
           ? (p) => onProgress({ ...p, current: p.current + clips.length, total: totalUnits })
           : undefined,

@@ -75,6 +75,8 @@ const CAPTION_KEY: Record<CaptionStyleChoice, string> = {
 
 const ENGINE_TEXT: Record<string, { name: string; desc: string }> = {
   sensevoice: { name: "engineSensevoiceName", desc: "engineSensevoiceDesc" },
+  "parakeet-tdt-v3": { name: "engineParakeetName", desc: "engineParakeetDesc" },
+  "whisper-turbo": { name: "engineWhisperTurboName", desc: "engineWhisperTurboDesc" },
   paraformer: { name: "engineParaformerName", desc: "engineParaformerDesc" },
   qwen3: { name: "engineQwenName", desc: "engineQwenDesc" },
   fireredasr: { name: "engineFireredName", desc: "engineFireredDesc" },

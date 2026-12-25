@@ -4,7 +4,7 @@
  * 三步向导退役——回退不再丢结果,任何环节随时可回。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LuFileVideo, LuAudioLines, LuFolderSearch, LuKeyRound, LuRedo2, LuSparkles, LuTextSelect, LuUndo2 } from "react-icons/lu";
+import { LuFileVideo, LuAudioLines, LuFolderSearch, LuKeyRound, LuMessageSquareText, LuRedo2, LuSparkles, LuTextSelect, LuUndo2 } from "react-icons/lu";
 import { useT } from "../i18n/store";
 import { getApi, isElectron } from "../api/provider";
 import { useSession } from "../stores/session-store";
@@ -60,17 +60,69 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return target.isContentEditable || target.matches("input, textarea, select, button, a, [role='button'], [role='switch'], [contenteditable='true']");
 }
 
-/** 左栏:当前素材卡 + 录播监听状态(常驻,不再"选了文件就消失")。 */
-function LeftRail({ onOpenWatch }: { onOpenWatch: () => void }): React.JSX.Element {
+/** 左栏:当前素材卡 + 显式弹幕导入 + 录播监听状态(常驻,不再"选了文件就消失")。 */
+function LeftRail({
+  onOpenWatch,
+  onDanmakuChanged,
+}: {
+  onOpenWatch: () => void;
+  onDanmakuChanged: () => void;
+}): React.JSX.Element {
   const t = useT("workbench");
-  const { file, stats, transcript } = useSession();
+  const session = useSession();
+  const { file, stats, transcript, candidates } = session;
   const [watchOn, setWatchOn] = useState(false);
+  const [danmakuFile, setDanmakuFile] = useState<string>("");
+  const [danmakuOffset, setDanmakuOffset] = useState(0);
+  const [danmakuBusy, setDanmakuBusy] = useState(false);
+  const [danmakuNotice, setDanmakuNotice] = useState<string | null>(null);
+  const isSample = Boolean(file?.path.startsWith("sample://"));
+
+  useEffect(() => {
+    setDanmakuFile("");
+    setDanmakuOffset(0);
+    setDanmakuNotice(null);
+  }, [file?.path]);
+
   useEffect(() => {
     void getApi()
       .watchStatus()
       .then((s) => setWatchOn(s.running))
       .catch(() => {});
   }, []);
+
+  const importDanmakuFile = async (): Promise<void> => {
+    if (!file || isSample || danmakuBusy) return;
+    setDanmakuBusy(true);
+    setDanmakuNotice(null);
+    try {
+      const result = await getApi().importDanmaku(file.path, file.durationSec, danmakuOffset);
+      if (!result) return;
+      setDanmakuFile(result.path.split(/[\\/]/).pop() ?? result.path);
+      setDanmakuOffset(result.offsetSec);
+      session.setStats({ ...useSession.getState().stats, danmaku: result.stats });
+      if (candidates && candidates.length > 0) session.markParamsDirty(true);
+      onDanmakuChanged();
+    } catch {
+      setDanmakuNotice(t("danmakuEmpty"));
+    } finally {
+      setDanmakuBusy(false);
+    }
+  };
+
+  const applyDanmakuOffset = async (nextOffset: number): Promise<void> => {
+    setDanmakuOffset(nextOffset);
+    if (!file || isSample || (!danmakuFile && !stats.danmaku)) return;
+    try {
+      const result = await getApi().setDanmakuOffset(file.path, file.durationSec, nextOffset);
+      if (!result) return;
+      session.setStats({ ...useSession.getState().stats, danmaku: result.stats });
+      if (candidates && candidates.length > 0) session.markParamsDirty(true);
+      onDanmakuChanged();
+    } catch {
+      /* fail-open */
+    }
+  };
 
   return (
     <div className="source-rail">
@@ -98,6 +150,36 @@ function LeftRail({ onOpenWatch }: { onOpenWatch: () => void }): React.JSX.Eleme
                 </span>
               )}
             </div>
+            {!isSample && (
+              <div className="mt-2 flex flex-col gap-1.5 border-t border-line/60 pt-2">
+                <button
+                  type="button"
+                  disabled={danmakuBusy}
+                  onClick={() => void importDanmakuFile()}
+                  title={t("importDanmakuHint")}
+                  className="flex items-center justify-center gap-1.5 rounded-md border border-line px-2 py-1 text-[10.5px] font-semibold text-mut transition-colors hover:border-pink-400/50 hover:text-fg disabled:opacity-50"
+                >
+                  <LuMessageSquareText className="h-3 w-3 shrink-0 text-pink-400" />
+                  <span className="truncate">{danmakuFile || t("importDanmaku")}</span>
+                </button>
+                {(danmakuFile || stats.danmaku) && (
+                  <label className="flex items-center justify-between gap-1.5 text-[10px] text-mut">
+                    <span>{t("danmakuOffset")}</span>
+                    <input
+                      type="number"
+                      step={1}
+                      value={danmakuOffset}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        if (Number.isFinite(v)) void applyDanmakuOffset(v);
+                      }}
+                      className="w-16 rounded border border-line bg-panel px-1.5 py-0.5 text-right font-mono text-[10px] text-fg tabular-nums outline-none focus:border-pink-400/60"
+                    />
+                  </label>
+                )}
+                {danmakuNotice && <p className="text-[10px] text-amber-400">{danmakuNotice}</p>}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -189,6 +271,7 @@ export function Workbench({ onCloseProject, onNext }: { onCloseProject: () => vo
   const [showExportPanel, setShowExportPanel] = useState(false);
   const [defaultOutDir, setDefaultOutDir] = useState("");
   const [showTranscriptTimeline, setShowTranscriptTimeline] = useState(false);
+  const [timelineRev, setTimelineRev] = useState(0);
   const [transportCommand, setTransportCommand] = useState<PreviewTransportCommand | null>(null);
   const currentSecRef = useRef(0);
   useEffect(() => {
@@ -340,7 +423,7 @@ export function Workbench({ onCloseProject, onNext }: { onCloseProject: () => vo
   return (
     <div className="editing-workspace flex min-h-0 flex-1 flex-col">
       <div className="editing-panels flex min-h-0 flex-1">
-        <LeftRail onOpenWatch={() => setShowWatch(true)} />
+        <LeftRail onOpenWatch={() => setShowWatch(true)} onDanmakuChanged={() => setTimelineRev((n) => n + 1)} />
 
         {/* 中央 */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 overflow-y-auto p-3">
@@ -378,6 +461,7 @@ export function Workbench({ onCloseProject, onNext }: { onCloseProject: () => vo
               {(tab !== "transcript" || showTranscriptTimeline) && <Timeline
                 filePath={file.path}
                 durationSec={durationSec}
+                refreshKey={timelineRev}
                 candidates={candidates}
                 focusedId={focusedId}
                 currentSec={currentSec}
@@ -455,8 +539,16 @@ export function Workbench({ onCloseProject, onNext }: { onCloseProject: () => vo
               </div>
               {tab === "transcript" ? (
                 <TranscriptPanel transcript={transcript} visualNotes={stats.vision?.notes} onSeek={seek} onPick={(ids) => { setPickInitialIds(ids); setShowPick(true); }} onAudition={(startSec, endSec) => setTransportCommand((previous) => ({ id: (previous?.id ?? 0) + 1, action: "audition", startSec, endSec }))} />
+              ) : candidates && candidates.length > 0 ? (
+                <CandidateTable
+                  candidates={candidates}
+                  selected={selected}
+                  focusedId={focusedId}
+                  onFocus={focusCandidate}
+                  onToggle={(id) => session.toggleSelected(id)}
+                />
               ) : !llmReady ? (
-                // LLM 未配置:指路设置中心(配置本体已移到那里)
+                // LLM 未配置且尚无候选:指路设置中心(配置本体已移到那里)
                 <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-line/70 p-6 text-center">
                   <LuKeyRound className="h-6 w-6 text-ember" />
                   <p className="max-w-md text-[12.5px] leading-relaxed text-mut">{t("llmNeeded")}</p>
@@ -489,14 +581,6 @@ export function Workbench({ onCloseProject, onNext }: { onCloseProject: () => vo
                     </button>
                   </div>
                 </div>
-              ) : candidates && candidates.length > 0 ? (
-                <CandidateTable
-                  candidates={candidates}
-                  selected={selected}
-                  focusedId={focusedId}
-                  onFocus={focusCandidate}
-                  onToggle={(id) => session.toggleSelected(id)}
-                />
               ) : candidates ? (
                 <p className="flex min-h-0 flex-1 items-center justify-center rounded-xl border border-line/60 bg-panel/60 p-6 text-center text-[12px] text-mut">
                   {th("empty")}

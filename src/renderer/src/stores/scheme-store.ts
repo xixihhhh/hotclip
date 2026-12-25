@@ -21,7 +21,7 @@ export const SCHEME_KEYS = [
   "normalizeLoudness", "denoise", "denoiseMode", "muteSensitive", "sfx",
   "captionStyle", "speakerLabels", "translate", "subtitleFile",
   "publishCopy", "aiCover", "aigcLabel", "evidencePack", "publishPack", "packPlatforms", "seriesPack",
-  "jianyingDraft", "timeline", "compilation",
+  "jianyingDraft", "timeline", "fcpxml", "reviewPage", "compilation",
   "variants", "templateJitter",
 ] as const satisfies readonly (keyof RenderPrefs)[];
 

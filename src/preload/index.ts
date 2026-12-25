@@ -7,6 +7,11 @@ import type { HotClipApi, TranscribeProgressEvent, ExportProgressEvent, UrlImpor
 
 const api: HotClipApi = {
   selectMedia: () => ipcRenderer.invoke("hotclip:select-media"),
+  openSampleProject: (locale) => ipcRenderer.invoke("hotclip:sample-project-open", locale),
+  importDanmaku: (filePath, durationSec, offsetSec) =>
+    ipcRenderer.invoke("hotclip:import-danmaku", filePath, durationSec, offsetSec),
+  setDanmakuOffset: (filePath, durationSec, offsetSec) =>
+    ipcRenderer.invoke("hotclip:set-danmaku-offset", filePath, durationSec, offsetSec),
   importMediaUrl: (url) => ipcRenderer.invoke("hotclip:import-media-url", url),
   onUrlImportProgress: (cb) => {
     const listener = (_e: IpcRendererEvent, p: UrlImportProgressEvent): void => cb(p);
@@ -54,7 +59,9 @@ const api: HotClipApi = {
   // 不看 query,多个 <video> 用 ?view=xxx 区分是无效的,仍会共享同一媒体缓冲而撞车。
   // 主进程按 pathname 第 2 段做资源区分,第 3 段才是真实文件路径。
   mediaUrl: (filePath, view = "main") =>
-    `hotclip-media://local/${encodeURIComponent(view)}/${encodeURIComponent(filePath)}`,
+    filePath.startsWith("sample://")
+      ? ""
+      : `hotclip-media://local/${encodeURIComponent(view)}/${encodeURIComponent(filePath)}`,
   selectImage: () => ipcRenderer.invoke("hotclip:select-image"),
   selectAudio: () => ipcRenderer.invoke("hotclip:select-audio"),
   generateBgm: (config, genreId) => ipcRenderer.invoke("hotclip:generate-bgm", config, genreId),

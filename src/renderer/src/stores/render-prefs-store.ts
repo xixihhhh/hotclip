@@ -58,6 +58,10 @@ export interface RenderPrefs {
   publishCopy: boolean;
   subtitleFile: boolean;
   timeline: boolean;
+  /** FCPXML v1.10 时间线:带标记/裁切关键帧/字幕轨导入 Resolve/FCP/Premiere。 */
+  fcpxml: boolean;
+  /** 离线手机壳审阅页 review.html:带安全区叠层、变形度评分与一键批注。 */
+  reviewPage: boolean;
   /** 剪映草稿:每条切片一个草稿文件夹,拷进剪映草稿目录即可打开精修。 */
   jianyingDraft: boolean;
   /** AI 封面档位:off 关 / volume=Seedream 走量 / premium=Nano Banana Pro 精品。 */
@@ -127,6 +131,8 @@ export const RENDER_PREF_DEFAULTS: RenderPrefs = {
   publishCopy: false,
   subtitleFile: false,
   timeline: false,
+  fcpxml: false,
+  reviewPage: false,
   jianyingDraft: false, // 草稿是额外产物(每条一个文件夹),默认关按需开
   aiCover: "off", // 每张封面按次计费(云端),默认关由用户开档
   aigcLabel: false,

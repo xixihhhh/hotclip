@@ -52,6 +52,8 @@ const STAGE_KEY: Record<TranscribeProgressEvent["stage"], string> = {
 /** catalog id → i18n name/desc keys (unknown ids fall back to raw id). */
 const ENGINE_TEXT: Record<string, { name: string; desc: string }> = {
   sensevoice: { name: "engineSensevoiceName", desc: "engineSensevoiceDesc" },
+  "parakeet-tdt-v3": { name: "engineParakeetName", desc: "engineParakeetDesc" },
+  "whisper-turbo": { name: "engineWhisperTurboName", desc: "engineWhisperTurboDesc" },
   paraformer: { name: "engineParaformerName", desc: "engineParaformerDesc" },
   qwen3: { name: "engineQwenName", desc: "engineQwenDesc" },
   fireredasr: { name: "engineFireredName", desc: "engineFireredDesc" },

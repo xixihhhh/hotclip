@@ -1,4 +1,7 @@
 import { describe, it, expect } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "fs";
+import { tmpdir } from "os";
+import { join } from "path";
 import {
   parseBiliDanmakuXml,
   parseDouyinDanmakuJsonl,
@@ -7,6 +10,9 @@ import {
   danmakuPathFor,
   danmakuPathsFor,
   danmakuHeatCurve,
+  shiftDanmakuItems,
+  parseDanmakuFile,
+  collectDanmakuSignal,
   type DanmakuItem,
 } from "../danmaku";
 
@@ -229,5 +235,51 @@ describe("danmakuHeatCurve", () => {
   it("空输入/非法时长返回空", () => {
     expect(danmakuHeatCurve([], 600, 120)).toEqual([]);
     expect(danmakuHeatCurve([{ t: 1, text: "x" }], 0, 120)).toEqual([]);
+  });
+});
+
+describe("shiftDanmakuItems & explicit danmaku import override", () => {
+  it("按秒级 offsetSec 偏移时间轴并过滤落到 0 秒前的弹幕", () => {
+    const items: DanmakuItem[] = [
+      { t: 3, text: "开场" },
+      { t: 12, text: "666" },
+      { t: 25, text: "哈哈哈" },
+    ];
+    expect(shiftDanmakuItems(items, -5)).toEqual([
+      { t: 7, text: "666" },
+      { t: 20, text: "哈哈哈" },
+    ]);
+    expect(shiftDanmakuItems(items, 2.5)).toEqual([
+      { t: 5.5, text: "开场" },
+      { t: 14.5, text: "666" },
+      { t: 27.5, text: "哈哈哈" },
+    ]);
+  });
+
+  it("显式导入外部 B 站 XML 弹幕并叠加 offsetSec 刷新峰值位置", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "hotclip-danmaku-override-"));
+    try {
+      const lines: string[] = [];
+      for (let t = 0; t < 300; t += 20) lines.push(`<d p="${t},1,25,16777215,0,0,u${t}">日常</d>`);
+      for (let i = 0; i < 12; i++) lines.push(`<d p="${100 + i * 0.4},1,25,16777215,0,0,h${i}">哈哈哈</d>`);
+      const xmlPath = join(dir, "external_room.xml");
+      writeFileSync(xmlPath, `<i>${lines.join("\n")}</i>`, "utf8");
+
+      const parsed = await parseDanmakuFile(xmlPath, 20);
+      expect(parsed?.length).toBeGreaterThanOrEqual(20);
+
+      const shifted = await collectDanmakuSignal(join(dir, "unrelated-video.mp4"), 360, {
+        path: xmlPath,
+        offsetSec: 20,
+      });
+      expect(shifted).not.toBeNull();
+      expect(shifted!.stats.count).toBe(lines.length);
+      expect(shifted!.danmakuPeaks.length).toBeGreaterThanOrEqual(1);
+      // 原始峰值在 100s,+20s 偏移后峰值应移到 120s 附近
+      expect(shifted!.danmakuPeaks[0].startSec).toBeGreaterThanOrEqual(110);
+      expect(shifted!.danmakuPeaks[0].startSec).toBeLessThanOrEqual(125);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

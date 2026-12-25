@@ -51,6 +51,8 @@ export function buildRenderToggles(opts: {
     publishCopy: prefs.publishCopy ? { llm: config } : undefined,
     subtitleFile: prefs.subtitleFile,
     timeline: prefs.timeline,
+    fcpxml: prefs.fcpxml,
+    reviewPage: prefs.reviewPage,
     jianyingDraft: prefs.jianyingDraft,
     aigcLabel: prefs.aigcLabel,
     evidencePack: prefs.evidencePack,

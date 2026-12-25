@@ -20,17 +20,13 @@ import { sanitizeBrand } from "@core/brand";
 import { probeMedia } from "@core/probe";
 import { planColorRender } from "@core/color";
 import { analysisVideoIdentity, type AnalysisVideoOptions } from "@core/analysis-video";
-import { SenseVoiceEngine } from "@core/transcribe/sensevoice";
-import { ParaformerEngine } from "@core/transcribe/paraformer";
-import { FireRedEngine } from "@core/transcribe/firered";
-import { ElevenLabsEngine } from "@core/transcribe/elevenlabs";
+import { listAsrEnginesWithInstallState, resolveAsrEngineId } from "@core/transcribe/registry";
 import { readTranscriptCache, writeTranscriptCache } from "@core/transcribe/cache";
 import { importSubtitleText } from "@core/subtitle-import";
 import { withAtomicOutput } from "@core/atomic-output";
 import { validateSubtitleInput } from "../shared/subtitle-import";
-import { isModelInstalled, ensureModel, SENSEVOICE_MODEL, PARAFORMER_MODEL, FIRERED_MODEL, SEGMENTATION_MODEL, SPEAKER_EMBEDDING_MODEL } from "@core/models";
+import { ensureModel, SEGMENTATION_MODEL, SPEAKER_EMBEDDING_MODEL } from "@core/models";
 import { runDiarization, labelTranscript } from "@core/diarize";
-import { ASR_CATALOG } from "../shared/asr-catalog";
 import { detectHighlights, chatComplete } from "@core/highlight/detect";
 import { listModels } from "@core/llm-models";
 import { reviewCandidatesVision } from "@core/highlight/review-vision";
@@ -43,8 +39,9 @@ import { generateAiBgm } from "@core/bgm-ai";
 import { validPlatformIds } from "../shared/platform-specs";
 import { FolderWatcher, isVideoFile, isSeen, type SeenMap, type WatchedFile } from "@core/watch";
 import { startWebhookServer, type WebhookServerHandle } from "@core/webhook";
-import { collectDanmakuSignal, readDanmakuItems, danmakuHeatCurve } from "@core/danmaku";
-import { loudnessCurve, motionCurve } from "@core/signals";
+import { collectDanmakuSignal, readDanmakuItems, danmakuHeatCurve, type DanmakuSourceOverride } from "@core/danmaku";
+import { loudnessCurve, motionCurve, youtubeHeatmapCurve, youtubeHeatmapPeaks, blendAudienceHeatCurves } from "@core/signals";
+import { createSampleProjectSnapshot, SAMPLE_SOURCE_PATH } from "@core/sample-project";
 import { extractFilmstrip } from "@core/filmstrip";
 import { collectVoiceEmotionSignal } from "@core/voice-emotion";
 import { checkForUpdate } from "@core/update-check";
@@ -61,7 +58,7 @@ import {
 } from "@core/performance-memory";
 import { buildPerformanceTemplate, clearPublishMetrics, loadPublishLedger, publishExperimentId, registerPublishItems } from "@core/publish-ledger";
 import { summarizeExperiments } from "@core/experiments";
-import { importMediaUrl as downloadMediaUrl } from "@core/url-import";
+import { discoverInfoJsonSidecar, importMediaUrl as downloadMediaUrl } from "@core/url-import";
 import { clearSessionCheckpoint, readSessionCheckpoint, saveSessionCheckpoint } from "@core/session-checkpoint";
 import {
   closeProject,
@@ -521,35 +518,94 @@ ipcMain.handle("hotclip:audio-peaks", async (_event, filePath: unknown, startSec
   return { values: Array.from(track.values), startSec: track.startSec, hopSec: track.hopSec };
 });
 
-// ---- IPC: 工作台时间轴数据(全场响度/弹幕热度曲线 + 缩略图胶片带) ----
+// ---- IPC: 60 秒零 Key 示例工程 & 显式弹幕导入 ----
+
+ipcMain.handle("hotclip:sample-project-open", (_event, locale: unknown) => {
+  const snapshot = createSampleProjectSnapshot({ locale: locale === "en" ? "en" : "zh" });
+  return {
+    id: snapshot.id,
+    name: snapshot.name,
+    checkpoint: snapshot.checkpoint,
+    timeline: snapshot.timeline,
+  };
+});
+
+/** 按视频路径记录用户显式导入的弹幕文件与秒级偏移(避免改写用户素材目录)。 */
+const danmakuOverrides = new Map<string, DanmakuSourceOverride>();
+
+ipcMain.handle("hotclip:import-danmaku", async (_event, filePath: unknown, durationSec: unknown, offsetSec: unknown) => {
+  if (typeof filePath !== "string" || !filePath.trim()) throw new Error("import-danmaku requires a video path");
+  const dur = typeof durationSec === "number" && Number.isFinite(durationSec) && durationSec > 0 ? durationSec : 0;
+  if (dur <= 0) throw new Error("import-danmaku requires a valid duration");
+  const picked = await dialog.showOpenDialog({
+    properties: ["openFile"],
+    filters: [
+      { name: "Danmaku (Bilibili XML / Douyin JSONL)", extensions: ["xml", "jsonl"] },
+      { name: "All Files", extensions: ["*"] },
+    ],
+  });
+  if (picked.canceled || picked.filePaths.length === 0) return null;
+  const danmakuPath = picked.filePaths[0];
+  const offset = typeof offsetSec === "number" && Number.isFinite(offsetSec) ? offsetSec : 0;
+  const override: DanmakuSourceOverride = { path: danmakuPath, offsetSec: offset };
+  const outcome = await collectDanmakuSignal(filePath, dur, override);
+  if (!outcome) return null;
+  danmakuOverrides.set(filePath, override);
+  timelineCache.clear();
+  return { path: danmakuPath, offsetSec: offset, stats: outcome.stats };
+});
+
+ipcMain.handle("hotclip:set-danmaku-offset", async (_event, filePath: unknown, durationSec: unknown, offsetSec: unknown) => {
+  if (typeof filePath !== "string" || !filePath.trim()) throw new Error("set-danmaku-offset requires a video path");
+  const dur = typeof durationSec === "number" && Number.isFinite(durationSec) && durationSec > 0 ? durationSec : 0;
+  if (dur <= 0) throw new Error("set-danmaku-offset requires a valid duration");
+  const offset = typeof offsetSec === "number" && Number.isFinite(offsetSec) ? offsetSec : 0;
+  const prev = danmakuOverrides.get(filePath);
+  const next: DanmakuSourceOverride = { ...(prev?.path ? { path: prev.path } : {}), offsetSec: offset };
+  const outcome = await collectDanmakuSignal(filePath, dur, next);
+  if (!outcome) return null;
+  danmakuOverrides.set(filePath, next);
+  timelineCache.clear();
+  return { path: next.path ?? "", offsetSec: offset, stats: outcome.stats };
+});
+
+// ---- IPC: 工作台时间轴数据(全场响度/弹幕+YouTube回放热度曲线 + 缩略图胶片带) ----
 // 响度复用 warmSignals 缓存的 ebur128 采样(转写期已并行采过,不再解码一遍);
-// 弹幕读视频旁的弹幕文件;缩略图串行抽 8 帧。各路 fail-open。
+// 弹幕读显式导入或视频旁自动发现的弹幕文件,并与 YouTube .info.json 回放热区融合;缩略图串行抽 8 帧。各路 fail-open。
 
 const timelineCache = new Map<string, Promise<import("../shared/api-types").TimelineData>>();
 
 ipcMain.handle("hotclip:timeline-data", async (_event, filePath: unknown, durationSec: unknown) => {
   if (typeof filePath !== "string" || !filePath.trim()) throw new Error("timeline-data requires a file path");
+  if (filePath === SAMPLE_SOURCE_PATH) {
+    return createSampleProjectSnapshot().timeline;
+  }
   const dur = typeof durationSec === "number" && Number.isFinite(durationSec) && durationSec > 0 ? durationSec : 0;
   if (dur <= 0) throw new Error("timeline-data requires a duration");
   const media = await probeMedia(filePath).catch(() => null);
   const analysis: AnalysisVideoOptions = media?.hasVideo
     ? { videoStreamIndex: media.videoStreamIndex, color: planColorRender(media) }
     : {};
+  const dmOverride = danmakuOverrides.get(filePath);
+  const dmKey = dmOverride ? `${dmOverride.path ?? "auto"}@${dmOverride.offsetSec ?? 0}` : "auto";
   const sourceId = await fingerprintEvidenceSource(filePath).then(evidenceSourceId).catch(() => filePath);
-  const key = `${sourceId}|${analysisVideoIdentity(analysis)}|${Math.round(dur)}`;
+  const key = `${sourceId}|${analysisVideoIdentity(analysis)}|${Math.round(dur)}|${dmKey}`;
   let p = timelineCache.get(key);
   if (!p) {
     p = (async () => {
       const bins = Math.min(720, Math.max(120, Math.round(dur / 5)));
-      const [signals, items, thumbs] = await Promise.all([
+      const [signals, items, ytMeta, thumbs] = await Promise.all([
         warmSignals(filePath, analysis),
-        readDanmakuItems(filePath).catch(() => null),
+        readDanmakuItems(filePath, dmOverride).catch(() => null),
+        discoverInfoJsonSidecar(filePath).catch(() => null),
         extractFilmstrip(filePath, dur, 8, analysis).catch(() => [] as string[]),
       ]);
+      const dmCurve = items ? danmakuHeatCurve(items, dur, bins) : [];
+      const ytCurve = ytMeta?.heatmap ? youtubeHeatmapCurve(ytMeta.heatmap, dur, bins) : [];
       return {
         loudness: signals?.loudnessSamples ? loudnessCurve(signals.loudnessSamples, dur, bins) : [],
         motion: signals?.motionSamples ? motionCurve(signals.motionSamples, dur, bins) : [],
-        danmaku: items ? danmakuHeatCurve(items, dur, bins) : [],
+        danmaku: blendAudienceHeatCurves(dmCurve, ytCurve),
         thumbs,
         binSec: dur / bins,
       };
@@ -637,22 +693,7 @@ const transcriptCacheDir = (): string => join(app.getPath("userData"), "transcri
 const baseRenderCacheDir = (): string => join(app.getPath("userData"), "render-cache");
 const baseEvidenceCacheDir = (): string => join(app.getPath("userData"), "evidence-index");
 
-/** catalog id → engine factory + its model asset (for install checks). */
-const ASR_ENGINES = {
-  sensevoice: { make: () => new SenseVoiceEngine(modelsRoot()), asset: SENSEVOICE_MODEL },
-  paraformer: { make: () => new ParaformerEngine(modelsRoot()), asset: PARAFORMER_MODEL },
-  fireredasr: { make: () => new FireRedEngine(modelsRoot()), asset: FIRERED_MODEL },
-} as const;
-
-ipcMain.handle("hotclip:list-asr-engines", async () => {
-  return Promise.all(
-    ASR_CATALOG.map(async (facts) => {
-      const entry = ASR_ENGINES[facts.id as keyof typeof ASR_ENGINES];
-      const installed = entry ? await isModelInstalled(modelsRoot(), entry.asset) : false;
-      return { ...facts, installed };
-    })
-  );
-});
+ipcMain.handle("hotclip:list-asr-engines", () => listAsrEnginesWithInstallState(modelsRoot()));
 
 let transcribing = false;
 let transcriptionAbort: AbortController | null = null;
@@ -736,12 +777,7 @@ ipcMain.handle("hotclip:transcribe", async (event, filePath: unknown, engineId: 
   transcriptionAbort = abort;
   void warmSignals(filePath); // runs alongside transcription
   try {
-    const resolvedEngineId =
-      engineId === "elevenlabs" || engineId === "qwen3"
-        ? engineId
-        : typeof engineId === "string" && engineId in ASR_ENGINES
-          ? engineId
-          : "sensevoice";
+    const resolvedEngineId = resolveAsrEngineId(engineId);
     // Persistent cache: same file (size+mtime) + same engine → skip the slowest
     // step entirely. Stat may fail (unusual paths) — then we just transcribe.
     let fileStat: { size: number; mtimeMs: number } | undefined;
@@ -846,12 +882,26 @@ ipcMain.handle(
     let voicePending: Promise<Awaited<ReturnType<typeof collectVoiceEmotionSignal>>> = Promise.resolve(null);
     if (typeof filePath === "string" && filePath.trim()) {
       const media = await probeMedia(filePath).catch(() => null);
-      // 弹幕热度(零配置):视频旁同名 .xml(录播姬约定)自动发现,纯音频也适用
+      // 弹幕热度(显式导入优先,否则视频旁同名 .xml/.jsonl 自动发现) + YouTube 回放热区(Signal #10)
       if (media && media.durationSec > 1) {
-        const dm = await collectDanmakuSignal(filePath, media.durationSec);
-        if (dm) {
-          signals = { loudPeaks: [], cutDense: [], ...signals, danmakuPeaks: dm.danmakuPeaks };
-          danmakuStats = dm.stats;
+        const [dm, ytMeta] = await Promise.all([
+          collectDanmakuSignal(filePath, media.durationSec, danmakuOverrides.get(filePath)),
+          discoverInfoJsonSidecar(filePath).catch(() => null),
+        ]);
+        const ytHeatmapPeaks = ytMeta?.heatmap
+          ? youtubeHeatmapPeaks(ytMeta.heatmap, media.durationSec)
+          : [];
+        if (dm || ytHeatmapPeaks.length > 0 || (ytMeta?.chapters && ytMeta.chapters.length > 0)) {
+          signals = {
+            loudPeaks: [],
+            cutDense: [],
+            ...signals,
+            ...(dm ? { danmakuPeaks: dm.danmakuPeaks } : {}),
+            ...(ytMeta?.heatmap ? { heatmapSamples: ytMeta.heatmap } : {}),
+            ...(ytHeatmapPeaks.length > 0 ? { heatmapPeaks: ytHeatmapPeaks } : {}),
+            ...(ytMeta?.chapters && ytMeta.chapters.length > 0 ? { chapters: ytMeta.chapters } : {}),
+          };
+          if (dm) danmakuStats = dm.stats;
         }
         // 语音情绪/笑声掌声(零配置,复用已装的 SenseVoice 权重):纯音频素材也适用,
         // 与画面侧信号并发跑——它只吃 CPU 解码,不和抽帧抢 ffmpeg
@@ -1168,6 +1218,8 @@ ipcMain.handle("hotclip:export-clips", async (event, filePath: unknown, clips: u
       translateLang: translations ? opts.translate!.targetLang : undefined,
       subtitleFile: Boolean(opts.subtitleFile),
       timeline: Boolean(opts.timeline),
+      fcpxml: Boolean(opts.fcpxml),
+      reviewPage: Boolean(opts.reviewPage),
       // 剪映草稿(v0.14):AI 切点进剪映时间轴,国民级「粗剪→精修」通道
       jianyingDraft: Boolean(opts.jianyingDraft),
       aigcLabel: Boolean(opts.aigcLabel),

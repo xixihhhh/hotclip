@@ -268,19 +268,53 @@ export function danmakuPathsFor(videoPath: string): string[] {
   return [...new Set(out)];
 }
 
+/** 显式关联的外部弹幕文件及可选秒级时间偏移。 */
+export interface DanmakuSourceOverride {
+  /** 显式选择的 .xml / .jsonl 路径;缺省时沿用视频旁自动发现。 */
+  path?: string;
+  /** 弹幕时间偏移(秒):正数表示弹幕整体延后,负数表示提前。 */
+  offsetSec?: number;
+}
+
+/** 对弹幕条目施加秒级时间偏移,过滤掉偏移后落在视频开头之前的条目。纯函数。 */
+export function shiftDanmakuItems(items: DanmakuItem[], offsetSec: number): DanmakuItem[] {
+  if (!Number.isFinite(offsetSec) || offsetSec === 0) return items;
+  return items
+    .map((item) => ({ ...item, t: Number((item.t + offsetSec).toFixed(3)) }))
+    .filter((item) => item.t >= 0)
+    .sort((a, b) => a.t - b.t);
+}
+
+/** 按扩展名解析单个弹幕文件(.xml B站格式 / .jsonl 抖音格式),并应用可选时间偏移。 */
+export async function parseDanmakuFile(filePath: string, offsetSec = 0): Promise<DanmakuItem[] | null> {
+  try {
+    const raw = await readFile(filePath, "utf8");
+    const parsed = filePath.toLowerCase().endsWith(".xml")
+      ? parseBiliDanmakuXml(raw)
+      : parseDouyinDanmakuJsonl(raw);
+    const shifted = shiftDanmakuItems(parsed, offsetSec);
+    return shifted.length > 0 ? shifted : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * 读视频旁的弹幕文件(按 danmakuPathsFor 优先级逐个试),解析出弹幕条目。
+ * 读视频关联的弹幕文件:优先读用户显式导入的 `override.path`,否则按
+ * `danmakuPathsFor` 优先级自动发现视频旁同名文件,并统一应用 `offsetSec`。
  * 全部落空返回 null。时间轴曲线与峰值信号共用这一个入口。
  */
-export async function readDanmakuItems(videoPath: string): Promise<DanmakuItem[] | null> {
+export async function readDanmakuItems(
+  videoPath: string,
+  override?: DanmakuSourceOverride | null
+): Promise<DanmakuItem[] | null> {
+  const offsetSec = Number.isFinite(override?.offsetSec) ? Number(override?.offsetSec) : 0;
+  if (override?.path) {
+    return parseDanmakuFile(override.path, offsetSec);
+  }
   for (const path of danmakuPathsFor(videoPath)) {
-    try {
-      const raw = await readFile(path, "utf8");
-      const items = path.endsWith(".xml") ? parseBiliDanmakuXml(raw) : parseDouyinDanmakuJsonl(raw);
-      if (items.length >= 20) return items; // 太少不成信号,试下一个候选
-    } catch {
-      // 该候选读不到/解析不了,试下一个
-    }
+    const items = await parseDanmakuFile(path, offsetSec);
+    if (items && items.length >= 20) return items; // 自动发现要求 ≥20 条,过滤误放的小文件
   }
   return null;
 }
@@ -303,10 +337,15 @@ export function danmakuHeatCurve(items: DanmakuItem[], durationSec: number, bins
 }
 
 /**
- * 零配置采集:读弹幕 → 圈峰。任何失败都返回 null,绝不拖垮检测。
+ * 零配置采集(也支持桌面端显式导入弹幕文件与秒级偏移):读弹幕 → 圈峰。
+ * 任何失败都返回 null,绝不拖垮检测。
  */
-export async function collectDanmakuSignal(videoPath: string, durationSec: number): Promise<DanmakuOutcome | null> {
-  const items = await readDanmakuItems(videoPath);
+export async function collectDanmakuSignal(
+  videoPath: string,
+  durationSec: number,
+  override?: DanmakuSourceOverride | null
+): Promise<DanmakuOutcome | null> {
+  const items = await readDanmakuItems(videoPath, override);
   if (!items) return null;
   const peaks = danmakuPeaks(items, durationSec);
   return { danmakuPeaks: peaks, stats: { count: items.length, peakCount: peaks.length } };

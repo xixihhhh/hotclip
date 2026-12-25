@@ -171,6 +171,45 @@ const browserMock: HotClipApi = {
     await sleep(300);
     return "/demo/我的直播回放-2026-07-04.mp4";
   },
+  async openSampleProject(locale = "zh") {
+    const tr = mockTranscript();
+    const res = await this.detectHighlights(tr, { baseUrl: "", apiKey: "", model: "" }, "sample://hotclip-demo-60s.mp4", true);
+    const transcript = res.transcript ?? tr;
+    const timeline = await this.timelineData("sample://hotclip-demo-60s.mp4", 60);
+    return {
+      id: "sample-demo-60s",
+      name: locale === "en" ? "Sample Project · 60s Zero-Key Demo" : "示例项目 · 60秒零门槛体验",
+      checkpoint: {
+        file: { ...MOCK_MEDIA, path: "sample://hotclip-demo-60s.mp4", durationSec: 60 },
+        transcript: { ...transcript, durationSec: 60 },
+        candidates: res.candidates,
+        selected: res.candidates.filter((c) => c.recommended).map((c) => c.id),
+        focusedId: res.candidates[0]?.id ?? null,
+        stats: {
+          funnel: null,
+          vision: null,
+          emotion: res.emotion ?? null,
+          danmaku: res.danmaku ?? null,
+          voice: res.voice ?? null,
+          reference: null,
+          referenceError: null,
+        },
+        diarize: true,
+        referencePath: null,
+        paramsDirty: false,
+        savedAt: new Date().toISOString(),
+      },
+      timeline,
+    };
+  },
+  async importDanmaku(_filePath, _durationSec, offsetSec = 0) {
+    await sleep(180);
+    return { path: "/demo/直播弹幕.xml", offsetSec, stats: { count: 4213, peakCount: 5 } };
+  },
+  async setDanmakuOffset(_filePath, _durationSec, offsetSec) {
+    await sleep(80);
+    return { path: "/demo/直播弹幕.xml", offsetSec, stats: { count: 4213, peakCount: 5 } };
+  },
   async importMediaUrl() {
     mockUrlImportCancelled = false;
     emitUrlImport({ stage: "resolving" });
@@ -585,7 +624,9 @@ const browserMock: HotClipApi = {
     await sleep(200);
     const root = "/Library/Application Support/hotclip/models";
     const demo = [
-      ["sensevoice-2024-07-17", "useAsrFast", true, 940_000_000, 1_047_870_769],
+      ["sensevoice-int8-2025-09-09", "useAsrFast", true, 165_783_878, 165_783_878],
+      ["parakeet-tdt-0.6b-v3-int8", "useAsrParakeet", false, 0, 488_251_891],
+      ["whisper-turbo-int8", "useAsrWhisperTurbo", false, 0, 563_790_207],
       ["paraformer-zh-2023-09-14", "useAsrAccurate", false, 0, 251_658_240],
       ["fireredasr-aed-l", "useAsrDialect", false, 0, 545_259_520],
       ["punct-zh-en", "usePunct", true, 41_900_000, 44_040_192],

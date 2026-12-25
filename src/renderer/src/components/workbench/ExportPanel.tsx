@@ -297,6 +297,8 @@ export function ExportPanel({
             <SwitchRow label={th("optEvidence")} hint={th("optEvidenceHint")} on={prefs.evidencePack} onToggle={() => setPref({ evidencePack: !prefs.evidencePack })} />
             <SwitchRow label={th("optJianying")} hint={th("optJianyingHint")} on={prefs.jianyingDraft} onToggle={() => setPref({ jianyingDraft: !prefs.jianyingDraft })} />
             <SwitchRow label={th("optTimeline")} hint={th("optTimelineHint")} on={prefs.timeline} onToggle={() => setPref({ timeline: !prefs.timeline })} />
+            <SwitchRow label={th("optFcpxml")} hint={th("optFcpxmlHint")} on={prefs.fcpxml} onToggle={() => setPref({ fcpxml: !prefs.fcpxml })} />
+            <SwitchRow label={th("optReviewPage")} hint={th("optReviewPageHint")} on={prefs.reviewPage} onToggle={() => setPref({ reviewPage: !prefs.reviewPage })} />
             <SwitchRow label={th("optCompilation")} hint={th("optCompilationHint")} on={prefs.compilation} onToggle={() => setPref({ compilation: !prefs.compilation })} />
           </Group>
 

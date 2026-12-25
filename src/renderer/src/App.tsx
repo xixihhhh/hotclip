@@ -18,6 +18,7 @@ import {
   LuLoaderCircle,
   LuSettings,
   LuShieldCheck,
+  LuSparkles,
   LuWandSparkles,
   LuX,
 } from "react-icons/lu";
@@ -71,8 +72,9 @@ function PipeChip({ label, state, extra }: { label: string; state: "done" | "bus
 }
 
 /** 导入页:工作区的空态——拖放区 + 录播监听入口,营销话术退场。 */
-function ImportStage({ onImportFile, onNext, projects, onOpen }: {
+function ImportStage({ onImportFile, onOpenSample, onNext, projects, onOpen }: {
   onImportFile: (file: ProbedFile) => Promise<void>;
+  onOpenSample: () => Promise<void>;
   onNext: () => Promise<boolean>;
   projects: ProjectSummary[];
   onOpen: (id: string) => Promise<void>;
@@ -150,9 +152,21 @@ function ImportStage({ onImportFile, onNext, projects, onOpen }: {
       <div className="media-home-inner">
         <div className="desk-heading">
           <h1>{t("deskTitle")}</h1>
-          <button type="button" className="desk-quiet" onClick={() => setShowWatch(true)}>
-            <LuFolderSearch aria-hidden="true" size={16} />{t("deskWatch")}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="desk-secondary"
+              disabled={busy || urlBusy}
+              title={t("deskTrySampleHint")}
+              onClick={() => void onOpenSample().catch(() => setError(t("projectCreateFailed")))}
+            >
+              <LuSparkles aria-hidden="true" size={15} />
+              {t("deskTrySample")}
+            </button>
+            <button type="button" className="desk-quiet" onClick={() => setShowWatch(true)}>
+              <LuFolderSearch aria-hidden="true" size={16} />{t("deskWatch")}
+            </button>
+          </div>
         </div>
         <div className="media-launch-grid">
           <section className="media-source">
@@ -335,6 +349,16 @@ export default function App(): React.JSX.Element {
     setCheckpointWarning(false);
     setShowProjects(false);
   }, [flushActiveProject, replaceProject, setActiveProjectId]);
+
+  const openZeroKeySample = useCallback(async (): Promise<void> => {
+    if (activeProjectIdRef.current) await flushActiveProject();
+    await getApi().projectClose().catch(() => {});
+    const sample = await getApi().openSampleProject(locale === "en" ? "en" : "zh");
+    setActiveProjectId(null);
+    setCheckpointWarning(false);
+    setShowProjects(false);
+    useSession.getState().restore(sample.checkpoint);
+  }, [flushActiveProject, locale, setActiveProjectId]);
 
   const nextEpisode = async (): Promise<boolean> => {
     const filePath = await getApi().selectMedia();
@@ -562,7 +586,7 @@ export default function App(): React.JSX.Element {
       </header>
 
       {/* ---- 视图分派:设置中心 > 工作台 > 导入页 ---- */}
-      {settingsOpen ? <SettingsView /> : file ? <Workbench onNext={nextEpisode} onCloseProject={() => void closeCurrentProject()} /> : <ImportStage projects={projects} onOpen={openSavedProject} onNext={nextEpisode} onImportFile={importFileAsProject} />}
+      {settingsOpen ? <SettingsView /> : file ? <Workbench onNext={nextEpisode} onCloseProject={() => void closeCurrentProject()} /> : <ImportStage projects={projects} onOpen={openSavedProject} onOpenSample={openZeroKeySample} onNext={nextEpisode} onImportFile={importFileAsProject} />}
       {showProjects && (
         <ProjectLibraryModal
           projects={projects}

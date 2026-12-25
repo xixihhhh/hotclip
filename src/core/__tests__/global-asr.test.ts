@@ -28,6 +28,13 @@ import {
   whisperTurboSpec,
 } from "../transcribe/sherpa-offline";
 import { SenseVoiceEngine } from "../transcribe/sensevoice";
+import {
+  createLocalAsrEngine,
+  isLocalAsrEngineId,
+  listAsrEnginesWithInstallState,
+  LOCAL_ASR_ENGINES,
+  resolveAsrEngineId,
+} from "../transcribe/registry";
 
 let tempRoot: string | undefined;
 
@@ -247,5 +254,42 @@ describe("recommendLocalAsrEngine(locale)", () => {
     for (const locale of ["ar-SA", "hi-IN", "tr-TR", "vi-VN", "th-TH", "id-ID"]) {
       expect(recommendLocalAsrEngine(locale), locale).toBe("whisper-turbo");
     }
+  });
+});
+
+describe("Desktop ASR_CATALOG ↔ LOCAL_ASR_ENGINES registry sync (prevents silent SenseVoice fallback)", () => {
+  it("registers every downloadable local ASR_CATALOG engine in LOCAL_ASR_ENGINES", () => {
+    const downloadableLocalIds = ASR_CATALOG
+      .filter((entry) => entry.kind === "local" && !entry.experimental)
+      .map((entry) => entry.id)
+      .sort();
+    const registeredIds = Object.keys(LOCAL_ASR_ENGINES).sort();
+    expect(registeredIds).toEqual(downloadableLocalIds);
+  });
+
+  it("never silently falls back parakeet-tdt-v3 or whisper-turbo to sensevoice", () => {
+    for (const entry of ASR_CATALOG) {
+      expect(resolveAsrEngineId(entry.id), entry.id).toBe(entry.id);
+    }
+    expect(resolveAsrEngineId("parakeet-tdt-v3")).toBe("parakeet-tdt-v3");
+    expect(resolveAsrEngineId("whisper-turbo")).toBe("whisper-turbo");
+    expect(resolveAsrEngineId("unknown-engine")).toBe("sensevoice");
+    expect(resolveAsrEngineId(undefined)).toBe("sensevoice");
+  });
+
+  it("instantiates and checks installation state accurately for parakeet-tdt-v3 and whisper-turbo", async () => {
+    const root = await makeTempDir();
+    await mkdir(join(root, PARAKEET_TDT_V3_MODEL.extractedDir), { recursive: true });
+    await mkdir(join(root, WHISPER_TURBO_MODEL.extractedDir), { recursive: true });
+
+    const list = await listAsrEnginesWithInstallState(root);
+    const byId = new Map(list.map((e) => [e.id, e]));
+    expect(byId.get("parakeet-tdt-v3")?.installed).toBe(true);
+    expect(byId.get("whisper-turbo")?.installed).toBe(true);
+    expect(byId.get("sensevoice")?.installed).toBe(false);
+
+    expect(isLocalAsrEngineId("parakeet-tdt-v3")).toBe(true);
+    expect(createLocalAsrEngine("parakeet-tdt-v3", root).id).toBe("parakeet-tdt-v3-local");
+    expect(createLocalAsrEngine("whisper-turbo", root).id).toBe("whisper-turbo-local");
   });
 });

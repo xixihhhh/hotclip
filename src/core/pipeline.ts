@@ -1,7 +1,5 @@
 import { QwenLocalEngine } from "./transcribe/qwen-local";
-import { ParaformerEngine } from "./transcribe/paraformer";
-import { FireRedEngine } from "./transcribe/firered";
-import { ParakeetTdtV3Engine, WhisperTurboEngine } from "./transcribe/sherpa-offline";
+import { createLocalAsrEngine, isLocalAsrEngineId } from "./transcribe/registry";
 import type { SpeechRunOptions, DetectionOptions, CaptionStyleChoice } from "../shared/api-types";
 import { parseGenre } from "./genre";
 import { isClipLength, normalizeMaxClips } from "../shared/detection-options";
@@ -14,7 +12,6 @@ import { join, dirname, basename, extname } from "path";
 import { stat } from "fs/promises";
 import type { GlossaryEntry, LlmConfig, Transcript, HighlightCandidate } from "../shared/api-types";
 import { applyGlossaryToTranscript } from "../shared/glossary";
-import { SenseVoiceEngine } from "./transcribe/sensevoice";
 import { importSubtitleFile } from "./subtitle-import";
 import { readTranscriptCache, writeTranscriptCache } from "./transcribe/cache";
 import { detectHighlights } from "./highlight/detect";
@@ -99,14 +96,10 @@ export async function transcribeCached(
   const fileStat = { size: s.size, mtimeMs: s.mtimeMs };
   const applied = (t: Transcript): Transcript => applyGlossaryToTranscript(t, glossary ?? []).transcript;
   const engineId = asr.engineId ?? "sensevoice";
-  if (!["sensevoice", "parakeet-tdt-v3", "whisper-turbo", "paraformer", "fireredasr", "qwen3"].includes(engineId)) throw new Error("Unknown local ASR engine");
+  if (engineId !== "qwen3" && !isLocalAsrEngineId(engineId)) throw new Error("Unknown local ASR engine");
   const cached = !asr.restart && engineId !== "qwen3" ? await readTranscriptCache(cacheDir, videoPath, fileStat, engineId) : undefined;
   if (cached) return applied(cached);
-  const engine = engineId === "qwen3" ? new QwenLocalEngine(asr.localServiceUrl)
-    : engineId === "parakeet-tdt-v3" ? new ParakeetTdtV3Engine(modelsRoot)
-    : engineId === "whisper-turbo" ? new WhisperTurboEngine(modelsRoot)
-    : engineId === "paraformer" ? new ParaformerEngine(modelsRoot)
-    : engineId === "fireredasr" ? new FireRedEngine(modelsRoot) : new SenseVoiceEngine(modelsRoot);
+  const engine = engineId === "qwen3" ? new QwenLocalEngine(asr.localServiceUrl) : createLocalAsrEngine(engineId, modelsRoot);
   const t = await engine.transcribe(videoPath, { ...asr, signal, cacheDir });
   if (engineId !== "qwen3") await writeTranscriptCache(cacheDir, videoPath, fileStat, engineId, t).catch(() => {});
   return applied(t);
