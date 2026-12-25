@@ -1,0 +1,44 @@
+{
+  "name": "hotclip",
+  "displayName": "HotClip",
+  "version": "0.38.0",
+  "description": "Turn long videos, livestream VODs, and podcasts into viral 9:16 vertical shorts, Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, offline phone-frame review.html pages, and cross-repo shot-manifest.json handoffs — 100% locally via 12 composable MCP tools.",
+  "author": {
+    "name": "xixihhhh",
+    "url": "https://github.com/xixihhhh"
+  },
+  "license": "AGPL-3.0-only",
+  "homepage": "https://github.com/xixihhhh/hotclip",
+  "repository": "https://github.com/xixihhhh/hotclip",
+  "skills": ["./skills/hotclip"],
+  "mcpServers": {
+    "hotclip": {
+      "command": "npx",
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.38.0/hotclip-mcp-0.38.0.tgz"]
+    }
+  },
+  "interop": {
+    "produces": ["shot-manifest@1.0", "jianying-draft@5.9", "fcpxml@1.10"],
+    "compatibleWith": ["dramake", "clipforge"]
+  },
+  "keywords": [
+    "video",
+    "clipping",
+    "shorts",
+    "podcast",
+    "livestream",
+    "jianying",
+    "capcut",
+    "fcpxml",
+    "shot-manifest",
+    "mcp",
+    "local-first"
+  ],
+  "extensions": {
+    "com.openai": {
+      "pluginManifest": "./.codex-plugin/plugin.json",
+      "marketplace": "./.agents/plugins/marketplace.json",
+      "installCommand": "codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.0/hotclip-mcp-0.38.0.tgz"
+    }
+  }
+}

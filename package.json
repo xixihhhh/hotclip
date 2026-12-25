@@ -21,6 +21,7 @@
     "quality:eval:vision": "tsx tools/vision-model-benchmark.ts",
     "mcp": "tsx src/mcp/server.ts",
     "mcp:bundle": "node packages/hotclip-mcp/build.mjs",
+    "check:release-sync": "node tools/check-release-sync.mjs",
     "cli": "tsx src/cli/index.ts",
     "start": "electron-vite preview",
     "pack:dir": "electron-vite build && electron-builder --dir",

@@ -5,9 +5,10 @@
   "display_name": "HotClip",
   "version": "0.38.0",
   "license": "AGPL-3.0-only",
-  "description": "Local-first AI video clipping pipeline and 12-tool MCP server — turn long videos, livestream replays, and podcasts into 9:16 vertical shorts, editable Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, offline phone-frame review pages, and cross-repo shot-manifest.json handoffs.",
+  "description": "Local-first AI video clipping pipeline and 12-tool MCP server — turn long videos, livestream replays, and podcasts into 9:16 vertical shorts, editable Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, offline phone-frame review.html pages, and cross-repo shot-manifest.json handoffs.",
   "homepage": "https://github.com/xixihhhh/hotclip",
   "repository": "https://github.com/xixihhhh/hotclip",
+  "install_guide": "install.md",
   "skills": [
     {
       "name": "hotclip",
@@ -51,7 +52,7 @@
   },
   "interop": {
     "produces": ["shot-manifest@1.0", "jianying-draft@5.9", "fcpxml@1.10"],
-    "compatible_with": ["clipforge", "dramake"]
+    "compatible_with": ["dramake", "clipforge"]
   },
   "tags": [
     "video",
@@ -62,6 +63,8 @@
     "asr",
     "jianying",
     "capcut",
+    "fcpxml",
+    "shot-manifest",
     "mcp",
     "local-first"
   ]

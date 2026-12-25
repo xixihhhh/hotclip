@@ -1,0 +1,45 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.xixihhhh/hotclip-mcp",
+  "title": "HotClip MCP Server",
+  "description": "Zero-clone local AI video clipping MCP server with 12 composable tools for URL/podcast ingest, on-device ASR, evidence search, highlight detection, 9:16 vertical clipping, stitching, Jianying drafts, FCPXML v1.10, offline review.html, and shot-manifest.json.",
+  "version": "0.38.0",
+  "repository": {
+    "url": "https://github.com/xixihhhh/hotclip",
+    "source": "github",
+    "subfolder": "packages/hotclip-mcp"
+  },
+  "websiteUrl": "https://xixihhhh.github.io/hotclip/en.html",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "hotclip-mcp",
+      "version": "0.38.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "HOTCLIP_LLM_BASE_URL",
+          "description": "OpenAI-compatible LLM base URL (required only for detect_highlights and clip_video; e.g. http://localhost:11434/v1).",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "HOTCLIP_LLM_MODEL",
+          "description": "LLM model identifier (required only for detect_highlights and clip_video; e.g. qwen3:8b).",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "HOTCLIP_LLM_API_KEY",
+          "description": "API key for cloud LLM endpoints (optional for local Ollama).",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

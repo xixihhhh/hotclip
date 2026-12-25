@@ -1,0 +1,31 @@
+{
+  "name": "hotclip",
+  "displayName": "HotClip",
+  "version": "0.38.0",
+  "description": "Local-first AI video clipping pipeline and 12-tool MCP server for long videos, livestream VODs, and podcasts.",
+  "author": {
+    "name": "xixihhhh",
+    "url": "https://github.com/xixihhhh"
+  },
+  "homepage": "https://github.com/xixihhhh/hotclip",
+  "repository": "https://github.com/xixihhhh/hotclip",
+  "license": "AGPL-3.0-only",
+  "skills": ["./skills/hotclip"],
+  "mcpServers": {
+    "hotclip": {
+      "command": "npx",
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.38.0/hotclip-mcp-0.38.0.tgz"]
+    }
+  },
+  "keywords": [
+    "video",
+    "clipping",
+    "shorts",
+    "podcast",
+    "livestream",
+    "jianying",
+    "fcpxml",
+    "shot-manifest",
+    "mcp"
+  ]
+}

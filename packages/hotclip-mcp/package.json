@@ -1,5 +1,6 @@
 {
   "name": "hotclip-mcp",
+  "mcpName": "io.github.xixihhhh/hotclip-mcp",
   "version": "0.38.0",
   "description": "Zero-clone local AI video clipping MCP server for HotClip — 12 composable tools for URL/podcast ingest, on-device ASR, evidence search, highlight detection, 9:16 vertical clipping, segment stitching, Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, offline phone-frame review.html pages, cross-repo shot-manifest.json export, deformation scoring, and performance feedback.",
   "license": "AGPL-3.0-only",
@@ -10,7 +11,8 @@
   "files": [
     "bin",
     "dist",
-    "README.md"
+    "README.md",
+    "server.json"
   ],
   "engines": {
     "node": ">=20"

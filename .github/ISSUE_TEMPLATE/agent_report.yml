@@ -1,0 +1,59 @@
+name: 🤖 Agent / MCP Issue Report
+description: Structured bug or schema report filed by an AI agent or MCP/CLI integration
+labels: [bug, agent]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read `.github/AGENT_ISSUE.md` before submitting. Never include API keys or private media files.
+  - type: input
+    id: version
+    attributes:
+      label: HotClip / hotclip-mcp Version
+      placeholder: "0.38.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: client
+    attributes:
+      label: Agent / Client Host
+      options:
+        - Claude Code
+        - OpenAI Codex CLI
+        - Cursor
+        - Claude Desktop
+        - OpenClaw / ClawHub
+        - Headless CLI
+        - Other MCP Client
+    validations:
+      required: true
+  - type: input
+    id: tool
+    attributes:
+      label: MCP Tool or CLI Command
+      placeholder: "e.g. export_shot_manifest, transcribe_video, clip_video, pnpm cli highlights"
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Sanitized Doctor Output
+      description: Output of `hotclip-mcp --doctor` or `pnpm cli doctor` (with secrets redacted).
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Tool Arguments & Observed Error / Receipt
+      description: Sanitized JSON input, exact error text, or unexpected schema output.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      placeholder: Describe the expected output, schema fields, or exit status.
+    validations:
+      required: true

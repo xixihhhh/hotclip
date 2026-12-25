@@ -1,5 +1,8 @@
 {
   "name": "hotclip",
+  "interface": {
+    "displayName": "HotClip"
+  },
   "owner": {
     "name": "xixihhhh",
     "url": "https://github.com/xixihhhh/hotclip"
@@ -16,7 +19,15 @@
       "name": "hotclip",
       "description": "Turn long videos, livestream VODs, and podcasts into viral 9:16 vertical shorts, Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, offline phone-frame review pages, and cross-repo shot-manifest.json handoffs — 100% locally via 12 composable MCP tools.",
       "version": "0.38.0",
-      "source": "./",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Media & Video",
       "skills": ["./skills/hotclip"],
       "mcpServers": {
         "hotclip": {
@@ -32,6 +43,7 @@
         "livestream",
         "jianying",
         "capcut",
+        "fcpxml",
         "shot-manifest",
         "mcp",
         "local-first"

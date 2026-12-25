@@ -36,8 +36,14 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Verify release & plugin sync
+        run: node tools/check-release-sync.mjs
+
       - name: Unit tests
         run: pnpm test
 
       - name: Build bundles
         run: pnpm build
+
+      - name: Bundle MCP server
+        run: pnpm mcp:bundle
