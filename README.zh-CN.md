@@ -13,7 +13,9 @@
 
 **长视频、直播回放与播客一键切成爆款竖屏短视频 — 本地优先、无水印、无积分制**
 
-[English](README.md) | [简体中文](README.zh-CN.md) | [官网](https://xixihhhh.github.io/hotclip/) | [下载](https://github.com/xixihhhh/hotclip/releases/latest) | [Agent 安装](install.md) | [隐私边界](PRIVACY.md) | [安全政策](SECURITY.md) | [社区讨论](https://github.com/xixihhhh/hotclip/discussions)
+[English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md)
+
+[官网](https://xixihhhh.github.io/hotclip/) | [下载](https://github.com/xixihhhh/hotclip/releases/latest) | [Agent 安装](install.md) | [隐私边界](PRIVACY.md) | [安全政策](SECURITY.md) | [社区讨论](https://github.com/xixihhhh/hotclip/discussions)
 
 <p>
   <a href="https://github.com/xixihhhh/hotclip/releases/latest"><img src="https://img.shields.io/github/v/release/xixihhhh/hotclip?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=ff5722" alt="最新版本"></a>
@@ -27,6 +29,13 @@
 **十路证据链找爆点 · 12 套动效字幕模板 · FCPXML v1.10 与离线审片 · 多机位播客自动切镜 · 零克隆 12 工具 MCP**
 
 100% 本地处理 · 无水印 · 无积分制 · 不限时长 · 无需注册
+
+<p>
+  <a href="docs/media/clip-1.mp4">
+    <img src="docs/media/clip-1-preview.gif" width="260" alt="HotClip 自动生成的 9:16 竖屏爆款切片与动态逐字字幕预览（点击观看原片 MP4）">
+  </a>
+</p>
+<sub><b>真实 9:16 成片直出预览</b> —— 自动竖屏取景 + 关键词高亮动态字幕 · <a href="docs/media/clip-1.mp4">▶ 点击观看原 MP4</a></sub>
 
 </div>
 
@@ -130,6 +139,16 @@
 | Windows 绿色版 | `HotClip-x.y.z-win-x64.zip` | 免安装，解压即用 |
 | macOS（Apple 芯片） | `HotClip-x.y.z-mac-arm64.dmg` | 需 macOS 13 (Ventura) 及以上；拖进「应用程序」 |
 | Linux（实验性） | `HotClip-x.y.z-linux-x64.AppImage` | `chmod +x` 后运行；若报 sandbox 错误请加 `--no-sandbox` |
+
+### 包管理器一键安装（Homebrew / Scoop）
+
+```bash
+# macOS（Homebrew）
+brew install --cask xixihhhh/tap/hotclip
+
+# Windows（Scoop）
+scoop bucket add xixihhhh https://github.com/xixihhhh/scoop-bucket && scoop install hotclip
+```
 
 > ⚠️ **首次启动说明**：Windows 安装包未做商业代码签名，SmartScreen 弹窗请选择「更多信息 → 仍要运行」；macOS 安装包自 v0.32.1 起采用本地临时签名（未经过 Apple 公证），首次启动请在「系统设置 → 隐私与安全性」点击「仍要打开」；如遇「应用已损坏」提示，请查看 [macOS 安装指南](docs/macos-install.md)。
 >

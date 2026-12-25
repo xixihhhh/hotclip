@@ -571,6 +571,21 @@ details p b, details p strong { color: var(--fg); }
 }
 .final-cta h2 { margin-bottom: 12px; }
 .final-cta p { color: var(--fg-dim); margin-bottom: 30px; }
+.pkg-install {
+  margin: 22px auto 0; max-width: 720px; display: grid; gap: 8px; text-align: left;
+}
+.pkg-install > div {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 14px; border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border);
+}
+.pkg-install .pkg-tag {
+  font-size: 11.5px; font-weight: 700; color: var(--brand-2); white-space: nowrap;
+}
+.pkg-install code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px; color: var(--fg); word-break: break-all;
+}
 
 footer {
   margin-top: 76px; padding: 34px 0 46px; border-top: 1px solid var(--border);

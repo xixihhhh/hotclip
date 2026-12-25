@@ -80,6 +80,16 @@ Only `detect_highlights` and `clip_video` require an OpenAI-compatible LLM endpo
 ## 5. Desktop App & Source Checkout
 
 - **Desktop installers (Windows / macOS arm64 / Linux AppImage)**: https://github.com/xixihhhh/hotclip/releases/latest
+- **Package managers (Homebrew / Scoop)**:
+
+```bash
+# macOS (Homebrew Cask)
+brew install --cask xixihhhh/tap/hotclip
+
+# Windows (Scoop)
+scoop bucket add xixihhhh https://github.com/xixihhhh/scoop-bucket && scoop install hotclip
+```
+
 - **From source**:
 
 ```bash

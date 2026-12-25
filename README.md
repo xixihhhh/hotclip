@@ -13,7 +13,9 @@
 
 **A free, local-first Opus Clip alternative — no credits, no watermark, no uploads**
 
-[English](README.md) | [简体中文](README.zh-CN.md) | [Website](https://xixihhhh.github.io/hotclip/en.html) | [Download](https://github.com/xixihhhh/hotclip/releases/latest) | [Agent Install](install.md) | [Privacy](PRIVACY.md) | [Security](SECURITY.md) | [Discussions](https://github.com/xixihhhh/hotclip/discussions)
+[English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md)
+
+[Website](https://xixihhhh.github.io/hotclip/en.html) | [Download](https://github.com/xixihhhh/hotclip/releases/latest) | [Agent Install](install.md) | [Privacy](PRIVACY.md) | [Security](SECURITY.md) | [Discussions](https://github.com/xixihhhh/hotclip/discussions)
 
 <p>
   <a href="https://github.com/xixihhhh/hotclip/releases/latest"><img src="https://img.shields.io/github/v/release/xixihhhh/hotclip?label=release&color=ff5722" alt="Latest release"></a>
@@ -27,6 +29,13 @@
 **10-signal AI highlight detection · 12 motion caption templates · FCPXML v1.10 & offline review · multi-cam podcast auto-switching · zero-clone 12-tool MCP**
 
 100% local · no watermark · no credits · no length caps · no account
+
+<p>
+  <a href="docs/media/clip-1.mp4">
+    <img src="docs/media/clip-1-preview.gif" width="260" alt="HotClip auto-generated 9:16 vertical short with dynamic keyword captions (click to watch full MP4)">
+  </a>
+</p>
+<sub><b>Real 9:16 output preview</b> — auto-framed vertical short with dynamic word-synced captions · <a href="docs/media/clip-1.mp4">▶ Click to watch full MP4</a></sub>
 
 </div>
 
@@ -126,6 +135,16 @@
 | Windows portable | `HotClip-x.y.z-win-x64.zip` | Unzip & run |
 | macOS (Apple Silicon) | `HotClip-x.y.z-mac-arm64.dmg` | macOS 13 (Ventura) or newer; drag into Applications |
 | Linux (experimental) | `HotClip-x.y.z-linux-x64.AppImage` | `chmod +x` then run; add `--no-sandbox` if a sandbox error occurs |
+
+### Package Managers (Homebrew / Scoop)
+
+```bash
+# macOS (Homebrew Cask)
+brew install --cask xixihhhh/tap/hotclip
+
+# Windows (Scoop)
+scoop bucket add xixihhhh https://github.com/xixihhhh/scoop-bucket && scoop install hotclip
+```
 
 > ⚠️ **First-launch note**: Windows builds are unsigned (on SmartScreen, choose **More info → Run anyway**). macOS builds use ad-hoc signatures from v0.32.1 and are not Apple-notarized (allow first launch in **System Settings → Privacy & Security**; if macOS reports "app is damaged", see the [macOS installation guide](docs/macos-install.md)).
 >
