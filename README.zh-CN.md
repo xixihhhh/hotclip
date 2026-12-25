@@ -1,4 +1,9 @@
+<!-- Open AI Video Suite · HotClip -->
+> For AI Agents: read [install.md](install.md)
+
 <div align="center">
+
+**Open AI Video Suite**：[Hub](https://xixihhhh.github.io/) · **HotClip (切片)** · [Dramake (短剧导演)](https://github.com/xixihhhh/ai-short-drama-skill) · [ClipForge (带货工厂)](https://github.com/xixihhhh/clipforge)
 
 <a href="https://github.com/xixihhhh/hotclip/releases/latest">
   <img src="docs/readme-hero.png" alt="HotClip 爆款切片 — 本地 AI · 一键切片：长视频、直播回放一键切成爆款竖屏短视频" width="100%">
@@ -8,11 +13,12 @@
 
 **长视频、直播回放与播客一键切成爆款竖屏短视频 — 本地优先、无水印、无积分制**
 
-[English](README.md) | [简体中文](README.zh-CN.md) | [官网](https://xixihhhh.github.io/hotclip/) | [下载](https://github.com/xixihhhh/hotclip/releases/latest) | [常见问题](#常见问题) | [社区讨论](https://github.com/xixihhhh/hotclip/discussions) | [问题反馈](https://github.com/xixihhhh/hotclip/issues)
+[English](README.md) | [简体中文](README.zh-CN.md) | [官网](https://xixihhhh.github.io/hotclip/) | [下载](https://github.com/xixihhhh/hotclip/releases/latest) | [Agent 安装](install.md) | [隐私边界](PRIVACY.md) | [安全政策](SECURITY.md) | [社区讨论](https://github.com/xixihhhh/hotclip/discussions)
 
 <p>
   <a href="https://github.com/xixihhhh/hotclip/releases/latest"><img src="https://img.shields.io/github/v/release/xixihhhh/hotclip?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=ff5722" alt="最新版本"></a>
   <a href="https://github.com/xixihhhh/hotclip/releases"><img src="https://img.shields.io/github/downloads/xixihhhh/hotclip/total?label=%E4%B8%8B%E8%BD%BD%E9%87%8F&color=ff9800" alt="下载量"></a>
+  <a href="skills.sh.json"><img src="https://img.shields.io/badge/skills.sh-hotclip-111827?logo=sparkles&logoColor=ff7043" alt="skills.sh"></a>
   <img src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%20%7C%20macOS%20%7C%20Linux-blue" alt="平台">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/xixihhhh/hotclip?label=%E5%BC%80%E6%BA%90%E5%8D%8F%E8%AE%AE" alt="License"></a>
   <a href="https://github.com/xixihhhh/hotclip/stargazers"><img src="https://img.shields.io/github/stars/xixihhhh/hotclip?style=social" alt="GitHub stars"></a>
@@ -23,6 +29,30 @@
 100% 本地处理 · 无水印 · 无积分制 · 不限时长 · 无需注册
 
 </div>
+
+## ⚡ 一眼看懂：为什么创作者与 AI Agent 选择 HotClip
+
+| 维度 | **HotClip（AGPL-3.0）** | OpusClip / Klap / Vizard | 剪映 / CapCut 智能切片 | 其他开源（`autoclip` / `FunClip`） |
+|---|---|---|---|---|
+| **价格与限制** | **永久免费开源** · 无水印 · 无积分 · 不限时长 | $15–29+/月，按源分钟扣积分且月底清零，免费带水印 | 核心智能切片与字幕进会员 | 免费开源 |
+| **隐私边界** | **素材 100% 本地处理**（Ollama 全离线或仅发文本 BYOK）— 见 [隐私边界](PRIVACY.md) | 必须上传云端 | 云端处理为主 | 本地 / 自部署 |
+| **多模态与拼接** | **十路证据链**（ASR + 全球聊天 + B站/抖音显式弹幕导入与偏移 + YouTube 回放热区）+ **跨时段多片段拼接** | 黑盒打分，以连续区间为主 | 仅连续区间 | 主要依赖文本逐字稿 |
+| **后期与 Agent 接力** | **剪映草稿 · FCPXML v1.10 · CMX3600 EDL · 离线 `review.html` · `shot-manifest.json` v1.0 · 12 工具 MCP** | 付费档有限 XML | 封闭生态 | 仅 MP4 / SRT |
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│            Open AI Video Suite · 统一清单契约 shot-manifest.json         │
+└─────────────────────────────────────────────────────────────────────────┘
+        │                            │                            │
+        ▼                            ▼                            ▼
+┌────────────────────┐      ┌─────────────────────┐      ┌────────────────────┐
+│     HotClip        │ ───► │  Dramake            │ ───► │     ClipForge      │
+│  导入 · 切片       │      │  导演 · 规划 · 质检 │      │  生成 · 克隆       │
+│  十路证据 · 回流   │ ◄─── │  剧本与分镜编排     │ ◄─── │  批量变体出片      │
+└────────────────────┘      └─────────────────────┘      └────────────────────┘
+```
+
+> **[Hub](https://xixihhhh.github.io/)** · **HotClip (切片)** · **[Dramake (短剧导演)](https://github.com/xixihhhh/ai-short-drama-skill)** · **[ClipForge (带货工厂)](https://github.com/xixihhhh/clipforge)** —— 全部通过标准 `shot-manifest.json` v1.0（`tracks[].kind`）无缝互通。
 
 ## ✨ v0.38.0 重大升级
 
@@ -139,7 +169,7 @@ npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.0/hotclip-mcp
 
 > 待 `hotclip-mcp` 正式发布到 npm 后，以上压缩包 URL 均可简写为 `npx -y hotclip-mcp`。
 
-- **插件与技能生态**：仓库同步提供 **`.agents/plugins`**（Codex / Claude Code / Antigravity / Cursor 通用插件市场）、**`.claude-plugin`**（Claude Code 插件清单）与 **`.clawhub`**（ClawHub 技能包），并保留 `skills/hotclip/SKILL.md`。
+- **插件与技能生态**：仓库同步提供 **`plugin.json`**（通用插件含 `extensions["com.openai"]`）、**`.agents/plugins`**（Codex 插件市场）、**`.codex-plugin`**、**`.claude-plugin`**、**`.cursor-plugin`**、**`.clawhub`**、**`skills.sh.json`**、**`packages/hotclip-mcp/server.json`**（官方 MCP Registry）与 **`install.md`**，并保留 `skills/hotclip/SKILL.md`。
 - **12 工具完整能力**：`ingest_url`、`transcribe_video`、`search_evidence`、`detect_highlights`、`clip_video`、`stitch_segments`、`export_jianying`、`export_shot_manifest`、`score_deformation`、`ingest_feedback`、`export_fcpxml` 与 `export_review_page`。
 
 ## 竞品对比与 HotClip 的五大护城河
@@ -390,14 +420,20 @@ pnpm build        # 构建生产产物
 
 ## 授权与边界
 
-- **开源协议**：**AGPL-3.0-only**（[LICENSE](LICENSE)）
+- **开源协议**：**AGPL-3.0-only**（[LICENSE](LICENSE)）· **隐私边界**：[PRIVACY.md](PRIVACY.md) · **安全政策**：[SECURITY.md](SECURITY.md) · **行为准则**：[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - **使用边界**：HotClip 面向**你自己的内容**或**已获授权的切片**（如官方主播切片授权计划）。请遵守各平台二创与版权规则——未经授权的影视/直播搬运不受支持，也不欢迎。
 
 ## 社区交流
 
 - 💬 [安装与本地配置求助 (Q&A)](https://github.com/xixihhhh/hotclip/discussions/categories/q-a) · 💡 [功能建议与路线图投票 (Ideas)](https://github.com/xixihhhh/hotclip/discussions/categories/ideas) · 🐛 [Bug 反馈](https://github.com/xixihhhh/hotclip/issues)
 
-[![Star History Chart](https://api.star-history.com/svg?repos=xixihhhh/hotclip&type=Date)](https://star-history.com/#xixihhhh/hotclip&Date)
+<a href="https://star-history.com/#xixihhhh/hotclip&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=xixihhhh/hotclip&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=xixihhhh/hotclip&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=xixihhhh/hotclip&type=Date" />
+  </picture>
+</a>
 
 <div align="center">
 

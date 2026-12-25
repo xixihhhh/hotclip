@@ -1,4 +1,9 @@
+<!-- Open AI Video Suite · HotClip -->
+> For AI Agents: read [install.md](install.md)
+
 <div align="center">
+
+**Open AI Video Suite**: [Hub](https://xixihhhh.github.io/) · **HotClip (Clipping)** · [Dramake (Short-Drama Director)](https://github.com/xixihhhh/ai-short-drama-skill) · [ClipForge (Commerce Video Factory)](https://github.com/xixihhhh/clipforge)
 
 <a href="https://github.com/xixihhhh/hotclip/releases/latest">
   <img src="docs/readme-hero-en.png" alt="HotClip — turn long videos, livestream replays and podcasts into viral vertical shorts, locally" width="100%">
@@ -8,11 +13,12 @@
 
 **A free, local-first Opus Clip alternative — no credits, no watermark, no uploads**
 
-[English](README.md) | [简体中文](README.zh-CN.md) | [Website](https://xixihhhh.github.io/hotclip/en.html) | [Download](https://github.com/xixihhhh/hotclip/releases/latest) | [FAQ](#faq) | [Discussions](https://github.com/xixihhhh/hotclip/discussions) | [Issues](https://github.com/xixihhhh/hotclip/issues)
+[English](README.md) | [简体中文](README.zh-CN.md) | [Website](https://xixihhhh.github.io/hotclip/en.html) | [Download](https://github.com/xixihhhh/hotclip/releases/latest) | [Agent Install](install.md) | [Privacy](PRIVACY.md) | [Security](SECURITY.md) | [Discussions](https://github.com/xixihhhh/hotclip/discussions)
 
 <p>
   <a href="https://github.com/xixihhhh/hotclip/releases/latest"><img src="https://img.shields.io/github/v/release/xixihhhh/hotclip?label=release&color=ff5722" alt="Latest release"></a>
   <a href="https://github.com/xixihhhh/hotclip/releases"><img src="https://img.shields.io/github/downloads/xixihhhh/hotclip/total?label=downloads&color=ff9800" alt="Downloads"></a>
+  <a href="skills.sh.json"><img src="https://img.shields.io/badge/skills.sh-hotclip-111827?logo=sparkles&logoColor=ff7043" alt="skills.sh"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-blue" alt="Platform">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/xixihhhh/hotclip" alt="License"></a>
   <a href="https://github.com/xixihhhh/hotclip/stargazers"><img src="https://img.shields.io/github/stars/xixihhhh/hotclip?style=social" alt="GitHub stars"></a>
@@ -23,6 +29,30 @@
 100% local · no watermark · no credits · no length caps · no account
 
 </div>
+
+## ⚡ At a Glance: Why Creators & Agents Switch to HotClip
+
+| Dimension | **HotClip (AGPL-3.0)** | OpusClip / Klap / Vizard (SaaS) | CapCut / Jianying Smart Clipping | Other Open-Source (`autoclip` / `FunClip`) |
+|---|---|---|---|---|
+| **Cost & Limits** | **Free forever** · 0 watermark · 0 credits · unlimited length | $15–29+/mo, credits expire monthly, free watermark | Smart clipping & auto-captions paywalled | Free & open source |
+| **Privacy** | **100% local media** (Ollama offline or text-only BYOK) — [Privacy boundary](PRIVACY.md) | Mandatory cloud video upload | Mostly cloud-processed | Local / self-hosted |
+| **Multimodal & Stitching** | **10 signals** (ASR + global live chat + Bilibili/Douyin danmaku import + YouTube heatmap) + **non-contiguous stitching** | Black-box score, mostly continuous | Continuous ranges only | Primarily transcript text |
+| **Pro NLE & Agent Handoff** | **Jianying drafts · FCPXML v1.10 · CMX3600 EDL · offline `review.html` · `shot-manifest.json` v1.0 · 12-tool MCP** | Limited XML on paid plans | Closed ecosystem | MP4 / SRT only |
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│             Open AI Video Suite · Unified shot-manifest.json            │
+└─────────────────────────────────────────────────────────────────────────┘
+        │                            │                            │
+        ▼                            ▼                            ▼
+┌────────────────────┐      ┌─────────────────────┐      ┌────────────────────┐
+│     HotClip        │ ───► │  Dramake            │ ───► │     ClipForge      │
+│  Ingest · Clip     │      │  Direct · Plan · QA │      │  Generate · Clone  │
+│  10-Signal · Feedbk│ ◄─── │  Script & Storybrd  │ ◄─── │  Batch Variants    │
+└────────────────────┘      └─────────────────────┘      └────────────────────┘
+```
+
+> **[Hub](https://xixihhhh.github.io/)** · **HotClip (Clipping)** · **[Dramake (Short-Drama Director)](https://github.com/xixihhhh/ai-short-drama-skill)** · **[ClipForge (Commerce Video Factory)](https://github.com/xixihhhh/clipforge)** — interoperable via canonical `shot-manifest.json` v1.0 (`tracks[].kind`).
 
 ## ✨ What's New in v0.38.0
 
@@ -135,7 +165,7 @@ Or add to your MCP client JSON config (`claude_desktop_config.json`, `.mcp.json`
 
 > Once `hotclip-mcp` is published to npm, you can shorten the tarball URL above to `npx -y hotclip-mcp`.
 
-- **Plugin & Skill Ecosystems**: Ships ready-to-install **`.agents/plugins`** (universal Codex / Claude Code / Antigravity / Cursor marketplace), **`.claude-plugin`** (Claude Code plugin), and **`.clawhub`** (ClawHub skill) manifests alongside `skills/hotclip/SKILL.md`.
+- **Plugin & Skill Ecosystems**: Ships ready-to-install **`plugin.json`** (universal + `extensions["com.openai"]`), **`.agents/plugins`** (Codex marketplace), **`.codex-plugin`**, **`.claude-plugin`**, **`.cursor-plugin`**, **`.clawhub`**, **`skills.sh.json`**, **`packages/hotclip-mcp/server.json`** (MCP Registry), and **`install.md`** alongside `skills/hotclip/SKILL.md`.
 - **12-Tool MCP Suite**: `ingest_url`, `transcribe_video`, `search_evidence`, `detect_highlights`, `clip_video`, `stitch_segments`, `export_jianying`, `export_shot_manifest`, `score_deformation`, `ingest_feedback`, `export_fcpxml`, and `export_review_page`.
 
 ## How HotClip Compares (And Its 5 Defensible Moats)
@@ -388,14 +418,20 @@ pnpm build        # build production bundles
 
 ## License & Boundaries
 
-- **License**: **AGPL-3.0-only** ([LICENSE](LICENSE))
+- **License**: **AGPL-3.0-only** ([LICENSE](LICENSE)) · **Privacy**: [PRIVACY.md](PRIVACY.md) · **Security**: [SECURITY.md](SECURITY.md) · **Code of Conduct**: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - **Intended use**: HotClip is built for **your own content** or **clips you are authorized to make** (such as official streamer clipping programs). Unauthorized re-uploading of copyrighted movies or livestreams is not supported and not welcome.
 
 ## Community
 
 - 💬 [Q&A & Local Setup Help](https://github.com/xixihhhh/hotclip/discussions/categories/q-a) · 💡 [Feature Requests & Roadmap Voting](https://github.com/xixihhhh/hotclip/discussions/categories/ideas) · 🐛 [Bug Reports](https://github.com/xixihhhh/hotclip/issues)
 
-[![Star History Chart](https://api.star-history.com/svg?repos=xixihhhh/hotclip&type=Date)](https://star-history.com/#xixihhhh/hotclip&Date)
+<a href="https://star-history.com/#xixihhhh/hotclip&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=xixihhhh/hotclip&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=xixihhhh/hotclip&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=xixihhhh/hotclip&type=Date" />
+  </picture>
+</a>
 
 <div align="center">
 

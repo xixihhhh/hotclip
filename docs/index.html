@@ -32,11 +32,11 @@
   "alternateName": "HotClip 爆款切片",
   "operatingSystem": "Windows, macOS, Linux",
   "applicationCategory": "MultimediaApplication",
-  "softwareVersion": "0.29.0",
+  "softwareVersion": "0.38.0",
   "inLanguage": ["zh-CN", "en"],
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" },
-  "description": "免费开源、本地运行的 AI 视频切片 / 直播切片软件:长视频、直播回放一键切成爆款竖屏短视频。AI 找爆点、弹幕热度进爆点判断、横屏转竖屏 9:16、逐词点亮动态字幕,无积分制、无水印、素材不上传。",
-  "featureList": "AI 找爆点(九路证据链,附爆款分与理由)、本地语音活动检测保护自动边界与跳剪漏词、可选 48kHz 本地智能人声增强且失败回退基础降噪、新用户 Ollama qwen3.5:4b 多模态预设、多音轨语音/响度证据和最终渲染同轨、多视频轨分析与最终渲染绑定同一选中画面、PQ/HLG 安全 SDR 分析预览、可选视觉扫描提取高置信屏显文字并校验标题/封面、跨桌面/CLI/MCP/自动化复用的本地多模态证据索引、质量排序智能封面、运动时间轴、弹幕热度进爆点判断、舒适优先横转竖 9:16 构图(单人/多人镜头锁定、按需跟随、丢失回正)、PQ/HLG 且完整受支持色彩路径的 HDR 视频自动安全转 SDR BT.709、HDR 路径不支持或色彩检查失败时分别明确提示、可选的片段级智能画面校正、冻结帧与主体出框成片质检、动态逐词点亮字幕、逐词时间来源与聚焦复核、字幕质量门、去气口剪口头禅、敏感词音频静音、项目工作区、可逆编辑与专业快捷键、重启恢复、持久自动化任务队列、有界基础渲染缓存、关键帧安全直拷、桌面健康检查、发布反馈台账、本地 A/B 实验、主题系列整理、平台发布包、SRT/双语字幕导出",
+  "description": "免费开源、本地运行的 AI 视频切片 / 直播切片软件:长视频、直播回放、播客一键切成爆款竖屏短视频。十路证据链找爆点(含弹幕与 YouTube 回放热区)、全球离线 ASR(SenseVoice 158MiB / Parakeet TDT v3 / Whisper Turbo)、12 套硬件加速动效字幕、FCPXML v1.10 与离线手机框审片页 review.html、12 工具零克隆 MCP,无积分制、无水印、素材不上传。",
+  "featureList": "AI 找爆点(十路证据链含 YouTube 最多重播热力图与章节边界,附爆款分与理由)、全球离线本地 ASR(SenseVoice 158MiB 纯 int8 默认档 / Parakeet TDT v3 欧美 SOTA / Whisper Large-v3-Turbo 99 语种 / Paraformer / FireRedASR2)、12 套硬件加速 HTML/CSS/WAAPI 动效字幕模板、FCPXML v1.10 专业后期导出(DaVinci Resolve / Final Cut Pro / Premiere Pro)、离线手机框审阅页 review.html、免 Key 60 秒示例工程、显式 B站 .xml 与抖音 .jsonl 弹幕导入及秒级时间偏移、零克隆 12 工具 MCP Server 与跨仓 shot-manifest.json v1.0 交接、本地语音活动检测保护自动边界与跳剪漏词、可选 48kHz 本地智能人声增强、多机位播客自动切镜与竖屏直播直通、PQ/HLG 安全转 SDR BT.709、质量排序智能封面、120+ 违禁词扫描、项目工作区与可逆编辑、发布反馈台账与本地 A/B 实验、剪映草稿与平台发布包",
   "url": "https://xixihhhh.github.io/hotclip/",
   "downloadUrl": "https://github.com/xixihhhh/hotclip/releases/latest",
   "screenshot": "https://xixihhhh.github.io/hotclip/screenshots/04-highlights.png",
@@ -117,6 +117,17 @@
 <div class="glow glow-b" aria-hidden="true"></div>
 <div class="glow glow-c" aria-hidden="true"></div>
 
+<div class="suite-bar" role="navigation" aria-label="Open AI Video Suite">
+  <span class="suite-label">Open AI Video Suite</span>
+  <a href="https://xixihhhh.github.io/">Hub</a>
+  <span aria-hidden="true">·</span>
+  <strong>HotClip (切片)</strong>
+  <span aria-hidden="true">·</span>
+  <a href="https://github.com/xixihhhh/ai-short-drama-skill">Dramake (短剧导演)</a>
+  <span aria-hidden="true">·</span>
+  <a href="https://github.com/xixihhhh/clipforge">ClipForge (带货工厂)</a>
+</div>
+
 <nav id="sitenav">
   <img src="icon.png" alt="HotClip logo">
   <span class="name">HotClip <em>爆款切片</em></span>
@@ -141,7 +152,7 @@
   </div>
   <p class="note">不用 Python、不用 Docker、连账号都不用注册——下载安装包,双击即用</p>
   <div class="meta-badges">
-    <span>最新版本 <b id="gh-version">v0.36.0</b></span>
+    <span>最新版本 <b id="gh-version">v0.38.0</b></span>
     <span>GitHub <b id="gh-stars">★</b></span>
     <span>Windows · macOS · Linux</span>
   </div>
@@ -229,7 +240,7 @@
           <span class="st-k">STEP 02 · AI 找爆点</span>
           <h3>每条候选,都讲得出理由</h3>
           <p>本地逐字转写后,AI 通读全文挑出金句、冲突、高能段。<b>爆款分 + 四维评审 + 推荐理由</b>,切点由逐字转写反向对齐、精确到词——不是黑盒,看不顺眼取消勾选即可。</p>
-          <div class="st-chips"><span>文本</span><span>响度</span><span>镜头</span><span>运动</span><span>表情</span><span>视觉</span><span>弹幕</span><span>语气</span><span>笑声</span></div>
+          <div class="st-chips"><span>文本</span><span>响度</span><span>镜头</span><span>运动</span><span>表情</span><span>视觉</span><span>弹幕</span><span>YouTube 热区</span><span>语气</span><span>笑声</span></div>
         </div>
         <div class="st-visual">
           <div class="cand-card">
@@ -267,9 +278,9 @@
           </div>
           <div class="export-list">
             <span class="export-item"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg> 封面图 JPG</span>
-            <span class="export-item"><svg class="ic" aria-hidden="true"><use href="#i-bubble"/></svg> SRT 字幕</span>
-            <span class="export-item"><svg class="ic" aria-hidden="true"><use href="#i-text"/></svg> 发布文案</span>
-            <span class="export-item"><svg class="ic" aria-hidden="true"><use href="#i-braces"/></svg> clips.json 回执</span>
+            <span class="export-item"><svg class="ic" aria-hidden="true"><use href="#i-bubble"/></svg> 12 套动效字幕 / SRT</span>
+            <span class="export-item"><svg class="ic" aria-hidden="true"><use href="#i-text"/></svg> FCPXML / 剪映草稿</span>
+            <span class="export-item"><svg class="ic" aria-hidden="true"><use href="#i-braces"/></svg> review.html / clips.json</span>
           </div>
         </div>
       </div>
@@ -288,8 +299,8 @@
   <div class="bento">
     <div class="b-cell b-lg b-hotspot" data-reveal>
       <span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg></span>
-      <h3>AI 找爆点 · 直播高光切片</h3>
-      <p>九路证据链(文本/响度/镜头/运动/表情/视觉/弹幕/语气/笑声掌声)圈出高能时刻,多路信号同秒共振才可信;每条候选附<b>爆款分与四维评审</b>,弱片自动标「不建议发布」。爆款分是同批次排名,不是玄学。</p>
+      <h3>AI 找爆点 · 十路证据链直播高光切片</h3>
+      <p>十路证据链(文本/响度/镜头/运动/表情/视觉/弹幕/YouTube 最多重播热区/语气/笑声掌声)圈出高能时刻,支持显式导入 B站 .xml / 抖音 .jsonl 弹幕与时间偏移,多路信号同秒共振才可信;每条候选附<b>爆款分与四维评审</b>,弱片自动标「不建议发布」,还内置<b>免 Key 60 秒示例工程</b>开机即试。</p>
       <div class="mini-cand" aria-hidden="true">
         <div class="cc-top"><span><svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg> 金句时刻</span><span class="cc-score">92</span></div>
         <div class="cc-dims">
@@ -309,7 +320,9 @@
         <div class="upload-zero">0<small>次上传 · 全程本地 · 代码可查(AGPL-3.0)</small></div>
       </div>
     </div>
-    <div class="b-cell" data-reveal><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-caption"/></svg></span><h3>自动加动态字幕 · 逐词点亮</h3><p>词级时间戳驱动,语义断行不「拦腰截断」;<b>SRT 可导出</b>,双语字幕一键开。</p></div>
+    <div class="b-cell" data-reveal><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-caption"/></svg></span><h3>12 套硬件加速动效字幕</h3><p>词级时间戳驱动,12 套 HTML/CSS/WAAPI 模板加语义断行;<b>SRT 可导出</b>,双语字幕一键开。</p></div>
+    <div class="b-cell" data-reveal><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></span><h3>全球离线 ASR · 默认小 84%</h3><p>SenseVoice 纯 int8 仅 <b>158 MiB</b>,新增 <b>Parakeet TDT v3</b>(欧美 25 语)与 <b>Whisper Turbo</b>(99 语种),全程本地离线。</p></div>
+    <div class="b-cell" data-reveal><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-braces"/></svg></span><h3>FCPXML · review.html · 12 工具 MCP</h3><p>一键导出 <b>FCPXML v1.10</b> 进 DaVinci/FCP/Premiere、生成零 CDN 离线手机框 <b>review.html</b>,或通过 12 工具 MCP 与 <b>shot-manifest.json</b> 交接给 AI Agent。</p></div>
     <div class="b-cell" data-reveal><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg></span><h3>画面里的字也参与找爆点</h3><p>可选视觉扫描同一次识别清晰的产品名、价格、比分和 PPT 要点;<b>不确定就不记</b>,静态但有价值的画面也不会被能量分漏掉。</p></div>
     <div class="b-cell" data-reveal><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg></span><h3>搜到、听到、选成片</h3><p>台词和已扫描画面统一搜索,定位命中字词、<b>试听上下文、预选完整句子</b>;长稿选段流畅,确认后可撤销,估算时间明确标记。</p></div>
     <div class="b-cell" data-reveal><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-reframe"/></svg></span><h3>横屏转竖屏 9:16</h3><p><b>舒适优先构图</b>:能装下就真正锁住到下一镜,确有需要才平滑跟随;跳剪不穿越删掉的画面,持续漏检自动回正。</p></div>
@@ -436,14 +449,16 @@
 
 <footer>
   <div class="foot-links">
-    <a href="https://github.com/xixihhhh/hotclip">GitHub</a>
-    <a href="https://github.com/xixihhhh/hotclip/releases/latest">下载</a>
+    <a href="https://xixihhhh.github.io/">Open AI Video Suite Hub</a>
+    <a href="https://github.com/xixihhhh/hotclip">HotClip GitHub</a>
+    <a href="https://github.com/xixihhhh/ai-short-drama-skill">Dramake (短剧导演)</a>
+    <a href="https://github.com/xixihhhh/clipforge">ClipForge (带货工厂)</a>
+    <a href="https://github.com/xixihhhh/hotclip/releases/latest">下载 v0.38.0</a>
     <a href="alternatives/opus-clip.html">vs OpusClip</a>
     <a href="en.html">English</a>
     <a href="https://github.com/xixihhhh/hotclip/issues">反馈</a>
-    <a href="https://github.com/xixihhhh/clipforge">ClipForge(AI 带货短视频)</a>
   </div>
-  <p>HotClip · 开源 AGPL-3.0 · 仅面向自有内容与已授权切片,请遵守各平台二创与授权规则。</p>
+  <p>HotClip v0.38.0 · 开源 AGPL-3.0 · 仅面向自有内容与已授权切片,请遵守各平台二创与授权规则。</p>
 </footer>
 
 </div>

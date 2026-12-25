@@ -1,10 +1,19 @@
 # HotClip
 
-> HotClip (中文名「爆款切片」) is a free, open-source (AGPL-3.0), local-first AI video clipper for Windows, macOS and Linux (experimental). It turns long videos and livestream replays into viral 9:16 vertical shorts: AI highlight detection with virality scores and auditable reasoning, selected-picture-consistent multimodal analysis, local speech-aware safe cuts, optional 48kHz local dialogue enhancement with Basic fallback, comfort-first per-shot auto-reframe, metadata-gated PQ/HLG HDR-to-SDR BT.709 output, quality-ranked final-render covers, optional clip-local adaptive picture finishing, frozen-frame and subject-crop render QA, dynamic word-level captions, filler-word/silence removal, speaker diarization, speaker-filtered transcript review, and explicit model-picker controls. No credit system, no watermark, no uploads, no sign-up, no video-length caps — everything runs on the user's own machine. Native Chinese + English. A free local alternative to OpusClip, Klap, Vizard and CapCut/剪映智能切片 (whose smart clipping is paywalled). Current release: v0.36.0 (2026-11-30). The desktop Transcript panel can save or copy the full source-timed transcript as SRT, including text edits. Clip length and count controls include a 60–120 second preset and up to 12 candidates. CLI, MCP and recording watchers share stream genre and custom criteria with detection and export pacing.
+> HotClip (中文名「爆款切片」) is a free, open-source (AGPL-3.0), local-first AI video clipper for Windows, macOS and Linux (experimental). It turns long videos, livestream replays, and podcasts into viral 9:16 vertical shorts: 10-signal AI highlight detection (including YouTube Most-Replayed heatmaps & explicit Bilibili/Douyin danmaku import with time offset), global offline local ASR (158 MiB SenseVoice int8 default, Parakeet TDT v3 for English + 25 European languages, Whisper Large-v3-Turbo for 99 languages, Paraformer, FireRedASR2), 12 hardware-accelerated HTML/CSS/WAAPI motion caption templates, FCPXML v1.10 NLE export, zero-CDN offline phone-frame `review.html`, Zero-Key 60s interactive sample project, zero-clone 12-tool MCP server (`hotclip-mcp`), canonical cross-repo `shot-manifest.json` v1.0 (`tracks[].kind`), local speech-aware safe cuts, optional 48kHz local dialogue enhancement with Basic fallback, comfort-first per-shot auto-reframe, Vertical Live Passthrough, multi-cam podcast auto-switching, metadata-gated PQ/HLG HDR-to-SDR BT.709 output, quality-ranked final-render covers, and frozen-frame/subject-crop render QA. No credit system, no watermark, no uploads, no sign-up, no video-length caps — everything runs on the user's own machine. Native Chinese + English. A free local alternative to OpusClip, Klap, Vizard and CapCut/剪映智能切片 (whose smart clipping is paywalled). Current release: v0.38.0 (2026-12-18).
+
+## Open AI Video Suite
+
+- [Open AI Video Suite Hub](https://xixihhhh.github.io/)
+- **HotClip (Clipping)**: https://github.com/xixihhhh/hotclip (this repo)
+- [Dramake (Short-Drama Director)](https://github.com/xixihhhh/ai-short-drama-skill)
+- [ClipForge (Commerce Video Factory)](https://github.com/xixihhhh/clipforge)
 
 ## Links
 
-- [GitHub repository](https://github.com/xixihhhh/hotclip): source code, README (中文/English)
+- [GitHub repository](https://github.com/xixihhhh/hotclip): source code, README (English / 简体中文)
+- [AI Agent install guide](https://github.com/xixihhhh/hotclip/blob/main/install.md): zero-clone 12-tool MCP setup and plugin manifests
+- [Privacy boundary](https://github.com/xixihhhh/hotclip/blob/main/PRIVACY.md) · [Security policy](https://github.com/xixihhhh/hotclip/blob/main/SECURITY.md)
 - [Download latest release](https://github.com/xixihhhh/hotclip/releases/latest): Windows exe/zip, macOS dmg, Linux AppImage (experimental)
 - [中文首页](https://xixihhhh.github.io/hotclip/): 直播切片 / AI 视频切片工具落地页
 - [English landing page](https://xixihhhh.github.io/hotclip/en.html)
@@ -23,9 +32,9 @@
 
 - Price: free, open source (AGPL-3.0-only); no paid tier, no account system
 - Platforms: Windows 10/11, macOS (Apple Silicon), Linux (experimental AppImage); default engines work from the installer without Python/Docker. The optional Qwen3 speech service uses a separately managed Python environment.
-- Processing: 100% local (ASR via sherpa-onnx: SenseVoice / Paraformer / FireRedASR2; speaker diarization via pyannote + 3D-Speaker; ffmpeg + libass export)
+- Processing: 100% local (ASR via sherpa-onnx: SenseVoice 158 MiB int8 / Parakeet TDT v3 / Whisper Large-v3-Turbo / Paraformer / FireRedASR2; speaker diarization via pyannote + 3D-Speaker; ffmpeg + libass + hardware-accelerated Chromium overlay export)
 - LLM highlight detection: bring your own key (any OpenAI-compatible endpoint) or local Ollama for a fully offline pipeline; fresh optional vision settings prefill `qwen3.5:4b`, while persisted user choices remain unchanged; the LLM only picks passages — timestamps are reverse-aligned from the word-level transcript, never guessed
-- Nine evidence channels for highlights: transcript, loudness peaks, shot-cut density, lightweight motion, facial-expression peaks, optional vision model, live-chat (danmaku) heat with anti-spam caps and interaction-event weighting (Bilibili .xml and Douyin .jsonl chat logs), vocal tone, laughter/applause
+- Ten evidence channels for highlights: transcript, loudness peaks, shot-cut density, lightweight motion, facial-expression peaks, optional vision model, live-chat (danmaku) heat with anti-spam caps, interaction-event weighting, and explicit desktop `.xml`/`.jsonl` import with time offset, vocal tone, laughter/applause, and YouTube Most-Replayed heatmap + chapter boundary hints (Signal #10)
 - Reusable evidence: source-fingerprinted Tier-0 signals, TransNetV2 boundaries and optional vision-scan outcomes share a bounded 64MB local index across desktop, CLI, MCP, folder watch and webhooks; model/detector changes invalidate safely and API keys are never persisted
 - Speech-safe cuts: a SHA-256-verified 629KB local VAD model corroborates ASR before automatic outer-edge refinement, protects ASR-missed quiet speech inside jump-cut gaps, maps the same selected audio track as final render, records coverage/deltas/protected gaps, and falls back exactly when evidence is weak or unavailable
 - Smart dialogue enhancement: an explicit Smart tier downloads a SHA-256-verified ~10MB DPDFNet2 model, preserves 48kHz mono/stereo output, runs after final edit assembly but before SFX/BGM, stream-copies video, and automatically falls back to the exact Basic denoise chain; Off and Basic remain unchanged

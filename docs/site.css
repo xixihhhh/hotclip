@@ -75,6 +75,17 @@ a:hover { text-decoration: underline; }
 .glow-b { width: 34rem; height: 26rem; background: rgba(255, 179, 0, 0.08); top: 34%; left: -18%; }
 .glow-c { width: 40rem; height: 28rem; background: rgba(255, 87, 34, 0.10); bottom: -8%; right: -10%; }
 
+/* ===== Open AI Video Suite 矩阵顶条 ===== */
+.suite-bar {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+  gap: 8px 14px; padding: 8px 0; font-size: 12.5px; color: var(--fg-dim);
+  border-bottom: 1px solid var(--border);
+}
+.suite-bar .suite-label { font-weight: 700; color: var(--fg); letter-spacing: 0.2px; }
+.suite-bar a { color: var(--fg-dim); text-decoration: none; }
+.suite-bar a:hover { color: var(--fg); }
+.suite-bar strong { color: var(--brand-2); font-weight: 700; }
+
 /* ===== 顶栏 ===== */
 nav {
   display: flex; align-items: center; gap: 16px; padding: 14px 0;
