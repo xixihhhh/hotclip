@@ -53,7 +53,7 @@
     "sherpa-onnx-node": "^2.0.4",
     "tar": "^8.2.1",
     "unbzip2-stream": "^1.4.3",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "pnpm": {
     "overrides": {
