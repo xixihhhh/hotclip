@@ -8,6 +8,7 @@
  */
 import { mkdir, open, readFile, rename, rm, stat } from "fs/promises";
 import { createReadStream } from "fs";
+import { PassThrough } from "stream";
 import { pipeline } from "stream/promises";
 import { join, dirname } from "path";
 import { execFile } from "child_process";
@@ -399,6 +400,7 @@ export async function extractTarBz2(
   systemTar: string | null = "tar"
 ): Promise<void> {
   const totalBytes = (await stat(archivePath)).size;
+  await mkdir(destDir, { recursive: true });
   onProgress?.({ downloadedBytes: 0, totalBytes, phase: "extract" });
   if (systemTar) {
     try {
@@ -409,15 +411,28 @@ export async function extractTarBz2(
       // fall through to the in-process extractor
     }
   }
-  // In-process bz2 → tar. Progress = compressed bytes consumed, so the bar
-  // moves honestly through a minutes-long 1GB decompress.
+  // In-process bz2 → tar (tar@8 streaming input API). Progress = compressed bytes
+  // consumed, so the bar moves honestly through a minutes-long 1GB decompress.
   let read = 0;
   const source = createReadStream(archivePath);
   source.on("data", (chunk) => {
     read += chunk.length;
     onProgress?.({ downloadedBytes: read, totalBytes, phase: "extract" });
   });
-  await pipeline(source, unbzip2(), tarExtract({ cwd: destDir }));
+  const tarBytes = new PassThrough();
+  const pipePromise = pipeline(source, unbzip2(), tarBytes);
+  const extractPromise = tarExtract({
+    input: tarBytes as unknown as AsyncIterable<Uint8Array>,
+    cwd: destDir,
+  }).catch((err) => {
+    const error = err instanceof Error ? err : new Error(String(err));
+    if (!tarBytes.destroyed) tarBytes.destroy(error);
+    throw error;
+  });
+  // Avoid transient unhandledRejection if one side settles before Promise.all observes both.
+  pipePromise.catch(() => {});
+  extractPromise.catch(() => {});
+  await Promise.all([pipePromise, extractPromise]);
 }
 
 /**

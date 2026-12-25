@@ -6,6 +6,7 @@ node_modules/
 out/
 dist/
 release/
+.vitest/
 
 # local data / models (downloaded on first run, never committed)
 models/

@@ -269,6 +269,14 @@ describe("extractTarBz2 纯 JS 兜底", () => {
     const onnx = await readFile(join(dest, "fixture-model", "model.int8.onnx"), "utf8");
     expect(onnx).toBe("fake onnx bytes");
   });
+
+  it("目标目录尚不存在时自动创建 cwd 并用 tar@8 流式解压", async () => {
+    const base = await freshRoot();
+    const nestedDest = join(base, "nested", "unpacked");
+    await extractTarBz2(FIXTURE, nestedDest, undefined, null);
+    const tokens = await readFile(join(nestedDest, "fixture-model", "tokens.txt"), "utf8");
+    expect(tokens).toBe("hello tokens\n");
+  });
 });
 
 describe("ensureModel 归档资产端到端", () => {
