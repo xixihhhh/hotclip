@@ -1,12 +1,13 @@
-import { mkdtemp, readFile, rm, stat } from "fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
 import { describe, expect, it } from "vitest";
-import { danmakuPeaks } from "../danmaku";
+import { danmakuHeatCurve, danmakuPeaks, readDanmakuItems } from "../danmaku";
 import {
   buildYtDlpArgs,
   convertLiveChatJsonToDanmakuEvents,
   detectMediaSourcePlatform,
+  discoverLiveChatSidecar,
   extractPodcastEnclosureFromRss,
   importMediaFromUrl,
   toHotClipDanmakuItems,
@@ -220,5 +221,73 @@ describe("importMediaFromUrl integration with Podcast RSS & yt-dlp live-chat arg
     expect(chatArgs).toContain("--write-subs");
     expect(chatArgs).toContain("--sub-langs");
     expect(chatArgs).toContain("live_chat");
+  });
+
+  it("uses --write-subs --sub-langs danmaku for Bilibili URLs (bilibili.com & b23.tv) when includeLiveChat is enabled", () => {
+    for (const biliUrl of [
+      "https://www.bilibili.com/video/BV1xx411c7mD",
+      "https://b23.tv/abc123",
+    ]) {
+      const args = buildYtDlpArgs(biliUrl, {
+        outputTemplate: "/tmp/bili.%(ext)s",
+        includeLiveChat: true,
+        ffmpegPath: "/usr/bin/ffmpeg",
+      });
+      const subLangIdx = args.indexOf("--sub-langs");
+      expect(args).toContain("--write-subs");
+      expect(subLangIdx).toBeGreaterThan(-1);
+      expect(args[subLangIdx + 1]).toBe("danmaku");
+    }
+
+    const disabledArgs = buildYtDlpArgs("https://www.bilibili.com/video/BV1xx411c7mD", {
+      outputTemplate: "/tmp/bili.%(ext)s",
+      includeLiveChat: false,
+      ffmpegPath: "/usr/bin/ffmpeg",
+    });
+    expect(disabledArgs).not.toContain("--write-subs");
+  });
+
+  it("discovers Bilibili .danmaku.xml sidecars, materializes standard .xml, and feeds danmaku heat curves & peaks", async () => {
+    const root = await mkdtemp(join(tmpdir(), "hotclip-bili-danmaku-"));
+    try {
+      const mediaPath = join(root, "直播高能回放 [BV1xx411c7mD].mp4");
+      const biliSidecarPath = join(root, "直播高能回放 [BV1xx411c7mD].danmaku.xml");
+      const standardXmlPath = join(root, "直播高能回放 [BV1xx411c7mD].xml");
+      await writeFile(mediaPath, Buffer.from("fake-mp4"));
+
+      const xmlLines: string[] = [];
+      for (let t = 5; t <= 115; t += 10) {
+        xmlLines.push(`<d p="${t},1,25,16777215,1720000000,0,bg${t},1">日常弹幕</d>`);
+      }
+      for (let i = 0; i < 14; i++) {
+        xmlLines.push(`<d p="${(60 + i * 0.4).toFixed(1)},1,25,16777215,1720000000,0,hype${i},2">${i % 2 === 0 ? "哈哈哈哈" : "666"}</d>`);
+      }
+      xmlLines.push(`<sc ts="63.0" uid="vip1" price="50">这段封神了</sc>`);
+      await writeFile(biliSidecarPath, `<?xml version="1.0" encoding="UTF-8"?><i>\n${xmlLines.join("\n")}\n</i>`, "utf8");
+
+      const discovered = await discoverLiveChatSidecar(mediaPath);
+      expect(discovered).not.toBeNull();
+      expect(discovered!.liveChatPath).toBe(standardXmlPath);
+      expect(discovered!.danmakuEvents).toHaveLength(xmlLines.length);
+      expect(discovered!.danmakuEvents.find((e) => e.userId === "vip1")?.weight).toBe(6);
+
+      // 标准同名 .xml 副本已自动落盘,且 danmaku.ts 可零配置自动发现并生成热度曲线
+      expect((await stat(standardXmlPath)).isFile()).toBe(true);
+      const autoLoaded = await readDanmakuItems(mediaPath);
+      expect(autoLoaded).not.toBeNull();
+      expect(autoLoaded!.length).toBe(xmlLines.length);
+
+      const curve = danmakuHeatCurve(toHotClipDanmakuItems(discovered!.danmakuEvents), 120, 24);
+      expect(curve).toHaveLength(24);
+      expect(Math.max(...curve)).toBe(1);
+      // 60s 处位于第 12 格,热度显著高于平淡的开头格
+      expect(curve[12]).toBeGreaterThan(curve[1]);
+
+      const peaks = danmakuPeaks(toHotClipDanmakuItems(discovered!.danmakuEvents), 120);
+      expect(peaks.length).toBeGreaterThanOrEqual(1);
+      expect(peaks.some((p) => p.startSec <= 65 && p.endSec >= 60)).toBe(true);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 });

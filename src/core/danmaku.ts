@@ -316,6 +316,10 @@ export async function readDanmakuItems(
     const items = await parseDanmakuFile(path, offsetSec);
     if (items && items.length >= 20) return items; // 自动发现要求 ≥20 条,过滤误放的小文件
   }
+  // 兜底发现 yt-dlp 对 B 站下载的 `<stem>.danmaku.xml` 弹幕文件
+  const ytDlpDanmakuPath = videoPath.replace(/\.[^./\\]+$/, "") + ".danmaku.xml";
+  const ytDlpItems = await parseDanmakuFile(ytDlpDanmakuPath, offsetSec);
+  if (ytDlpItems && ytDlpItems.length >= 20) return ytDlpItems;
   return null;
 }
 

@@ -10,7 +10,7 @@ import { chmod, mkdir, open, readFile, rename, rm, stat, writeFile } from "fs/pr
 import { isIP } from "net";
 import { basename, extname, join, relative, resolve, sep } from "path";
 import { resolveFfmpegPath } from "./binaries";
-import type { DanmakuItem } from "./danmaku";
+import { danmakuWeight, readDanmakuItems, type DanmakuItem } from "./danmaku";
 import {
   parseMediaChapters,
   parseYoutubeHeatmap,
@@ -743,7 +743,10 @@ export function buildYtDlpArgs(
     args.push("--write-info-json");
   }
   if (opts.includeLiveChat) {
-    args.push("--write-subs", "--sub-langs", "live_chat");
+    // B站 yt-dlp 弹幕轨语言代码为 `danmaku`,输出 `<stem>.danmaku.xml`;
+    // YouTube / Twitch 等沿用 `live_chat`,避免影响非 B 站平台参数契约。
+    const subLangs = effectivePlatform === "bilibili" ? "danmaku" : "live_chat";
+    args.push("--write-subs", "--sub-langs", subLangs);
   }
   args.push(url);
   return args;
@@ -800,10 +803,45 @@ export async function discoverInfoJsonSidecar(mediaPath: string): Promise<Extrac
   }
 }
 
-async function discoverLiveChatSidecar(mediaPath: string): Promise<{ liveChatPath: string; danmakuEvents: LiveChatDanmakuEvent[] } | null> {
+export async function discoverLiveChatSidecar(
+  mediaPath: string
+): Promise<{ liveChatPath: string; danmakuEvents: LiveChatDanmakuEvent[] } | null> {
   const base = mediaPath.replace(/\.[^./\\]+$/, "");
-  const candidates = [`${base}.live_chat.json`, `${base}.live_chat.jsonl`, `${base}.rechat.json`];
-  for (const candidate of candidates) {
+  // 1) B站 yt-dlp 自动下载的 `.danmaku.xml` 或同目录标准 `.xml` 弹幕 sidecar
+  const xmlCandidates = [`${base}.danmaku.xml`, `${base}.xml`];
+  for (const candidate of xmlCandidates) {
+    const items = await readDanmakuItems(mediaPath, { path: candidate }).catch(() => null);
+    if (!items || items.length === 0) continue;
+    let resolvedPath = candidate;
+    // 若 yt-dlp 落的是 `<stem>.danmaku.xml`,同步复制一份标准同名 `<stem>.xml`,
+    // 确保桌面时间轴、爆点检测、CLI 与 MCP 的 danmaku.ts 零配置自动发现。
+    if (candidate.endsWith(".danmaku.xml")) {
+      const standardXmlPath = `${base}.xml`;
+      const stdExists = await stat(standardXmlPath).then((s) => s.isFile(), () => false);
+      if (!stdExists) {
+        try {
+          const rawXml = await readFile(candidate, "utf8");
+          await writeFile(standardXmlPath, rawXml, "utf8");
+          resolvedPath = standardXmlPath;
+        } catch {
+          // 落盘标准副本失败时仍保留原 .danmaku.xml 路径
+        }
+      } else {
+        resolvedPath = standardXmlPath;
+      }
+    }
+    const events: LiveChatDanmakuEvent[] = items.map((item) => ({
+      timeSec: item.t,
+      text: item.text,
+      weight: item.boost ?? danmakuWeight(item.text),
+      ...(item.uid ? { userId: item.uid } : {}),
+    }));
+    return { liveChatPath: resolvedPath, danmakuEvents: events };
+  }
+
+  // 2) YouTube / Twitch 直播聊天 JSON / JSONL sidecar
+  const jsonCandidates = [`${base}.live_chat.json`, `${base}.live_chat.jsonl`, `${base}.rechat.json`];
+  for (const candidate of jsonCandidates) {
     try {
       const raw = await readFile(candidate, "utf8");
       const events = convertLiveChatJsonToDanmakuEvents(raw);

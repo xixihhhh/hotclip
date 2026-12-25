@@ -183,7 +183,7 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
         ? resolve(args.destDir.trim())
         : join(userDataDir(), "imports");
     const toolsDir = join(userDataDir(), "tools", "yt-dlp");
-    const imported = await importMediaUrl(url, { toolsDir, destDir });
+    const imported = await importMediaUrl(url, { toolsDir, destDir, includeLiveChat: true });
     const media = await probeMedia(imported.filePath).catch(() => null);
     return JSON.stringify(
       {
