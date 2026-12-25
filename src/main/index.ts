@@ -15,7 +15,7 @@ import { createReadStream } from "fs";
 import { randomUUID } from "crypto";
 import { extractPeaks } from "@core/audio-peaks";
 import { createClipAligner } from "@core/align";
-import { resolveByteRange } from "@core/media-range";
+import { resolveByteRange, readableToWebStream } from "@core/media-range";
 import { sanitizeBrand } from "@core/brand";
 import { probeMedia } from "@core/probe";
 import { planColorRender } from "@core/color";
@@ -153,7 +153,12 @@ async function serveMedia(request: Request): Promise<Response> {
   // 第一段 = view(兼容旧式无 view 的单段 URL),其余 = 编码后的真实路径
   const slash = pathname.indexOf("/");
   const encodedPath = slash === -1 ? pathname : pathname.slice(slash + 1);
-  const filePath = decodeURIComponent(encodedPath);
+  let filePath: string;
+  try {
+    filePath = decodeURIComponent(encodedPath);
+  } catch {
+    return new Response("bad request", { status: 400 });
+  }
   if (!allowedMedia.has(filePath)) return new Response("forbidden", { status: 403 });
   let size: number;
   try {
@@ -171,29 +176,14 @@ async function serveMedia(request: Request): Promise<Response> {
     "Content-Length": String(range.end - range.start + 1),
   };
   if (range.status === 206) headers["Content-Range"] = `bytes ${range.start}-${range.end}/${size}`;
-  // [FIX] 不用 Readable.toWeb:Node Readable 的 error 事件不保证转成 Web Stream 的
-  // controller.error(),响应体会"静默截断"——Chromium 侧就报 PIPELINE_ERROR_READ
-  // (error.code=2)。自建 stream 显式传播错误,并在消费方取消时销毁文件句柄。
+  // HEAD 请求与 0 字节文件直接返回头信息,避免 createReadStream({ end: -1 }) 抛错或浪费文件句柄。
+  if (request.method === "HEAD" || size === 0) {
+    return new Response(null, { status: range.status, headers });
+  }
+  // [FIX] 不用 Readable.toWeb:显式传播错误并施加背压(消费方读得慢时暂停磁盘流,
+  // 防止流动式读盘把整个开放式 Range `bytes=0-` 即 GB 级源文件全量堆进内存队列)。
   const nodeStream = createReadStream(filePath, { start: range.start, end: range.end });
-  const body = new ReadableStream<Uint8Array>({
-    start(controller) {
-      nodeStream.on("data", (chunk) => {
-        controller.enqueue(chunk as Uint8Array);
-        // 背压：消费方(Chromium 的 <video>)读得慢时暂停磁盘流。
-        // 否则流泪式读盘会把整个开放式 Range(byte=0- 即整个 GB 级源文件)
-        // 全部堆进 ReadableStream 内部队列，几个 GB 的预览直接卡死主进程。
-        if (controller.desiredSize !== null && controller.desiredSize <= 0) nodeStream.pause();
-      });
-      nodeStream.on("end", () => controller.close());
-      nodeStream.on("error", (err) => controller.error(err));
-    },
-    pull() {
-      nodeStream.resume();
-    },
-    cancel() {
-      nodeStream.destroy();
-    },
-  });
+  const body = readableToWebStream(nodeStream);
   return new Response(body, { status: range.status, headers });
 }
 
