@@ -63,15 +63,15 @@
 
 > **[Hub](https://xixihhhh.github.io/)** · **HotClip (Clipping)** · **[Dramake (Short-Drama Director)](https://github.com/xixihhhh/ai-short-drama-skill)** · **[ClipForge (Commerce Video Factory)](https://github.com/xixihhhh/clipforge)** — interoperable via canonical `shot-manifest.json` v1.0 (`tracks[].kind`).
 
-## ✨ What's New in v0.38.1
+## ✨ What's New in v0.39.0
 
-- **Large-Video Preview Backpressure Hardening**: Merged community PR #47 (thanks `@LucasLopes1122`!) with a `settled` cancel-race guard, 0-byte / `HEAD` response protection, and unit tests — eliminating memory spikes and UI freezes when previewing 4 GB+ livestream VODs.
-- **Desktop Global ASR Registration Fix**: Fixed `parakeet-tdt-v3` and `whisper-turbo` not being registered in the desktop transcriber registry (which previously caused silent fallback to SenseVoice), backed by regression tests.
-- **Desktop Workbench Feature Wiring**: Wired the **Zero-Key 60s sample project**, **FCPXML v1.10** & offline **`review.html`** export toggles, automatic **YouTube Most-Replayed Heatmap** sidecar discovery, and explicit local **Bilibili (`.xml`) / Douyin (`.jsonl`) danmaku import** with second-level timeline offset calibration.
-- **Security Hardening (0 Critical / 0 High, 0 Prod Advisories)**: Added `pnpm-workspace.yaml`, upgraded `vitest@5` & `tar@8`, and patched transitive advisories via `pnpm.overrides` (Dependabot alerts reduced **107 → 2**, 0 production advisories).
-- **Ecosystem, Interop & Community Health**: Aligned the canonical cross-repo **`shot-manifest.json` v1.0** (`tracks[].kind`) contract with backward-compatible parsing, standardized multi-client agent plugin manifests & MCP Registry metadata, reached **100% Community Health**, and added automated release-sync CI verification.
+- **Single `<video>` + `<canvas>` Unified Preview Architecture**: Removed the duplicate second `<video>` stream/decode path in non-split preview mode, unifying 9:16 vertical crop rendering onto a single `<video>` + `<canvas>` pipeline (`src/shared/preview-crop.ts`) — cutting CPU & RAM overhead dramatically on long livestream VODs.
+- **One-Click Bilibili URL Auto-Danmaku Fetch (Discussion #33)**: Pasting `bilibili.com` / `b23.tv` links now automatically fetches `.danmaku.xml` via `yt-dlp` and writes a standard sibling `.xml` file so the pink timeline heat curve and AI highlight detection light up automatically (enabled by default in both Desktop import and MCP `ingest_url`).
+- **Desktop Draft-First Publish Bridge (Hard-Locked `draft: true`)**: Wired Settings & Export panels for **Webhook**, **`social-auto-upload`**, and **Postiz** adapters with read-only connectivity testing and one-click draft push (`bilibili`, `douyin`, `youtube`, `tiktok`, etc.) — strictly locked to `draft: true` with account credentials staying inside your own local uploader.
+- **Desktop Creator Profiles**: Create and manage Creator Profiles in Settings, switch active profiles in one click inside the Workbench Inspector, and automatically inject channel catchphrases, entities, and hook preferences into highlight prompts and export caption keyword emphasis.
+- **Package Managers, 5-Language Docs & Weekly Security CI**: Added one-line **Homebrew Cask** (`brew install --cask xixihhhh/tap/hotclip`) & **Scoop** (`scoop install hotclip`) install commands, looping hero 9:16 preview GIF, **5-language READMEs** (EN / 简体中文 / 日本語 / 한국어 / Español), `zustand@5.1.1` / `vite@8.4.5` upgrades, and weekly production security audit CI (0 Critical / 0 High / 0 prod advisories).
 
-> See the full [v0.38.1 release notes](docs/releases/v0.38.1.md) (or the [v0.38.0 major feature release](docs/releases/v0.38.0.md)).
+> See the full [v0.39.0 release notes](docs/releases/v0.39.0.md) (or the [v0.38.1 release notes](docs/releases/v0.38.1.md)).
 
 ## Workspace & Sample Output
 
@@ -156,13 +156,13 @@ Use HotClip's **12-tool local MCP server** directly from Claude Code, Claude Des
 
 ```bash
 # Claude Code — one-line registration (GitHub Release tarball; `npx -y hotclip-mcp` once published to npm)
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.1/hotclip-mcp-0.38.1.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.0/hotclip-mcp-0.39.0.tgz
 
 # OpenAI Codex CLI
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.1/hotclip-mcp-0.38.1.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.0/hotclip-mcp-0.39.0.tgz
 
 # Or run directly via stdio
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.1/hotclip-mcp-0.38.1.tgz
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.0/hotclip-mcp-0.39.0.tgz
 ```
 
 Or add to your MCP client JSON config (`claude_desktop_config.json`, `.mcp.json`, etc.):
@@ -172,7 +172,7 @@ Or add to your MCP client JSON config (`claude_desktop_config.json`, `.mcp.json`
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.38.1/hotclip-mcp-0.38.1.tgz"],
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.39.0/hotclip-mcp-0.39.0.tgz"],
       "env": {
         "HOTCLIP_LLM_BASE_URL": "http://localhost:11434/v1",
         "HOTCLIP_LLM_MODEL": "qwen3:8b"
@@ -254,7 +254,7 @@ HotClip is part of an open-source, local-first **AI Video Suite** wired together
 - **Podcasters**: Pull directly from **Podcast RSS** or local multi-speaker recordings — **Multi-Cam Podcast Auto-Switching** tracks `S1`/`S2` active speakers into 9:16 or 2-up split-screen, and audio-only episodes render as branded **audiograms**.
 - **Commerce & multi-account teams (authorized clipping)**: Conversion-logic product mode, **120+ banned-word lint**, **Transform Score**, multi-version variants, and per-platform publish packs ready to upload.
 - **Educators, marketers & talking-head creators**: Silence & filler-word removal, inline transcript fixes with a persistent hotword glossary, full SRT export, and **AI Style Cloner** recipes for consistent series branding.
-- **AI coding agents & automation pipelines**: Drop in `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.1/hotclip-mcp-0.38.1.tgz` (`npx -y hotclip-mcp` once published to npm) and let Claude Code, Codex, or your automation workflow ingest, detect, clone styles, render, export FCPXML / `review.html`, and audit clips locally.
+- **AI coding agents & automation pipelines**: Drop in `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.0/hotclip-mcp-0.39.0.tgz` (`npx -y hotclip-mcp` once published to npm) and let Claude Code, Codex, or your automation workflow ingest, detect, clone styles, render, export FCPXML / `review.html`, and audit clips locally.
 
 ## Features
 
@@ -357,13 +357,14 @@ pnpm cli doctor --download                                                   # s
 pnpm quality:eval                                                            # local golden-set CER/WER & recall@K
 ```
 
-- **Zero-clone MCP**: `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.1/hotclip-mcp-0.38.1.tgz` (`npx -y hotclip-mcp` once published to npm; plus `.agents/plugins`, `.claude-plugin`, and `.clawhub`).
+- **Zero-clone MCP**: `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.0/hotclip-mcp-0.39.0.tgz` (`npx -y hotclip-mcp` once published to npm; plus `.agents/plugins`, `.claude-plugin`, and `.clawhub`).
 - **Local vision-model benchmark**: `HOTCLIP_VISION_MODELS=qwen3-vl:4b,qwen3.5:4b pnpm quality:eval:vision` compares local Ollama vision models on identical contact sheets.
 - **Bring your own AI (or none)**: Free local models by default; plug in [Atlas Cloud](https://www.atlascloud.ai), DeepSeek, OpenAI, OpenRouter, Kimi, GLM, SiliconFlow, fal.ai, or local Ollama for a 100% offline run.
 </details>
 
 ## Recent Releases
 
+- **[v0.39.0](docs/releases/v0.39.0.md)** (2026-12-26): Unified single `<video>` + `<canvas>` vertical preview architecture (eliminating duplicate stream/decode overhead on long VODs); automatic **Bilibili URL danmaku sidecar fetch** (Discussion #33, `.danmaku.xml` → standard `.xml`, default on in Desktop & MCP); desktop **draft-first Publish Bridge** (hard-locked `draft: true` for Webhook / `social-auto-upload` / Postiz with connectivity test & one-click draft push); desktop **Creator Profiles** (Settings management + Workbench one-click switch injecting detection prompts & export keyword emphasis); **Homebrew Cask & Scoop** one-line installs, hero preview GIF, **5-language READMEs** (EN/ZH/JA/KO/ES), and weekly production security audit CI (0 Critical / 0 High / 0 prod).
 - **[v0.38.1](docs/releases/v0.38.1.md)** (2026-12-25): Preview media stream backpressure hardening for 4 GB+ VODs (PR #47 by `@LucasLopes1122` + `settled` cancel guard & 0-byte/`HEAD` safety); desktop registration fix for **Parakeet TDT v3** & **Whisper Turbo**; desktop wiring for Zero-Key 60s sample, **FCPXML v1.10** & offline **`review.html`** toggles, YouTube heatmap sidecar auto-discovery, and explicit Bilibili/Douyin danmaku import with offset calibration; security dependency sweep (`vitest@5`, `tar@8`, Dependabot 107 → 2, 0 Critical/High, 0 prod); canonical `shot-manifest.json` v1.0 (`tracks[].kind`), universal agent plugin manifests, 100% Community Health & release-sync CI check.
 - **[v0.38.0](docs/releases/v0.38.0.md)** (2026-12-18): Global local ASR (84% smaller **158 MiB** SenseVoice default + **Parakeet TDT v3** + **Whisper Turbo**); YouTube Most-Replayed heatmap (**Signal #10**) & compact-LLM listwise reranking; hardware-accelerated overlay renderer + **12 HTML/CSS/WAAPI motion caption templates**; **FCPXML v1.10** NLE export; text-based VAD-guarded cutting & Vertical Live Passthrough; offline phone-frame **`review.html`** + **12-tool MCP** (`export_fcpxml`, `export_review_page`) + `.agents/plugins`; Creator Profiles, Zero-Key 60s sample project, draft-first Postiz / `social-auto-upload` bridge; **Electron 45.8.2** (macOS 13+), `electron-vite@6`, `sherpa-onnx-node@2.0.4`, `onnxruntime-node@1.31.1`, React 19.3.1, and V8 sandbox stability fixes.
 - **[v0.37.0](docs/releases/v0.37.0.md)**: Zero-clone 10-tool MCP server (`npx -y hotclip-mcp`) + `.clawhub` & `.claude-plugin`; global URL / live replay / Podcast RSS ingestion with live-chat-to-danmaku heat conversion; AI Style Cloner (`.hotclip.json`); multi-cam podcast auto-switching (`S1`/`S2`); unified `shot-manifest.json` AI Video Suite interop; English-first README & repo governance.

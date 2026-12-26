@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "name": "hotclip",
   "display_name": "HotClip",
-  "version": "0.38.1",
+  "version": "0.39.0",
   "description": "Local-first AI video clipping pipeline and 12-tool MCP server — long videos, livestream VODs, and podcasts to 9:16 vertical shorts, Jianying drafts, FCPXML v1.10, offline review.html, and shot-manifest.json.",
   "repository": "https://github.com/xixihhhh/hotclip",
   "homepage": "https://xixihhhh.github.io/hotclip/en.html",
@@ -15,7 +15,7 @@
     }
   ],
   "install": {
-    "mcp": "npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.38.1/hotclip-mcp-0.38.1.tgz",
+    "mcp": "npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.0/hotclip-mcp-0.39.0.tgz",
     "guide": "install.md"
   },
   "tags": [

@@ -3,7 +3,7 @@
   "name": "io.github.xixihhhh/hotclip-mcp",
   "title": "HotClip MCP Server",
   "description": "Zero-clone local AI video clipping MCP server with 12 composable tools for URL/podcast ingest, on-device ASR, evidence search, highlight detection, 9:16 vertical clipping, stitching, Jianying drafts, FCPXML v1.10, offline review.html, and shot-manifest.json.",
-  "version": "0.38.1",
+  "version": "0.39.0",
   "repository": {
     "url": "https://github.com/xixihhhh/hotclip",
     "source": "github",
@@ -15,7 +15,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "hotclip-mcp",
-      "version": "0.38.1",
+      "version": "0.39.0",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

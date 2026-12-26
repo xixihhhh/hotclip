@@ -3,7 +3,7 @@
   "id": "xixihhhh/hotclip",
   "name": "hotclip",
   "display_name": "HotClip",
-  "version": "0.38.1",
+  "version": "0.39.0",
   "license": "AGPL-3.0-only",
   "description": "Local-first AI video clipping pipeline and 12-tool MCP server — turn long videos, livestream replays, and podcasts into 9:16 vertical shorts, editable Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, offline phone-frame review.html pages, and cross-repo shot-manifest.json handoffs.",
   "homepage": "https://github.com/xixihhhh/hotclip",
@@ -19,7 +19,7 @@
     "hotclip": {
       "transport": "stdio",
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.38.1/hotclip-mcp-0.38.1.tgz"],
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.39.0/hotclip-mcp-0.39.0.tgz"],
       "tools": [
         "ingest_url",
         "transcribe_video",
