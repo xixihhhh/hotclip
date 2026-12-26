@@ -248,6 +248,10 @@ HotClip is part of an open-source, local-first **AI Video Suite** wired together
 | **[Dramake (`ai-short-drama-skill`)](https://github.com/xixihhhh/ai-short-drama-skill)** | **Direct · Plan · QA** — Script, storyboard, multi-model scene direction (Wan / Seedance / MiniMax), voiceover, editing, and quality inspection | Consumes winning hooks/pacing from HotClip and emits structured shot manifests for generation & assembly |
 | **[ClipForge](https://github.com/xixihhhh/clipforge)** | **Generate · Clone · Batch** — Turn a single product photo or topic prompt into shoppable/UGC short videos with style cloning and batch production | Consumes `shot-manifest.json` and `.hotclip.json` recipes to generate on-brand short-form variants at scale |
 
+**Companion Open-Source Tools (Next Steps After HotClip):**
+- 🎞️ **[CutBridge](https://github.com/xixihhhh/cutbridge)** ([Website](https://xixihhhh.github.io/cutbridge/)) — Lossless bidirectional timeline bridge across **FCPXML v1.10 (DaVinci Resolve) / CapCut & Jianying / Premiere Pro / OTIO / `shot-manifest.json`** + visual timeline `git diff` & 8-rule pre-delivery linter (`npx cutbridge`).
+- 🖼️ **[ThumbLab](https://github.com/xixihhhh/thumblab)** ([Live Offline PWA](https://xixihhhh.github.io/thumblab/)) — Natural next step right after exporting clips: **6-platform real feed thumbnail simulator** (YouTube, Bilibili, Xiaohongshu, Douyin, TikTok/Reels, WeChat) + **deterministic CTR visual auditor** (safe-zone occlusion %, 120px mobile squint test, dark-mode edge melt) + multi-ratio cover composer with video sharpness-peak frame grabber (`npx thumblab` · `thumblab mcp`).
+
 ## Who It's For
 
 - **Streamers & clippers**: Ingest Twitch, YouTube, Kick, Bilibili, or Douyin VODs; live chat converts automatically into heat peaks; run the 24/7 **watch folder** to clip recordings while you sleep.

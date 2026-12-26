@@ -252,6 +252,10 @@ HotClip 与另外两个同作者开源项目通过统一的 **`shot-manifest.jso
 | **[Dramake (`ai-short-drama-skill`)](https://github.com/xixihhhh/ai-short-drama-skill)** | **导演 · 规划 · 质检** — 串联剧本、分镜、Wan / Seedance / MiniMax 生成、配音、剪辑与质检 | 读取 HotClip 的高光节奏与钩子模式，输出结构化分镜清单驱动生成与成片 |
 | **[ClipForge](https://github.com/xixihhhh/clipforge)** | **生成 · 克隆 · 批量出片** — 一张商品图或一句话主题批量生成带货 / UGC 短视频 | 消费 `shot-manifest.json` 与 `.hotclip.json` 配方，按统一品牌风格批量扩产变体 |
 
+**配套开源工具（HotClip 出片后的自然下一棒）：**
+- 🎞️ **[CutBridge](https://github.com/xixihhhh/cutbridge)**（[官网](https://xixihhhh.github.io/cutbridge/)）—— 无损双向剪辑工程转换器：打通 **FCPXML v1.10（达芬奇 DaVinci Resolve）/ 剪映与 CapCut / Premiere Pro / OTIO / `shot-manifest.json`**，附带时间轴可视化 `git diff` 与 8 条交付前预审（`npx cutbridge`）。
+- 🖼️ **[ThumbLab 封测实验室](https://github.com/xixihhhh/thumblab)**（[离线 PWA 在线用](https://xixihhhh.github.io/thumblab/)）—— 切片导出后的封面优化神器：**6 大平台真实信息流模拟器**（YouTube / B站 / 小红书 / 抖音 / TikTok·Reels / 公众号）+ **确定性点击率视觉审计**（安全区遮挡 %、120px 手机眯眼测试、暗黑模式融边预警）+ 视频清晰度峰值抽帧多画幅封面编辑器（`npx thumblab` · `thumblab mcp`）。
+
 ## 适用人群
 
 - **主播 / 直播切片手**：导入 Twitch、YouTube、Kick、B站、抖音录播，聊天/弹幕热度自动进爆点判断；开启 7×24 **录播监听**，下播自动出片。
