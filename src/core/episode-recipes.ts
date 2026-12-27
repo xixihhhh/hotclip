@@ -10,7 +10,7 @@ import { normalizeCameraRegion, type CameraRegion } from "../shared/game-camera"
 export const RECIPE_LIMIT_BYTES = 256 * 1024;
 export const RECIPE_ASSETS = ["music", "logo"] as const;
 export type RecipeAsset = typeof RECIPE_ASSETS[number];
-const switches = ["vertical", "gameCameraEnabled", "titleCard", "openingHook", "autoZoom", "trimUi",
+const switches = ["vertical", "alsoLandscape", "chapterLayout", "centerCrop", "gameCameraEnabled", "titleCard", "openingHook", "autoZoom", "trimUi",
   "jumpCut", "keepBreath", "cleanFillers", "cutRetakes", "templateJitter", "speakerLabels"] as const;
 
 export type RecipeSettings = Partial<Record<typeof switches[number], boolean>> & {

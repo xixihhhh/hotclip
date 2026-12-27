@@ -1,0 +1,29 @@
+{
+  "format": "hotclip-episode",
+  "version": 1,
+  "name": "Gaming facecam",
+  "settings": {
+    "vertical": true,
+    "trimUi": false,
+    "jumpCut": false,
+    "cleanFillers": false,
+    "cutRetakes": false,
+    "openingHook": false,
+    "autoZoom": false,
+    "gameCameraEnabled": true,
+    "cameraRegion": {
+      "x": 0.15,
+      "y": 0.18,
+      "width": 0.22
+    },
+    "captionStyle": "pop",
+    "clipLength": "short",
+    "maxClips": 5,
+    "titleCard": false
+  },
+  "brand": {
+    "highlightColor": "#64F6D5",
+    "captionPosition": "low"
+  },
+  "assets": {}
+}

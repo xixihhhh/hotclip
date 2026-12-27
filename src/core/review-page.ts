@@ -56,6 +56,8 @@ export interface ReviewPageClip {
 
 export interface ReviewPageInput {
   deliveryId?: string;
+  /** Tag a fresh corrected export without copying private container metadata. */
+  captionRevision?: boolean;
   /** Local-only base directory, never serialized into a review page. */
   mediaRoot?: string;
   aigcLabel?: boolean;
@@ -1456,7 +1458,8 @@ export async function writePortableReview(input: ReviewPageInput, destination?: 
         "-hide_banner", "-loglevel", "error", "-nostdin", "-protocol_whitelist", "file",
         "-f", webm ? "matroska" : "mov", "-i", snapshot, "-map", "0:V:0", "-map", "0:a:0?",
         "-map_metadata", "-1", "-map_metadata:s", "-1", "-map_chapters", "-1", "-c", "copy",
-        ...(input.aigcLabel ? ["-metadata", "comment=AIGC=true; Label=AI-assisted-editing; Tool=HotClip; ContentId=" + deliveryId + "-" + (index + 1)] : []),
+        ...(input.aigcLabel ? ["-metadata", "comment=AIGC=true; Label=AI-assisted-editing; Tool=HotClip; ContentId=" + deliveryId + "-" + (index + 1)]
+          : input.captionRevision ? ["-metadata", "comment=HotClip delivery " + deliveryId] : []),
         ...(webm ? [] : ["-movflags", "+faststart", "-f", videoSrc.endsWith(".mov") ? "mov" : "mp4"]),
         copy,
       ], { signal });
@@ -1472,6 +1475,7 @@ export async function writePortableReview(input: ReviewPageInput, destination?: 
     signal?.throwIfAborted();
     await rename(stage, target);
     return { ...receipt, outputPath: join(target, "review.html"), directory: target,
+      mediaDigests: clips.map((clip) => clip.mediaDigest),
       files: ["review.html", "review.json", ...clips.map((clip) => clip.videoSrc)] };
   } finally {
     await rm(stage, { recursive: true, force: true });

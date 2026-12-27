@@ -502,8 +502,24 @@ export const QUALITY_CRF: Record<ExportQuality, number> = {
   compact: 28,
 };
 
+/** Local edit receipt. Exact source seconds are kept without rounding. */
+export interface CutLock {
+  startSec: number;
+  endSec: number;
+  segments: ClipPiece[];
+  intro?: ClipPiece;
+  trim?: { startSec: number; endSec: number; loudness: boolean };
+  frameCount?: number;
+}
+
 /** Render options for the export step (UI toggles on the highlight list). */
 export interface ExportOptions {
+  /** Lock to the centre of a two-person shot instead of following faces. */
+  centerCrop?: boolean;
+  /** Keep the chapter plate and fit the full slide into the 16:9 companion. */
+  chapterLayout?: boolean;
+  captionsOnly?: boolean;
+  cutLocks?: Record<number, CutLock>;
   /** Capture a manually positioned streamer camera above the full gameplay frame. */
   gameCamera?: import("./game-camera").CameraRegion;
   /** Center-crop reframe to 9:16 vertical (1080×1920) — short-video ready. */
@@ -728,6 +744,11 @@ export interface ProjectWorkspaceBootstrap {
 
 /** One exported clip file on disk. */
 export interface ExportedClip {
+  cutLock?: CutLock;
+  deliveryId?: string;
+  mediaDigest?: string;
+  reviewDirectory?: string;
+  reviewMediaDigest?: string;
   id: number;
   title: string;
   path: string;
@@ -1002,7 +1023,7 @@ export interface HotClipApi {
   previewAlignment: (filePath: string, transcript: Transcript, request: AlignmentRequest) => Promise<AlignmentPreview>;
   cancelAlignment: () => void;
   /** Import existing subtitle text against the source duration, without ASR. */
-  importSubtitle: (filePath: string, text: string, format: "srt" | "vtt") => Promise<Transcript>;
+  importSubtitle: (filePath: string, text: string, format: "srt" | "vtt" | "json") => Promise<Transcript>;
   /** Save the current full transcript as SRT. False means the save dialog was canceled. */
   saveTranscriptSrt: (sourcePath: string, srt: string) => Promise<boolean>;
   /** Subscribe to transcription progress; returns an unsubscribe function. */

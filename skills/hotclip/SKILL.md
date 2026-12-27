@@ -1,14 +1,14 @@
 ---
 name: hotclip
-version: 0.40.0
-description: Turn long videos, livestream replays, and podcasts into viral 9:16 vertical shorts, editable Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, offline phone-frame review.html pages, or cross-repo shot-manifest.json handoffs — 100% locally via 12 composable MCP tools from the GitHub Release tarball or the CLI. Covers URL/podcast ingest, on-device ASR, transcript & OCR evidence search, AI style cloner, multi-cam podcast auto-switch, highlight detection, anti-repost deformation scoring, render-QA self-repair, FCPXML v1.10 export, offline review pages, and performance feedback loops. Use when the user asks to clip / cut / 切片 / 剪 a long video, podcast, or stream replay into short clips, find highlights / 爆点, stitch segments, export Jianying/CapCut drafts or FCPXML, generate an offline review page, or hand off cuts to clipforge/dramake. Footage never leaves the machine.
+version: 0.41.0
+description: Turn long videos, livestream replays, and podcasts into viral 9:16 vertical shorts, editable Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, offline phone-frame review.html pages, or cross-repo shot-manifest.json handoffs — 100% locally via 14 composable MCP tools from the GitHub Release tarball or the CLI. Covers URL/podcast ingest, on-device ASR, transcript & OCR evidence search, AI style cloner, multi-cam podcast auto-switch, highlight detection, anti-repost deformation scoring, render-QA self-repair, FCPXML v1.10 export, offline review pages, and performance feedback loops. Use when the user asks to clip / cut / 切片 / 剪 a long video, podcast, or stream replay into short clips, find highlights / 爆点, stitch segments, export Jianying/CapCut drafts or FCPXML, generate an offline review page, or hand off cuts to clipforge/dramake. Footage never leaves the machine.
 ---
 
-# HotClip v0.40.0 — Local AI Clipping Pipeline & 12-Tool MCP Server
+# HotClip v0.41.0 — Local AI Clipping Pipeline & 14-Tool MCP Server
 
 HotClip (AGPL-3.0) turns multi-hour livestream replays, podcasts, and long-form videos into publish-ready vertical shorts, editable Jianying/CapCut drafts, FCPXML v1.10 timelines, offline phone-frame `review.html` pages, or unified `shot-manifest.json` handoffs — running 100% locally on the user's machine.
 
-> 中文速览：HotClip 本地长视频/直播回放/播客切片管线。按下方安装步骤使用 GitHub Release 压缩包即可接入 12 个可组合 MCP 工具（公网链接/播客抓取、端侧转写、证据检索、AI 爆点检测与风格克隆、多机位播客自动切镜头、一键出片与质检自修复、多段拼接、剪映草稿导出、FCPXML v1.10 专业后期导出、离线手机框 `review.html` 审片页、`shot-manifest.json` 跨仓交接给 `clipforge` / `dramake`、反搬运变形度评分、平台表现反馈闭环）。原片全程不出本机。
+> 中文速览：HotClip 本地长视频/直播回放/播客切片管线。按下方安装步骤使用 GitHub Release 压缩包即可接入 14 个可组合 MCP 工具（公网链接/播客抓取、端侧转写、证据检索、AI 爆点检测与风格克隆、多机位播客自动切镜头、一键出片与质检自修复、多段拼接、剪映草稿导出、FCPXML v1.10 专业后期导出、离线手机框 `review.html` 审片页、`shot-manifest.json` 跨仓交接给 `clipforge` / `dramake`、反搬运变形度评分、平台表现反馈闭环）。原片全程不出本机。
 
 ## Zero-Clone Setup (Preferred: GitHub Release Tarball)
 
@@ -16,14 +16,14 @@ Register the standalone MCP server using the versioned GitHub Release tarball. N
 
 ```bash
 # Claude Code
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.0/hotclip-mcp-0.41.0.tgz
 
 # OpenAI Codex CLI
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.0/hotclip-mcp-0.41.0.tgz
 
 # Print ready-to-paste JSON for Cursor / Claude Desktop, or run diagnostics
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz --print-config
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz --doctor
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.0/hotclip-mcp-0.41.0.tgz --print-config
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.0/hotclip-mcp-0.41.0.tgz --doctor
 ```
 
 ### LLM Configuration (only required for `detect_highlights` and `clip_video`)
@@ -41,7 +41,7 @@ If missing when calling `detect_highlights` or `clip_video`, ask the user which 
 
 First `transcribe_video` / `clip_video` run auto-downloads the default int8 SenseVoice ASR model (~158 MiB, CN mirror first). Warn the user once that initial model download may take a minute.
 
-## 12 Composable MCP Tools
+## 14 Composable MCP Tools
 
 1. **`ingest_url`** — Download a public HTTP(S) video, livestream replay, or podcast URL (YouTube, Bilibili, Twitch, X, RSS audio, etc.) into the local workspace via SHA-256-verified `yt-dlp`. Returns `{ filePath, media }`.
 2. **`transcribe_video`** — On-device word-aligned ASR (`sensevoice` / `paraformer` / `fireredasr` / `qwen3`, cached by file fingerprint) or SRT/WebVTT subtitle import. Supports `format: "text" | "json"`.
@@ -55,6 +55,10 @@ First `transcribe_video` / `clip_video` run auto-downloads the default int8 Sens
 10. **`ingest_feedback`** — Import real platform post-performance metrics (CSV/JSON file or inline `metrics` array) into local performance memory so future highlight detection learns what audiences actually watched.
 11. **`export_fcpxml`** — Export single-span or multi-segment stitched/jump-cut clips with rational frame math, `CropPlan` reframe transforms, hook/score/reason markers, and connected editable caption lanes into Final Cut Pro XML v1.10 (`.fcpxml`) compatible with DaVinci Resolve, Final Cut Pro, and Adobe Premiere Pro.
 12. **`export_review_page`** uses `clipsDir` with `portable: true` to create a share-only folder. Give the recipient only that folder. Reopen the same delivery with `feedbackPath` to verify returned feedback before proposing any change. A matching hash checks content and cannot authenticate the reviewer.
+13. **`inspect_recipe`** checks the public fields of one local `recipePath` or an official ID. Read `removed` and `replaced` before sharing.
+14. **`sanitize_recipe`** returns a clean recipe and optionally writes a new JSON file at `outputPath`. Share only the clean output.
+
+For a caption correction, use `clip_video` with `captionsOnly: true`, `videoPath`, the prior `clipsPath`, a corrected `subtitlePath` and a fresh `outDir`. Use source time or `subtitleTime: "clip"` for one finished clip. Keep old approvals with their original delivery. The official `recipe` IDs are `weekly-recap`, `podcast-dual-speaker`, `gaming-facecam-pip`, and `course-chapter-reel`.
 
 ## Key Capabilities & Composable Workflows
 

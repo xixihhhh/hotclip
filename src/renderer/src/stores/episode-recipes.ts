@@ -93,5 +93,8 @@ export function recipeSettings(saved: SavedRecipe) {
   const { recipe, musicPath, logoPath } = saved;
   const { settings, bgmPath, brand, missing } = bindRecipe(recipe, musicPath, logoPath);
   if (missing.length) throw new Error("Missing recipe assets: " + missing.join(", "));
-  return { prefs: { ...saved.localSettings, ...settings, episode: settings.episode ?? null, bgmPath }, brand };
+  // A portable recipe replaces the previous layout. Do not leave e.g. a
+  // facecam or the course companion enabled when switching to a weekly recap.
+  return { prefs: { gameCameraEnabled: false, centerCrop: false, chapterLayout: false, alsoLandscape: false,
+    ...saved.localSettings, ...settings, episode: settings.episode ?? null, bgmPath }, brand };
 }

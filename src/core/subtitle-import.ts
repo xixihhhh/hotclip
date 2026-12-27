@@ -14,10 +14,10 @@ export async function importSubtitleText(videoPath: string, text: string, format
 }
 
 /** Explicit sidecar only: never discover a possibly unrelated transcript. */
-export async function importSubtitleFile(videoPath: string, subtitlePath: string, signal?: AbortSignal): Promise<Transcript> {
+export async function importSubtitleFile(videoPath: string, subtitlePath: string, signal?: AbortSignal, timelineDuration?: number): Promise<Transcript> {
   signal?.throwIfAborted();
   const format = extname(subtitlePath).slice(1).toLowerCase();
-  if (format !== "srt" && format !== "vtt") throw new Error("subtitle-import:format:0");
+  if (format !== "srt" && format !== "vtt" && format !== "json") throw new Error("subtitle-import:format:0");
   const file = await open(subtitlePath, "r");
   let text: string;
   try {
@@ -39,5 +39,6 @@ export async function importSubtitleFile(videoPath: string, subtitlePath: string
   } finally {
     await file.close();
   }
-  return importSubtitleText(videoPath, text, format, signal);
+  return timelineDuration === undefined ? importSubtitleText(videoPath, text, format, signal)
+    : parseSubtitleTranscript(text, format, timelineDuration);
 }

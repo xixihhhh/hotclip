@@ -21,11 +21,13 @@ export function buildRenderToggles(opts: {
   const targetLang = (transcript?.language || "").startsWith("zh") ? "en" : "zh";
   return {
     vertical: prefs.vertical,
+    centerCrop: prefs.centerCrop,
+    chapterLayout: prefs.chapterLayout,
     gameCamera: prefs.vertical && prefs.gameCameraEnabled ? prefs.cameraRegion : undefined,
     captionStyle: prefs.captionStyle,
     jumpCut: prefs.jumpCut,
     keepBreath: prefs.keepBreath,
-    speakerLabels: prefs.speakerLabels && diarize,
+    speakerLabels: prefs.speakerLabels && (diarize || Boolean(transcript?.segments.some((s) => s.words.some((w) => w.speaker !== undefined)))),
     templateJitter: prefs.templateJitter,
     cleanFillers: prefs.cleanFillers,
     cutRetakes: prefs.cutRetakes,

@@ -31,11 +31,11 @@
   "name": "HotClip",
   "operatingSystem": "Windows, macOS, Linux",
   "applicationCategory": "MultimediaApplication",
-  "softwareVersion": "0.40.0",
+  "softwareVersion": "0.41.0",
   "inLanguage": ["en", "zh-CN"],
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-  "description": "Free, open-source, local-first AI video clipper: turn long videos, livestream replays, and podcasts into 9:16 shorts with 10-signal highlight detection (including YouTube Most-Replayed heatmaps & live chat), global offline ASR (SenseVoice 158 MiB, Parakeet TDT v3, Whisper Turbo), 12 hardware-accelerated motion caption templates, FCPXML v1.10, offline review.html, and 12-tool zero-clone MCP. No credits or watermark.",
-  "featureList": "Ten-channel AI highlight detection including YouTube Most-Replayed heatmap and chapter boundary hints, global offline local ASR (158 MiB SenseVoice int8 default, Parakeet TDT v3 EN + 25 EU languages, Whisper Large-v3-Turbo 99 languages, Paraformer, FireRedASR2), 12 hardware-accelerated HTML/CSS/WAAPI motion caption templates, FCPXML v1.10 NLE export (DaVinci Resolve, Final Cut Pro, Premiere Pro), zero-CDN offline phone-frame review.html generator, Zero-Key 60s interactive sample project, explicit Bilibili .xml and Douyin .jsonl danmaku import with time offset, zero-clone 12-tool MCP server and unified shot-manifest.json v1.0 cross-repo handoff, local VAD speech-safe cuts, optional 48kHz local dialogue enhancement, multi-cam podcast auto-switching, Vertical Live Passthrough, metadata-gated HDR PQ/HLG to SDR BT.709 tone mapping, quality-ranked covers, 120+ banned-word compliance lint, multi-project workspace with undo/redo, publishing feedback ledger, local A/B experiments, Jianying drafts, and platform publish packs",
+  "description": "Free, open-source, local-first AI video clipper: turn long videos, livestream replays, and podcasts into 9:16 shorts with 10-signal highlight detection (including YouTube Most-Replayed heatmaps & live chat), global offline ASR (SenseVoice 158 MiB, Parakeet TDT v3, Whisper Turbo), 12 hardware-accelerated motion caption templates, FCPXML v1.10, offline review.html, and 14-tool zero-clone MCP. No credits or watermark.",
+  "featureList": "Ten-channel AI highlight detection including YouTube Most-Replayed heatmap and chapter boundary hints, global offline local ASR (158 MiB SenseVoice int8 default, Parakeet TDT v3 EN + 25 EU languages, Whisper Large-v3-Turbo 99 languages, Paraformer, FireRedASR2), 12 hardware-accelerated HTML/CSS/WAAPI motion caption templates, FCPXML v1.10 NLE export (DaVinci Resolve, Final Cut Pro, Premiere Pro), zero-CDN offline phone-frame review.html generator, Zero-Key 60s interactive sample project, explicit Bilibili .xml and Douyin .jsonl danmaku import with time offset, zero-clone 14-tool MCP server and unified shot-manifest.json v1.0 cross-repo handoff, local VAD speech-safe cuts, optional 48kHz local dialogue enhancement, multi-cam podcast auto-switching, Vertical Live Passthrough, metadata-gated HDR PQ/HLG to SDR BT.709 tone mapping, quality-ranked covers, 120+ banned-word compliance lint, multi-project workspace with undo/redo, publishing feedback ledger, local A/B experiments, Jianying drafts, and platform publish packs",
   "url": "https://xixihhhh.github.io/hotclip/en.html",
   "downloadUrl": "https://github.com/xixihhhh/hotclip/releases/latest",
   "screenshot": "https://xixihhhh.github.io/hotclip/screenshots/04-highlights.png",
@@ -149,7 +149,7 @@
   </div>
   <p class="note">No Python, no Docker, no account — a real desktop app you double-click</p>
   <div class="meta-badges">
-    <span>Latest <b id="gh-version">v0.40.0</b></span>
+    <span>Latest <b id="gh-version">v0.41.0</b></span>
     <span>GitHub <b id="gh-stars">★</b></span>
     <span>Windows · macOS · Linux</span>
   </div>
@@ -318,7 +318,7 @@
     </div>
     <div class="b-cell" data-reveal><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-caption"/></svg></span><h3>12 hardware-accelerated motion caption templates</h3><p>Word-level lighting, 12 deterministic HTML/CSS/WAAPI templates, semantic line breaks; <b>SRT export</b> and bilingual captions one toggle away.</p></div>
     <div class="b-cell" data-reveal><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></span><h3>Global offline ASR · 84% smaller default</h3><p>SenseVoice int8 shrinks to <b>158 MiB</b>, joined by <b>Parakeet TDT v3</b> (EN + 25 EU languages) and <b>Whisper Turbo</b> (99 languages) — 100% offline.</p></div>
-    <div class="b-cell" data-reveal><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-braces"/></svg></span><h3>FCPXML · review.html · 12-tool MCP</h3><p>Export <b>FCPXML v1.10</b> to DaVinci/FCP/Premiere, generate zero-CDN phone-frame <b>review.html</b> pages, or wire agents via 12-tool MCP and <b>shot-manifest.json</b>.</p></div>
+    <div class="b-cell" data-reveal><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-braces"/></svg></span><h3>FCPXML · review.html · 14-tool MCP</h3><p>Export <b>FCPXML v1.10</b> to DaVinci/FCP/Premiere, generate zero-CDN phone-frame <b>review.html</b> pages, or wire agents via 14-tool MCP and <b>shot-manifest.json</b>. <a href="https://github.com/xixihhhh/hotclip/tree/v0.41.0/docs/recipes">Explore four recipes and caption corrections</a>.</p></div>
     <div class="b-cell" data-reveal><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg></span><h3>Words in the picture count as evidence</h3><p>The optional vision pass also captures clear product names, prices, scores and slide facts in the same call; <b>uncertainty stays blank</b>, so valuable static frames are not discarded as low-energy.</p></div>
     <div class="b-cell" data-reveal><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg></span><h3>Search, listen, pick a clip</h3><p>Search speech and scanned visuals together, seek matching words, <b>play context and preselect complete sentences</b>. Long transcripts stay responsive, confirmed clips support undo, and estimated timing is labeled.</p></div>
     <div class="b-cell" data-reveal><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-reframe"/></svg></span><h3>9:16 auto-reframe</h3><p><b>Comfort-first composition</b>: safe shots truly hold until the next cut, follow only when needed, never pan through removed jump-cut time, and recover after sustained loss.</p></div>
@@ -451,12 +451,12 @@
     <a href="https://github.com/xixihhhh/hotclip">HotClip GitHub</a>
     <a href="https://github.com/xixihhhh/ai-short-drama-skill">Dramake (Short-Drama)</a>
     <a href="https://github.com/xixihhhh/clipforge">ClipForge (Commerce Video)</a>
-    <a href="https://github.com/xixihhhh/hotclip/releases/latest">Download v0.40.0</a>
+    <a href="https://github.com/xixihhhh/hotclip/releases/latest">Download v0.41.0</a>
     <a href="alternatives/opus-clip.html">vs OpusClip</a>
     <a href="index.html">中文</a>
     <a href="https://github.com/xixihhhh/hotclip/issues">Feedback</a>
   </div>
-  <p>HotClip v0.40.0 · Open source (AGPL-3.0) · For your own content and authorized clips only. Respect each platform's rules.</p>
+  <p>HotClip v0.41.0 · Open source (AGPL-3.0) · For your own content and authorized clips only. Respect each platform's rules.</p>
 </footer>
 
 </div>

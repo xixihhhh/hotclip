@@ -12,6 +12,7 @@ import { useLlmStore, isLlmReady } from "../stores/llm-store";
 import { useRenderPrefs } from "../stores/render-prefs-store";
 import { useBrandStore } from "../stores/brand-store";
 import { useDetection } from "./workbench/useDetection";
+import { safeCaptionExport } from "../../../shared/export-transcript";
 import { buildRenderToggles } from "./workbench/export-options";
 import { PreviewPane, type PreviewTransportCommand } from "./workbench/PreviewPane";
 import { Timeline } from "./workbench/Timeline";
@@ -414,7 +415,10 @@ export function Workbench({ onCloseProject, onNext }: { onCloseProject: () => vo
       .catch(() => {});
     s.setExporting({
       clips: picked,
-      options: buildRenderToggles({ prefs, config, brandState, diarize: s.diarize, transcript: s.transcript, atlasReady }),
+      options: safeCaptionExport({
+        ...buildRenderToggles({ prefs, config, brandState, diarize: s.diarize, transcript: s.transcript, atlasReady }),
+        ...(s.captionsOnly ? { captionsOnly: true, cutLocks: s.cutLocks } : {}),
+      }),
     });
   }, [prefs, config, brandState, atlasReady]);
 

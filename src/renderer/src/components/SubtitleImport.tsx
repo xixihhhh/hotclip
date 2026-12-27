@@ -5,7 +5,8 @@ import { SUBTITLE_IMPORT_MAX_BYTES, subtitleImportError } from "../../../shared/
 import { getApi } from "../api/provider";
 import { useT } from "../i18n/store";
 
-export function SubtitleImport({ filePath, onImported, onBusy }: {
+export function SubtitleImport({ filePath, onImported, onBusy, compact = false }: {
+  compact?: boolean;
   filePath: string;
   onImported: (transcript: Transcript) => void;
   onBusy: (busy: boolean) => void;
@@ -15,8 +16,10 @@ export function SubtitleImport({ filePath, onImported, onBusy }: {
   const generation = useRef(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const notifyBusy = useRef(onBusy);
+  notifyBusy.current = onBusy;
   useEffect(() => {
-    return () => { generation.current++; };
+    return () => { generation.current++; notifyBusy.current(false); };
   }, [filePath]);
 
   const load = async (file: File): Promise<void> => {
@@ -26,7 +29,7 @@ export function SubtitleImport({ filePath, onImported, onBusy }: {
     onBusy(true);
     try {
       const format = file.name.split(".").pop()?.toLowerCase();
-      if (format !== "srt" && format !== "vtt") throw new Error("subtitle-import:format:0");
+      if (format !== "srt" && format !== "vtt" && format !== "json") throw new Error("subtitle-import:format:0");
       if (file.size > SUBTITLE_IMPORT_MAX_BYTES) throw new Error("subtitle-import:size:0");
       const text = await file.text();
       if (request !== generation.current) return;
@@ -45,16 +48,16 @@ export function SubtitleImport({ filePath, onImported, onBusy }: {
   };
 
   return (
-    <div className="mt-5 w-full rounded-xl border border-line bg-panel/60 p-4">
+    <div className={compact ? "my-2 w-full" : "mt-5 w-full rounded-xl border border-line bg-panel/60 p-4"}>
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1 basis-64">
-          <p className="text-sm font-semibold">{t("subtitleTitle")}</p>
-          <p className="mt-1 text-xs leading-relaxed text-mut">{t("subtitleHint")}</p>
+          {!compact && <p className="text-sm font-semibold">{t("subtitleTitle")}</p>}
+          <p className="mt-1 text-xs leading-relaxed text-mut">{compact ? "SRT · WebVTT · JSON · ≤ 5 MB" : t("subtitleHint")}</p>
         </div>
         <input
           ref={input}
           type="file"
-          accept=".srt,.vtt"
+          accept=".srt,.vtt,.json"
           aria-label={t("subtitleImport")}
           className="hidden"
           onChange={(event) => {

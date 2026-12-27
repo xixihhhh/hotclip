@@ -1,8 +1,8 @@
 /** Plain-text subtitle interchange. No DOM, model, network or filesystem access. */
-import type { Transcript, TranscriptSegment } from "./api-types";
-import { rebuildWords } from "./edit-transcript";
+import type { Transcript, TranscriptSegment, TranscriptWord } from "./api-types";
+import { alignEdit, rebuildWords } from "./edit-transcript";
 
-export type SubtitleFormat = "srt" | "vtt";
+export type SubtitleFormat = "srt" | "vtt" | "json";
 export const SUBTITLE_IMPORT_MAX_BYTES = 5 * 1024 * 1024;
 const MAX_CUES = 20_000;
 const MAX_WORDS = 100_000;
@@ -31,7 +31,7 @@ export function describeSubtitleImportError(error: unknown): string {
   const issue = subtitleImportError(error);
   if (!issue) return error instanceof Error ? error.message : String(error);
   const advice: Record<SubtitleImportErrorCode, string> = {
-    format: "Choose a UTF-8 .srt or .vtt file.",
+    format: "Choose a UTF-8 SRT, WebVTT or timed JSON word list.",
     size: "The subtitle file exceeds 5 MB; export a smaller transcript.",
     encoding: "Save the subtitle file as UTF-8 and retry.",
     cue: "Check cue text, timestamp syntax and blank lines between cues.",
@@ -45,7 +45,7 @@ export function describeSubtitleImportError(error: unknown): string {
 }
 
 export function validateSubtitleInput(text: unknown, format: unknown): asserts text is string {
-  if (format !== "srt" && format !== "vtt") fail("format");
+  if (format !== "srt" && format !== "vtt" && format !== "json") fail("format");
   if (typeof text !== "string") fail("format");
   if (text.length > SUBTITLE_IMPORT_MAX_BYTES || new TextEncoder().encode(text).length > SUBTITLE_IMPORT_MAX_BYTES) fail("size");
   if (text.includes("\u0000") || text.includes("\uFFFD")) fail("encoding");
@@ -78,6 +78,53 @@ function cueText(payload: string): string {
     .trim();
 }
 
+/** JSON from `transcribe --json`, or an array of timed words. An edited
+ * sentence is authoritative. Reuse its original word anchors and gaps. Never
+ * import cut flags, file references or model preferences from a sidecar. */
+function parseTimedJson(source: string, durationSec: number): Transcript {
+  let data: unknown;
+  try { data = JSON.parse(source); } catch { fail("format"); }
+  const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+  const grouped = record(data) && Array.isArray(data.segments);
+  const list = Array.isArray(data) ? data : record(data) ? data.segments ?? data.words : null;
+  if (!Array.isArray(list)) fail("format");
+  if (!list.length) fail("empty");
+  if (list.length > (grouped ? MAX_CUES : MAX_WORDS)) fail("limit");
+  const timed = (raw: unknown, cue: number, lower: number, upper: number): TranscriptWord => {
+    if (!record(raw)) fail("cue", cue);
+    const { text, startSec, endSec, speaker, timingSource } = raw;
+    if (typeof text !== "string" || !text.trim() || text.length > MAX_CUE_CHARS ||
+        typeof startSec !== "number" || typeof endSec !== "number" || !Number.isFinite(startSec) ||
+        !Number.isFinite(endSec) || startSec < lower || endSec <= startSec || endSec > upper) fail("cue", cue);
+    return {
+      text: text.trim(), startSec, endSec,
+      ...(typeof speaker === "number" && Number.isSafeInteger(speaker) && speaker >= 0 ? { speaker } : {}),
+      ...(timingSource === "native" || timingSource === "aligned" || timingSource === "edited" || timingSource === "estimated" ? { timingSource } : {}),
+    };
+  };
+  let total = 0;
+  let last = 0;
+  const segments = list.map((item, index): TranscriptSegment => {
+    const id = index + 1;
+    const segment = timed(item, id, 0, durationSec);
+    if (segment.startSec < last) fail("overlap", id);
+    last = segment.endSec;
+    let words = [segment];
+    if (record(item) && item.words !== undefined) {
+      if (!Array.isArray(item.words) || item.words.length + total > MAX_WORDS) fail("cue", id);
+      const anchors = item.words.map((word) => timed(word, id, segment.startSec, segment.endSec));
+      if (anchors.some((w, i) => i && w.startSec < anchors[i - 1].endSec)) fail("overlap", id);
+      words = alignEdit(anchors, segment.text, segment.startSec, segment.endSec);
+    } else if (grouped) {
+      words = rebuildWords(segment.text, segment.startSec, segment.endSec);
+    }
+    total += words.length;
+    if (total > MAX_WORDS) fail("limit", id);
+    return { id, ...segment, words };
+  });
+  return { language: "auto", engine: "subtitle-json", durationSec, segments };
+}
+
 /**
  * Import a single transcript track bound to the probed source duration. Cue
  * boundaries are preserved; all within-cue word times are explicitly estimated.
@@ -88,6 +135,7 @@ export function parseSubtitleTranscript(text: string, format: SubtitleFormat, du
   if (!Number.isFinite(durationSec) || durationSec <= 0) fail("range");
   const source = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim();
   if (!source) fail("empty");
+  if (format === "json") return parseTimedJson(source, durationSec);
   const blocks = source.split(/\n[\t ]*\n+/);
   if (format === "vtt") {
     if (!/^WEBVTT(?:[\t ]|$)/.test(blocks[0].split("\n")[0])) fail("format");

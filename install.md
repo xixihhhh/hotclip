@@ -1,6 +1,6 @@
 # Installing HotClip (For AI Agents & Developers)
 
-> **Version**: `v0.40.0` · **License**: `AGPL-3.0-only` · **Runtime**: Node.js `>=20` · **100% Local Media Processing**
+> **Version**: `v0.41.0` · **License**: `AGPL-3.0-only` · **Runtime**: Node.js `>=20` · **100% Local Media Processing**
 
 This file is the canonical, machine-readable install guide for coding agents (Claude Code, OpenAI Codex, Cursor, Windsurf, OpenClaw, Antigravity) and automation pipelines.
 
@@ -11,13 +11,13 @@ Install directly from the official GitHub Release tarball (verified available to
 ### Claude Code
 
 ```bash
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.0/hotclip-mcp-0.41.0.tgz
 ```
 
 ### OpenAI Codex CLI
 
 ```bash
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.0/hotclip-mcp-0.41.0.tgz
 ```
 
 ### Cursor / Claude Desktop / Generic MCP JSON
@@ -31,7 +31,7 @@ Add to `~/.cursor/mcp.json`, `claude_desktop_config.json`, or `.mcp.json`:
       "command": "npx",
       "args": [
         "-y",
-        "https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz"
+        "https://github.com/xixihhhh/hotclip/releases/download/v0.41.0/hotclip-mcp-0.41.0.tgz"
       ],
       "env": {
         "HOTCLIP_LLM_BASE_URL": "http://localhost:11434/v1",
@@ -46,14 +46,28 @@ Add to `~/.cursor/mcp.json`, `claude_desktop_config.json`, or `.mcp.json`:
 
 ```bash
 # Check version
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz --version
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.0/hotclip-mcp-0.41.0.tgz --version
 
 # Run local environment diagnostics (Node, FFmpeg/FFprobe, MCP bundle, LLM env)
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz --doctor
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.0/hotclip-mcp-0.41.0.tgz --doctor
 
 # Print ready-to-paste client JSON config
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz --print-config
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.0/hotclip-mcp-0.41.0.tgz --print-config
 ```
+
+### Run the bundled CLI
+
+The release tarball includes both `hotclip-mcp` and `hotclip`. The default command still starts the MCP server. To run the CLI from a clean working directory, use the package flag or install the tarball into a local project.
+
+```sh
+pkg=https://github.com/xixihhhh/hotclip/releases/download/v0.41.0/hotclip-mcp-0.41.0.tgz
+npx -y --package="$pkg" hotclip list-recipes
+npx -y --package="$pkg" hotclip inspect-recipe course-chapter-reel
+npx -y --package="$pkg" hotclip sanitize-recipe private.json --out public.hotclip.json
+npx -y --package="$pkg" hotclip clip episode.mp4 --captions-only --clips previous/clips.json --subtitles revised.srt --out revised
+```
+
+For a persistent command, install the same package with `npm install -g "$pkg"`. Keep the optional FFmpeg and ffprobe packages for rendering. The [four recipes and caption examples](docs/recipes/README.md) work with local files and no model credentials.
 
 ## 3. Optional Environment Variables
 

@@ -1,6 +1,7 @@
 import { QwenLocalEngine } from "./transcribe/qwen-local";
 import { createLocalAsrEngine, isLocalAsrEngineId } from "./transcribe/registry";
 import type { RecipeSettings } from "./episode-recipes";
+import { clipTimelineWords, readCaptionCuts } from "./caption-lock";
 import { DEFAULT_CAMERA } from "../shared/game-camera";
 import type { SpeechRunOptions, DetectionOptions, BrandStyle } from "../shared/api-types";
 import { parseGenre } from "./genre";
@@ -10,7 +11,7 @@ import { isClipLength, normalizeMaxClips } from "../shared/detection-options";
  * 导出推荐切片。MCP Server 与录播监听(watch 文件夹)共用同一条路径,
  * 与桌面端"一键全自动"产出保持一致。
  */
-import { join, dirname, basename, extname } from "path";
+import { join, dirname, basename, extname, resolve } from "path";
 import { readFile, stat } from "fs/promises";
 import type { GlossaryEntry, LlmConfig, Transcript, HighlightCandidate } from "../shared/api-types";
 import { applyGlossaryToTranscript } from "../shared/glossary";
@@ -232,13 +233,15 @@ export function validateDetectionOptions(value: unknown = {}): DetectionOptions 
   };
 }
 
-type ClipRenderConfig = RecipeSettings & Pick<AutoClipConfig, "bgmPath" | "brand" | "captions" |
+type ClipRenderConfig = RecipeSettings & { captionsOnly?: boolean; subtitleTime?: "source" | "clip" } & Pick<AutoClipConfig, "bgmPath" | "brand" | "captions" |
   "fontsDir" | "autoEnhance" | "denoiseMode" | "signal" | "outDir">;
 
 function headlessRenderOptions(cfg: ClipRenderConfig): ExportRenderOptions {
   const vertical = cfg.vertical !== false;
   return {
     vertical,
+    alsoLandscape: vertical && cfg.alsoLandscape,
+    chapterLayout: cfg.chapterLayout,
     captionStyle: cfg.captions === false || cfg.captionStyle === "none" ? undefined : cfg.captionStyle ?? "keyword",
     jumpCut: cfg.jumpCut ?? true,
     cleanFillers: cfg.cleanFillers ?? true,
@@ -266,21 +269,60 @@ function headlessRenderOptions(cfg: ClipRenderConfig): ExportRenderOptions {
 export async function renderRecipeSelection(videoPath: string, clipsPath: string, subtitlePath: string, cfg: ClipRenderConfig) {
   const file = await stat(clipsPath);
   if (!file.isFile() || file.size > 1024 * 1024) throw new Error("请使用不超过 1 MB 的选段清单");
-  const selection = JSON.parse(await readFile(clipsPath, "utf8"));
-  if (!Array.isArray(selection) || !selection.length) throw new Error("请提供已确认起止秒数的选段列表");
-  const transcript = await importSubtitleFile(videoPath, subtitlePath, cfg.signal);
-  const options = headlessRenderOptions(cfg);
-  const clips = selection.slice(0, normalizeMaxClips(cfg.maxClips)).map((row, i) => {
+  let selection;
+  try { selection = JSON.parse(await readFile(clipsPath, "utf8")); }
+  catch { throw new Error("选段清单无法读取，请检查 JSON 格式"); }
+  if (!cfg.captionsOnly && (!Array.isArray(selection) || !selection.length)) throw new Error("请提供已确认起止秒数的选段列表");
+  // A clip sidecar is safe to infer only at the exact path in a single-clip
+  // receipt. A renamed copy uses an explicit time base, never a duration guess.
+  const sameSidecar = cfg.captionsOnly && selection?.clips?.length === 1 &&
+    selection.clips[0]?.subtitleFile === basename(subtitlePath) && resolve(dirname(subtitlePath)) === resolve(dirname(clipsPath));
+  const relative = cfg.subtitleTime === "clip" || (cfg.subtitleTime === undefined && sameSidecar);
+  const mediaDuration = cfg.captionsOnly ? (await probeMedia(videoPath, cfg.signal)).durationSec : undefined;
+  const locked = mediaDuration !== undefined ? readCaptionCuts(selection, mediaDuration) : undefined;
+  let timelineDuration = mediaDuration;
+  if (relative) {
+    if (locked?.clips.length !== 1) throw new Error("成片时间字幕需对应一个选段，请使用单条选段的清单");
+    const { trim, segments, intro } = locked.clips[0].cutLock;
+    timelineDuration = trim ? trim.endSec - trim.startSec : segments.reduce((sum, p) => sum + p.endSec - p.startSec, 0)
+      + (intro ? intro.endSec - intro.startSec : 0);
+  }
+  const transcript = await importSubtitleFile(videoPath, subtitlePath, cfg.signal, timelineDuration);
+  if (locked && !Array.isArray(selection)) {
+    const identity = selection.sourceIdentity;
+    const src = await stat(videoPath);
+    if ((identity && (identity.size !== src.size || identity.mtimeMs !== src.mtimeMs)) ||
+        (!identity && typeof selection.source === "string" && resolve(selection.source) !== resolve(videoPath))) {
+      throw new Error("选段清单与当前原片不匹配，请选用原素材");
+    }
+    if ((selection.options?.bgm && !cfg.bgmPath) || (selection.options?.brand?.watermark && !cfg.brand?.watermark)) {
+      throw new Error("原版使用了音乐或水印，请用 --recipe 和 --music / --logo 重新绑定原文件");
+    }
+  }
+  const effective = { ...locked?.layout, ...Object.fromEntries(Object.entries(cfg).filter(([, value]) => value !== undefined)) };
+  const options = headlessRenderOptions(effective);
+  const clips = locked ? locked.clips.map((clip) => ({
+    ...clip, ...(relative ? clipTimelineWords(clip.cutLock, transcript.segments.flatMap((s) => s.words))
+      : { words: sliceWords(transcript, clip.startSec, clip.endSec) }),
+  })) : (selection as Array<Record<string, unknown>>).slice(0, normalizeMaxClips(cfg.maxClips)).map((row, i) => {
     const { startSec, endSec, title } = row ?? {};
-    if (!Number.isFinite(startSec) || !Number.isFinite(endSec) || startSec < 0 || endSec <= startSec ||
+    if (typeof startSec !== "number" || typeof endSec !== "number" || !Number.isFinite(startSec) || !Number.isFinite(endSec) || startSec < 0 || endSec <= startSec ||
         endSec > transcript.durationSec || row.pieces || row.segments) throw new Error("请检查第 " + (i + 1) + " 条的起止秒数");
     return { id: i + 1, startSec, endSec, manualBounds: true,
       title: typeof title === "string" && title.trim() ? title.trim().slice(0, 100) : "Clip " + (i + 1),
       words: options.captionStyle ? sliceWords(transcript, startSec, endSec) : undefined };
   });
-  const outDir = cfg.outDir ?? join(dirname(videoPath), sanitizeFilename(basename(videoPath, extname(videoPath)), "video") + "-hotclip");
-  const exported = await exportClips(videoPath, clips, outDir, { ...options, subtitleFile: true }, undefined, cfg.signal);
-  return { outDir, clips: exported.map((clip) => ({ path: clip.path, durationSec: clip.durationSec, qa: clip.qa ?? null })) };
+  const outDir = cfg.outDir ?? join(dirname(videoPath), sanitizeFilename(basename(videoPath, extname(videoPath)), "video") +
+    (locked ? "-hotclip-captions" : "-hotclip"));
+  const exported = await exportClips(videoPath, clips, outDir, { ...options, captionsOnly: cfg.captionsOnly, subtitleFile: true }, undefined, cfg.signal);
+  const deliveryId = exported[0]?.deliveryId;
+  return {
+    outDir,
+    ...(deliveryId ? { deliveryId, reviewDirectory: exported[0].reviewDirectory } : {}),
+    clips: exported.map(({ path, durationSec, qa, cutLock, deliveryId, mediaDigest, reviewDirectory, reviewMediaDigest }) => ({
+      path, durationSec, qa: qa ?? null, cutLock, deliveryId, mediaDigest, reviewDirectory, reviewMediaDigest,
+    })),
+  };
 }
 
 /** 全托管一条龙:转写 → 找爆点 → 导出推荐条(竖屏/字幕/跳剪/响度默认全开)。 */
@@ -330,7 +372,7 @@ export async function autoClip(videoPath: string, cfg: AutoClipConfig): Promise<
     outDir,
     {
       ...render,
-      faceTrack: render.vertical,
+      faceTrack: render.vertical && !cfg.centerCrop,
       snapToShots: true,
       modelsRoot: cfg.modelsRoot,
       renderCacheDir: cfg.renderCacheDir,

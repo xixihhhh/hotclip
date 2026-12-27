@@ -101,6 +101,8 @@ export interface CutOptions {
   /** Reframe to 9:16 vertical (center crop → 1080×1920). Requires re-encode. */
   vertical?: boolean;
   gameCamera?: CameraRegion;
+  /** Fit the complete slide, including side notes, inside a 1920×1080 canvas. */
+  chapterLayout?: boolean;
   /**
    * 自动运镜:竖屏成片叠一层缓慢推拉(见 autozoom.ts)。需要源帧率——
    * zoompan 不传 fps 会把素材重采样到 25fps。字段齐全才生效。
@@ -295,6 +297,10 @@ export function buildVideoFilters(options: CutOptions): string[] {
   } else if (options.vertical) {
     // Center crop to exactly 9:16 (whichever axis binds), then normalize size.
     filters.push("crop=w='min(iw,ih*9/16)':h='min(ih,iw*16/9)'", ...toVertical);
+  } else if (options.chapterLayout) {
+    filters.push("scale=w='max(2,round(iw*sar/2)*2)':h=ih", "setsar=1",
+      "scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos",
+      "pad=1920:1080:(ow-iw)/2:(oh-ih)/2:black", "setsar=1");
   }
   if (enhance) filters.push(enhance);
   if (options.subtitlePath) {
@@ -419,10 +425,15 @@ export function buildJumpCutArgs(
   const labels: string[] = [];
   const videoInput = ffmpegVideoStreamSpecifier(options.videoStreamIndex);
   const audioInput = ffmpegAudioStreamSpecifier(options.audioStreamIndex);
+  const hasAudio = options.audioStreamIndex !== -1;
   segments.forEach((s, i) => {
     const a = Math.max(0, s.startSec - seek);
     const b = Math.max(a, s.endSec - seek);
     parts.push(`[${videoInput}]trim=start=${a.toFixed(3)}:end=${b.toFixed(3)},setpts=PTS-STARTPTS[v${i}]`);
+    if (!hasAudio) {
+      labels.push(`[v${i}]`);
+      return;
+    }
     // 每段两端 30ms 淡化:相邻段的淡出+淡入在拼缝处相接,消掉跳剪爆音
     const fades = edgeFadeFilters(b - a);
     const fadeSuffix = fades.length > 0 ? `,${fades.join(",")}` : "";
@@ -439,8 +450,8 @@ export function buildJumpCutArgs(
     ...(options.normalizeLoudness ? [LOUDNORM_FILTER] : []),
     ...muteRangeFilters(options.muteRanges),
   ];
-  const audioOut = audioChain.length > 0 ? "[araw]" : "[aout]";
-  parts.push(`${labels.join("")}concat=n=${segments.length}:v=1:a=1${concatOut}${audioOut}`);
+  const audioOut = !hasAudio ? "" : audioChain.length > 0 ? "[araw]" : "[aout]";
+  parts.push(`${labels.join("")}concat=n=${segments.length}:v=1:a=${hasAudio ? 1 : 0}${concatOut}${audioOut}`);
   if (wm) {
     // 水印永远最后叠(在字幕之上):后处理链 → [vmain],movie 源 → [wm],overlay 收口
     const s = watermarkStages(wm);
@@ -451,7 +462,7 @@ export function buildJumpCutArgs(
   } else if (post.length > 0) {
     parts.push(`[vc]${post.join(",")}[vout]`);
   }
-  if (audioChain.length > 0) parts.push(`[araw]${audioChain.join(",")}[aout]`);
+  if (hasAudio && audioChain.length > 0) parts.push(`[araw]${audioChain.join(",")}[aout]`);
 
   const crf = Number.isFinite(options.crf) ? String(options.crf) : "18";
   const preset = options.preset ?? "veryfast";
@@ -462,7 +473,7 @@ export function buildJumpCutArgs(
     "-t", toFfmpegTime(readDuration),
     "-filter_complex", parts.join(";"),
     "-map", "[vout]",
-    "-map", "[aout]",
+    ...(hasAudio ? ["-map", "[aout]"] : []),
     ...videoEncoderArgs(options.encoder ?? "libx264", Number(crf), preset),
     "-pix_fmt", "yuv420p",
     ...(options.color ? colorOutputArgs(options.color) : []),

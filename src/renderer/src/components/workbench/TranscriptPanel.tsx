@@ -237,7 +237,7 @@ export function TranscriptPanel({ transcript, visualNotes, onSeek, onAudition, o
       </>}
       {transcript.engine.startsWith("subtitle-") && (
         <p className="shrink-0 border-b border-line/60 px-3 py-2 text-xs leading-relaxed text-mut">
-          {t("subtitleImported")}
+          {t(transcript.engine === "subtitle-json" ? "wordsImported" : "subtitleImported")}
         </p>
       )}
       {pending && (

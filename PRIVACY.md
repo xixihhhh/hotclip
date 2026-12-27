@@ -29,4 +29,6 @@ HotClip is a **local-first** video clipping application and MCP server. It has *
 
 The [shareable style](docs/recipes/README.md) omits raw text preferences, file names, local paths, customer terms, channel IDs and cloud execution settings. Local saved styles can retain personal preferences. Recipients bind their own music and logos.
 
+Use `inspect-recipe` locally to see which field names will change. Unknown keys are masked. The CLI and MCP sanitizer rebuild the shareable file from allowed fields without resolving local assets. A working `clips.json` includes source identity, file references and actual cut positions. Keep it local when exchanging recipes or collecting feedback.
+
 Share only a newly created [portable review directory](docs/review.md). Its allowlisted metadata includes the visible titles, captions, time ranges, status and scores. Check the picture, sound, titles and captions before distribution. The working folder can contain internal notes and source paths. Review decisions stay in the browser until the reviewer explicitly saves a feedback JSON file. Content verification does not authenticate a signer.

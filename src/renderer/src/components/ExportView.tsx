@@ -8,6 +8,7 @@ import { LuScissors, LuCircleCheck, LuFolderOpen, LuArrowLeft, LuRotateCcw, LuFi
 import { useT } from "../i18n/store";
 import { getApi, isElectron } from "../api/provider";
 import { exportProgressPercent } from "../../../shared/export-progress";
+import { useSession } from "../stores/session-store";
 import { exportNeedsTranscript } from "../../../shared/export-transcript";
 import type {
   HighlightCandidate,
@@ -122,7 +123,11 @@ export function ExportView({
         ...options,
         transcript: exportNeedsTranscript(options) ? transcript : undefined,
       })
-      .then((value) => { if (id === requestId.current) setResults(value); })
+      .then((value) => {
+        if (id !== requestId.current) return;
+        useSession.getState().rememberCuts(filePath, value);
+        setResults(value);
+      })
       .catch((e) => { if (id === requestId.current) setError(e instanceof Error ? e.message : String(e)); })
       .finally(() => {
         unsubscribe();
@@ -215,8 +220,8 @@ export function ExportView({
           <div className="text-center">
             <LuCircleCheck className="mx-auto h-10 w-10 text-emerald-400" />
             <h1 className="mt-3 text-3xl font-extrabold tracking-tight">{t("doneTitle")}</h1>
-            <p className="mt-2 text-[14px] text-mut">{t("doneDesc", { n: results.length })}</p>
-            <p className="mx-auto mt-1.5 max-w-md text-[12px] text-mut/80">{t("doneMeta")}</p>
+            <p className="mt-2 text-[14px] text-mut">{t(options.captionsOnly ? "captionsDone" : "doneDesc", { n: results.length })}</p>
+            <p className="mx-auto mt-1.5 max-w-md text-[12px] text-mut/80">{t(options.captionsOnly ? "captionsReview" : "doneMeta")}</p>
             {bridgeReady && bridge && results.length > 1 && (
               <div className="mt-4">
                 <button
@@ -306,6 +311,11 @@ export function ExportView({
                       : pushed?.status === "ok"
                         ? t("pushedDraft")
                         : t("pushDraft")}
+                  </button>
+                )}
+                {isElectron() && clip.reviewDirectory && (
+                  <button type="button" className="desk-secondary" onClick={() => getApi().revealClip(clip.reviewDirectory!)}>
+                    {t("revealReview")}
                   </button>
                 )}
                 {isElectron() && (

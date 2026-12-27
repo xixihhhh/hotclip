@@ -1,14 +1,13 @@
 import { createRequire } from "module";
 import { existsSync, statSync } from "fs";
-import { mkdir } from "fs/promises";
+import { chmod, mkdir } from "fs/promises";
 import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const pkgRoot = __dirname;
 const repoRoot = resolve(pkgRoot, "..", "..");
-const entryPoint = join(repoRoot, "src", "mcp", "server.ts");
-const outFile = join(pkgRoot, "dist", "server.cjs");
+const outDir = join(pkgRoot, "dist");
 
 function loadEsbuild() {
   const repoRequire = createRequire(join(repoRoot, "package.json"));
@@ -36,10 +35,11 @@ function loadEsbuild() {
 
 async function main() {
   const esbuild = loadEsbuild();
-  await mkdir(dirname(outFile), { recursive: true });
+  await mkdir(outDir, { recursive: true });
   await esbuild.build({
-    entryPoints: [entryPoint],
-    outfile: outFile,
+    entryPoints: { server: join(repoRoot, "src", "mcp", "server.ts"), cli: join(repoRoot, "src", "cli", "index.ts") },
+    outdir: outDir,
+    outExtension: { ".js": ".cjs" },
     bundle: true,
     platform: "node",
     format: "cjs",
@@ -54,11 +54,15 @@ async function main() {
       "electron",
     ],
     banner: {
-      js: "/* HotClip MCP Server v0.40.0 — standalone bundle */",
+      js: "#!/usr/bin/env node\n/* HotClip v0.41.0 — standalone bundle */",
     },
   });
-  const kb = (statSync(outFile).size / 1024).toFixed(1);
-  process.stdout.write(`Built ${outFile} (${kb} KB)\n`);
+  await chmod(join(outDir, "cli.cjs"), 0o755);
+  for (const file of ["server.cjs", "cli.cjs"]) {
+    const outFile = join(outDir, file);
+    const kb = (statSync(outFile).size / 1024).toFixed(1);
+    process.stdout.write(`Built ${outFile} (${kb} KB)\n`);
+  }
 }
 
 main().catch((err) => {

@@ -23,6 +23,7 @@ export interface MediaInfo {
   fps: number;
   /** Full ffprobe rate for frame-accurate interchange; fps stays rounded for existing callers. */
   timelineFps?: number;
+  frameCount?: number;
   /** Container-level bit rate in bits/s; 0 when unknown. */
   bitRate: number;
   /** Selected video codec name (e.g. "h264"), empty when none. */
@@ -61,6 +62,7 @@ interface FfprobeOutput {
     width?: number;
     height?: number;
     avg_frame_rate?: string;
+    nb_frames?: string;
     duration?: string;
     pix_fmt?: string;
     bits_per_raw_sample?: string;
@@ -237,6 +239,7 @@ export function parseProbeOutput(raw: unknown): MediaInfo {
     height: Number.isFinite(video?.height) ? (video!.height as number) : 0,
     fps: Math.round(timelineFps * 100) / 100,
     timelineFps,
+    ...(Number.isSafeInteger(Number(video?.nb_frames)) && Number(video?.nb_frames) > 0 ? { frameCount: Number(video!.nb_frames) } : {}),
     bitRate: Number.isFinite(bitRate) && bitRate > 0 ? bitRate : 0,
     videoCodec: video?.codec_name ?? "",
     videoStreamIndex: selectedVideo?.index ?? -1,

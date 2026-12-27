@@ -54,6 +54,8 @@ export interface RenderPrefs {
   /** 精准切点:Paraformer 二遍对齐修正词级时间戳。 */
   preciseAlign: boolean;
   alsoLandscape: boolean;
+  centerCrop: boolean;
+  chapterLayout: boolean;
   translate: boolean;
   publishCopy: boolean;
   subtitleFile: boolean;
@@ -128,6 +130,8 @@ export const RENDER_PREF_DEFAULTS: RenderPrefs = {
   coldOpen: false, // 高潮前置改变成片结构,默认关由用户选择
   flashForward: false, // 爆点闪现同理:强风格开场,默认关
   preciseAlign: false, // 首次要下载 ~240MB 模型且每条多几秒解码,默认关
+  centerCrop: false,
+  chapterLayout: false,
   alsoLandscape: false, // 多画幅导出时间翻倍,默认关
   translate: false,
   publishCopy: false,

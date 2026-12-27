@@ -2,6 +2,8 @@
  * 出片方案面板:33 个开关按用途收进六组,循环档改分段控件,「打开文件/
  * 弹窗」不再伪装成开关;当前组合可存成命名方案,一键复用。
  */
+import { useSession } from "../../stores/session-store";
+import { SubtitleImport } from "../SubtitleImport";
 import { EpisodeRecipes } from "../EpisodeRecipes";
 import { useEffect, useRef, useState } from "react";
 import { LuX, LuPalette, LuTrash2, LuLoaderCircle, LuRectangleVertical, LuScissors, LuAudioLines, LuCaptions, LuUpload, LuPackage, LuLayers, LuSend } from "react-icons/lu";
@@ -70,6 +72,11 @@ export function ExportPanel({
   const lang = useLocaleStore((s) => s.locale);
   const { config } = useLlmStore();
   const { prefs, setPref } = useRenderPrefs();
+  const { file, captionsOnly, setCaptionsOnly, setTranscript, cutLocks, selected } = useSession();
+  const hasSpeakers = useSession((s) => Boolean(s.transcript?.segments.some((seg) => seg.words.some((w) => w.speaker !== undefined))));
+  const [imported, setImported] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const allLocked = selected.size > 0 && [...selected].every((id) => cutLocks[id]);
   const { userSchemes, saveCurrent, remove } = useSchemes();
   const [schemeName, setSchemeName] = useState("");
   const [bgmBusy, setBgmBusy] = useState(false);
@@ -154,7 +161,7 @@ export function ExportPanel({
             <SwitchRow label={th("optVertical")} hint={th("optVerticalHint")} on={prefs.vertical} onToggle={() => setPref({ vertical: !prefs.vertical })} />
             <SwitchRow
               label={th("optAlsoLandscape")}
-              hint={th("optAlsoLandscapeHint")}
+              hint={prefs.chapterLayout ? t("recipeChapterHint") : th("optAlsoLandscapeHint")}
               on={prefs.alsoLandscape && prefs.vertical}
               disabled={!prefs.vertical}
               onToggle={() => setPref({ alsoLandscape: !prefs.alsoLandscape })}
@@ -187,20 +194,20 @@ export function ExportPanel({
           </Group>
 
           <Group active={panel === "groupCut"} title={t("groupCut")}>
-            <SwitchRow label={th("optJumpCut")} hint={th("optJumpCutHint")} on={prefs.jumpCut} onToggle={() => setPref({ jumpCut: !prefs.jumpCut })} />
+            <SwitchRow label={th("optJumpCut")} hint={th("optJumpCutHint")} on={!captionsOnly && prefs.jumpCut} disabled={captionsOnly} onToggle={() => setPref({ jumpCut: !prefs.jumpCut })} />
             <SwitchRow
               label={th("optBreath")}
               hint={th("optBreathHint")}
-              on={prefs.keepBreath && prefs.jumpCut}
-              disabled={!prefs.jumpCut}
+              on={!captionsOnly && prefs.keepBreath && prefs.jumpCut}
+              disabled={captionsOnly || !prefs.jumpCut}
               onToggle={() => setPref({ keepBreath: !prefs.keepBreath })}
             />
-            <SwitchRow label={th("optCleanFillers")} hint={th("optCleanFillersHint")} on={prefs.cleanFillers} onToggle={() => setPref({ cleanFillers: !prefs.cleanFillers })} />
-            <SwitchRow label={th("optCutRetakes")} hint={th("optCutRetakesHint")} on={prefs.cutRetakes} onToggle={() => setPref({ cutRetakes: !prefs.cutRetakes })} />
-            <SwitchRow label={th("optAlign")} hint={th("optAlignHint")} on={prefs.preciseAlign} onToggle={() => setPref({ preciseAlign: !prefs.preciseAlign })} />
+            <SwitchRow label={th("optCleanFillers")} hint={th("optCleanFillersHint")} on={!captionsOnly && prefs.cleanFillers} disabled={captionsOnly} onToggle={() => setPref({ cleanFillers: !prefs.cleanFillers })} />
+            <SwitchRow label={th("optCutRetakes")} hint={th("optCutRetakesHint")} on={!captionsOnly && prefs.cutRetakes} disabled={captionsOnly} onToggle={() => setPref({ cutRetakes: !prefs.cutRetakes })} />
+            <SwitchRow label={th("optAlign")} hint={th("optAlignHint")} on={!captionsOnly && prefs.preciseAlign} disabled={captionsOnly} onToggle={() => setPref({ preciseAlign: !prefs.preciseAlign })} />
             <SwitchRow label={th("optOpeningHook")} hint={th("optOpeningHookHint")} on={prefs.openingHook} onToggle={() => setPref({ openingHook: !prefs.openingHook })} />
-            <SwitchRow label={th("optColdOpen")} hint={th("optColdOpenHint")} on={prefs.coldOpen} onToggle={() => setPref({ coldOpen: !prefs.coldOpen })} />
-            <SwitchRow label={th("optFlash")} hint={th("optFlashHint")} on={prefs.flashForward} onToggle={() => setPref({ flashForward: !prefs.flashForward })} />
+            <SwitchRow label={th("optColdOpen")} hint={th("optColdOpenHint")} on={!captionsOnly && prefs.coldOpen} disabled={captionsOnly} onToggle={() => setPref({ coldOpen: !prefs.coldOpen })} />
+            <SwitchRow label={th("optFlash")} hint={th("optFlashHint")} on={!captionsOnly && prefs.flashForward} disabled={captionsOnly} onToggle={() => setPref({ flashForward: !prefs.flashForward })} />
           </Group>
 
           <Group active={panel === "groupAudio"} title={t("groupAudio")}>
@@ -268,32 +275,40 @@ export function ExportPanel({
           </Group>
 
           <Group active={panel === "groupCaption"} title={t("groupCaption")}>
+            <SwitchRow label={t("captionsOnly")} on={captionsOnly} disabled={importing}
+              onToggle={() => setCaptionsOnly(!captionsOnly)} />
+            {captionsOnly && file && <div>
+              <p className="text-xs text-mut">{t(allLocked ? "captionsLockPrevious" : "captionsLockCurrent")}</p>
+              <SubtitleImport compact filePath={file.path} onBusy={(busy) => { setImporting(busy); if (busy) setImported(false); }}
+                onImported={(track) => { setTranscript(track); setImported(true); }} />
+              {imported && <p role="status" className="mt-2 text-xs text-fg">{t("captionsUpdated")}</p>}
+            </div>}
             <div className="flex min-h-7.5 flex-wrap items-center gap-2.5">
               <span className="text-[12.5px] text-fg/90">{t("captionLabel")}</span>
               <Segmented<CaptionStyleChoice>
-                value={prefs.captionStyle}
-                options={CAPTION_ORDER.map((c) => ({ value: c, label: ts(CAPTION_KEY[c]) }))}
+                value={captionsOnly && prefs.captionStyle === "none" ? "keyword" : prefs.captionStyle}
+                options={CAPTION_ORDER.filter((style) => !captionsOnly || style !== "none").map((c) => ({ value: c, label: ts(CAPTION_KEY[c]) }))}
                 onChange={(v) => setPref({ captionStyle: v })}
               />
             </div>
             <SwitchRow
               label={th("optSpeakerTags")}
               hint={th("optSpeakerTagsHint")}
-              on={prefs.speakerLabels && diarize}
-              disabled={!diarize}
+              on={prefs.speakerLabels && (diarize || hasSpeakers)}
+              disabled={!diarize && !hasSpeakers}
               onToggle={() => setPref({ speakerLabels: !prefs.speakerLabels })}
             />
-            <SwitchRow label={th("optTranslateEn")} hint={th("optTranslateHint")} on={prefs.translate} onToggle={() => setPref({ translate: !prefs.translate })} />
-            <SwitchRow label={th("optSrt")} hint={th("optSrtHint")} on={prefs.subtitleFile} onToggle={() => setPref({ subtitleFile: !prefs.subtitleFile })} />
+            <SwitchRow label={th("optTranslateEn")} hint={th("optTranslateHint")} on={!captionsOnly && prefs.translate} disabled={captionsOnly} onToggle={() => setPref({ translate: !prefs.translate })} />
+            <SwitchRow label={th("optSrt")} hint={th("optSrtHint")} on={captionsOnly || prefs.subtitleFile} disabled={captionsOnly} onToggle={() => setPref({ subtitleFile: !prefs.subtitleFile })} />
           </Group>
 
           <Group active={panel === "groupPublish"} title={t("groupPublish")}>
-            <SwitchRow label={th("optPublish")} hint={th("optPublishHint")} on={prefs.publishCopy} onToggle={() => setPref({ publishCopy: !prefs.publishCopy })} />
+            <SwitchRow label={th("optPublish")} hint={th("optPublishHint")} on={!captionsOnly && prefs.publishCopy} disabled={captionsOnly} onToggle={() => setPref({ publishCopy: !prefs.publishCopy })} />
             <div className="flex min-h-7.5 items-center gap-2.5" title={th("optAiCoverHint")}>
               <span className={`min-w-0 flex-1 truncate text-[12.5px] ${atlasReady ? "text-fg/90" : "text-mut/60"}`}>{t("coverLabel")}</span>
               <Segmented<string>
-                value={prefs.aiCover}
-                disabled={!atlasReady}
+                value={captionsOnly ? "off" : prefs.aiCover}
+                disabled={captionsOnly || !atlasReady}
                 options={[
                   { value: "off", label: t("coverOff") },
                   { value: "volume", label: t("coverVolume") },
@@ -307,7 +322,7 @@ export function ExportPanel({
             <SwitchRow label={th("optJianying")} hint={th("optJianyingHint")} on={prefs.jianyingDraft} onToggle={() => setPref({ jianyingDraft: !prefs.jianyingDraft })} />
             <SwitchRow label={th("optTimeline")} hint={th("optTimelineHint")} on={prefs.timeline} onToggle={() => setPref({ timeline: !prefs.timeline })} />
             <SwitchRow label={th("optFcpxml")} hint={th("optFcpxmlHint")} on={prefs.fcpxml} onToggle={() => setPref({ fcpxml: !prefs.fcpxml })} />
-            <SwitchRow label={th("optReviewPage")} hint={th("optReviewPageHint")} on={prefs.reviewPage} onToggle={() => setPref({ reviewPage: !prefs.reviewPage })} />
+            <SwitchRow label={th("optReviewPage")} hint={th("optReviewPageHint")} on={captionsOnly || prefs.reviewPage} disabled={captionsOnly} onToggle={() => setPref({ reviewPage: !prefs.reviewPage })} />
             <SwitchRow label={th("optCompilation")} hint={th("optCompilationHint")} on={prefs.compilation} onToggle={() => setPref({ compilation: !prefs.compilation })} />
           </Group>
 
@@ -315,7 +330,8 @@ export function ExportPanel({
             <div className="flex min-h-7.5 items-center gap-2.5" title={th("optVariantsHint")}>
               <span className="min-w-0 flex-1 truncate text-[12.5px] text-fg/90">{t("variantsLabel")}</span>
               <Segmented<number>
-                value={prefs.variants}
+                value={captionsOnly ? 1 : prefs.variants}
+                disabled={captionsOnly}
                 options={[
                   { value: 1, label: "1" },
                   { value: 2, label: "2" },

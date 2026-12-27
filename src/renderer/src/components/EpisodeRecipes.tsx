@@ -1,5 +1,6 @@
 import { LuLayers, LuUpload, LuDownload, LuArrowRight } from "react-icons/lu";
 import { useEffect, useRef, useState } from "react";
+import { recipeLibrary } from "../../../core/recipe-library";
 import { episodeStructure, type EpisodeStructure } from "../../../shared/episode-structure";
 import { getWebCaptionTemplate, isWebCaptionStyle } from "../../../shared/caption-templates";
 import { CLIP_LENGTH_RANGES } from "../../../shared/detection-options";
@@ -72,6 +73,13 @@ export function EpisodeRecipes({ onNext, canSave = false }: { onNext: () => Prom
     setFocusTarget(null);
   }, [busy, focusTarget]);
   const item = list.find((entry) => entry.id === selected);
+
+  function previewOfficial(id: string) {
+    const entry = recipeLibrary.find((entry) => entry.id === id);
+    if (!entry) return;
+    setFailed(false); setMessage("");
+    setPreview({ id: crypto.randomUUID(), recipe: entry.recipe, musicPath: "", logoPath: "" });
+  }
 
   function saveList(next: SavedRecipe[]) { persistRecipes(next); setList(next); }
 
@@ -167,6 +175,14 @@ export function EpisodeRecipes({ onNext, canSave = false }: { onNext: () => Prom
   return <section className={canSave ? "recipe-editor" : "recipe-home"}>
     <h2><LuLayers aria-hidden="true" size={18} />{t(canSave ? "recipes" : "recipeHome")}</h2>
     <fieldset disabled={busy}>
+      {!preview && <div className="recipe-selection">
+        <label>{t("recipeLibrary")}
+          <select aria-label={t("recipeLibrary")} value="" onChange={(e) => previewOfficial(e.target.value)}>
+            <option value="" disabled>{t("recipeChoose")}</option>
+            {recipeLibrary.map(({ id }) => <option key={id} value={id}>{t("recipe_" + id)}</option>)}
+          </select>
+        </label>
+      </div>}
       {preview && <div className="recipe-preview" role="region" aria-label={t("recipePreview")}>
         <strong>{t("recipePreview")} · {preview.recipe.name}</strong>
         <dl className="my-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">

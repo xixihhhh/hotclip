@@ -393,7 +393,7 @@ export function TranscribeView({
               </h1>
               <p className="mt-1.5 text-[13px] text-mut">
                 {t("resultCount", { n: transcript.segments.length, lang: transcript.language })} ·{" "}
-                {transcript.engine.startsWith("subtitle-") ? t("subtitleImported") : usedEngine ? t(usedEngine.name) : t("engineLocal")}
+                {transcript.engine.startsWith("subtitle-") ? t(transcript.engine === "subtitle-json" ? "wordsImported" : "subtitleImported") : usedEngine ? t(usedEngine.name) : t("engineLocal")}
               </p>
             </div>
             <div className="flex items-center gap-2.5">

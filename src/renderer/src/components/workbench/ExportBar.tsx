@@ -26,25 +26,31 @@ export function ExportBar({
   const { prefs, setPref } = useRenderPrefs();
   const { userSchemes } = useSchemes();
   const brandState = useBrandStore();
-  const { file, candidates, selected } = useSession();
+  const { file, candidates, selected, captionsOnly, cutLocks } = useSession();
   const isSample = Boolean(file?.path.startsWith("sample://"));
   const picked = (candidates ?? []).filter((c) => selected.has(c.id));
-  const totalSec = Math.round(picked.reduce((a, c) => a + clipDurationSec(c), 0));
+  const totalSec = Math.round(picked.reduce((a, c) => {
+    const lock = captionsOnly && cutLocks[c.id];
+    if (!lock) return a + clipDurationSec(c);
+    if (lock.trim) return a + lock.trim.endSec - lock.trim.startSec;
+    return a + lock.segments.reduce((s, p) => s + p.endSec - p.startSec, 0) +
+      (lock.intro ? lock.intro.endSec - lock.intro.startSec : 0);
+  }, 0));
 
   const schemes = [...BUILTIN_SCHEMES, ...userSchemes];
   const active = schemes.find((s) => matchesScheme(prefs, s));
 
   const est = transformScore({
     vertical: prefs.vertical,
-    captions: prefs.captionStyle !== "none",
-    recut: prefs.jumpCut || prefs.cleanFillers || prefs.cutRetakes,
-    reopened: prefs.coldOpen || prefs.flashForward,
+    captions: captionsOnly || prefs.captionStyle !== "none",
+    recut: captionsOnly ? picked.some((clip) => (cutLocks[clip.id]?.segments.length ?? 0) > 1) : prefs.jumpCut || prefs.cleanFillers || prefs.cutRetakes,
+    reopened: captionsOnly ? picked.some((clip) => cutLocks[clip.id]?.intro) : prefs.coldOpen || prefs.flashForward,
     titleOverlay: prefs.titleCard || prefs.openingHook,
     autoZoom: prefs.autoZoom && prefs.vertical && !prefs.gameCameraEnabled,
     bgm: Boolean(prefs.bgmPath),
     sfx: prefs.sfx,
     stitched: false,
-    translated: prefs.translate,
+    translated: !captionsOnly && prefs.translate,
     watermark: Boolean(activeBrandStyle(brandState)?.watermark),
   });
 
@@ -112,7 +118,7 @@ export function ExportBar({
         className="btn-flame flex h-8.5 shrink-0 items-center gap-1.5 rounded-lg px-5 text-[13px] font-extrabold whitespace-nowrap text-white disabled:opacity-40"
       >
         <LuScissors className="h-4 w-4" />
-        {isSample ? t("sampleExportDisabled") : t("startExport", { n: picked.length })}
+        {isSample ? t("sampleExportDisabled") : t(captionsOnly ? "startCaptionExport" : "startExport", { n: picked.length })}
       </button>
     </div>
   );

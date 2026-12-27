@@ -1,7 +1,7 @@
 /**
  * HotClip MCP 协议层(stdio JSON-RPC 2.0,零依赖手写):
  * 「本地 MCP 切片器」——让 Claude / Codex / Cursor / OpenClaw 等 Agent
- * 组合调用 12 个强类型本地视频管线工具,素材全程不出本机。
+ * 组合调用 14 个强类型本地视频管线工具,素材全程不出本机。
  *
  * 实现 MCP 核心面:initialize / tools/list / tools/call / ping。
  * 本文件是纯逻辑(消息进→响应出,工具执行通过注入),可完整单测;
@@ -18,7 +18,7 @@ import { SAFE_ZONE_PLATFORMS } from "../shared/safe-zones";
 export const MCP_PROTOCOL_VERSION = "2024-11-05";
 
 /** HotClip MCP Server 版本号。 */
-export const MCP_SERVER_VERSION = "0.40.0";
+export const MCP_SERVER_VERSION = "0.41.0";
 
 export interface JsonRpcMessage {
   jsonrpc?: string;
@@ -53,7 +53,7 @@ const asrProperties = {
   subtitlePath: {
     type: "string",
     description:
-      "Optional absolute path to an aligned UTF-8 SRT/WebVTT subtitle file (max 5 MB, non-overlapping). Skips ASR and preserves original cue timestamps.",
+      "Optional absolute path to aligned UTF-8 SRT/WebVTT or timed JSON words (max 5 MB, non-overlapping). Skips ASR and preserves original cue timestamps.",
   },
 };
 
@@ -176,7 +176,9 @@ export const MCP_TOOLS: McpToolDef[] = [
       properties: {
         videoPath: { type: "string", description: "Absolute path to the local video or audio file." },
         ...asrProperties,
-        recipe: { type: "string", description: "Path to a local .hotclip.json recipe. Explicit options override its settings." },
+        recipe: { type: "string", description: "Local .hotclip.json path or weekly-recap, podcast-dual-speaker, gaming-facecam-pip, course-chapter-reel." },
+        subtitleTime: { type: "string", enum: ["source", "clip"], description: "For captionsOnly, select original source timestamps or a single exported clip’s own timeline." },
+        captionsOnly: { type: "boolean", description: "Lock every cut from clipsPath, reburn corrected source SRT/VTT or timed JSON words via subtitlePath and create a fresh review. No ASR or AI selection. Recipe optional." },
         recipePath: { type: "string", description: "Alias for recipe." },
         clipsPath: { type: "string", description: "Use a local JSON array of reviewed {startSec, endSec, title} ranges with recipe + subtitlePath. Skips AI selection." },
         previewRecipe: { type: "boolean", description: "Preview effective fields and missing bindings without processing the source or calling a model." },
@@ -524,6 +526,31 @@ export const MCP_TOOLS: McpToolDef[] = [
       required: [],
     },
   },
+  {
+    name: "inspect_recipe",
+    description: "Inspect local HotClip recipe fields before sharing. Lists retained, removed and replaced fields without revealing private values.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        recipePath: { type: "string", description: "Local private recipe path or official recipe ID." },
+        recipe: { type: "string", description: "Alias for recipePath." },
+      },
+      required: [],
+    },
+  },
+  {
+    name: "sanitize_recipe",
+    description: "Rebuild a shareable HotClip recipe from public layout fields and anonymous asset slots. Returns JSON without private values.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        recipePath: { type: "string", description: "Local private recipe path or official recipe ID." },
+        recipe: { type: "string", description: "Alias for recipePath." },
+        outputPath: { type: "string", description: "Optional new local .json file. Existing files cannot be overwritten." },
+      },
+      required: [],
+    },
+  },
 ];
 
 interface SchemaNode {
@@ -593,7 +620,19 @@ export function validateToolArgs(tool: McpToolDef, args: Record<string, unknown>
     const err = validateValue(key, value, spec);
     if (err) return err;
   }
+  if (tool.name === "inspect_recipe" || tool.name === "sanitize_recipe") {
+    if (args.recipe !== undefined && args.recipePath !== undefined) return "请只指定一个配方路径";
+    const path = args.recipe ?? args.recipePath;
+    if (typeof path !== "string" || !path.trim()) return "请指定 recipePath 配方文件";
+    if (tool.name === "inspect_recipe" && args.outputPath !== undefined) return "另存配方请用 sanitize_recipe";
+  }
   if (tool.name === "clip_video") {
+    if (args.subtitleTime !== undefined && !args.captionsOnly) return "subtitleTime 仅用于 captionsOnly";
+    if (args.captionsOnly && (!args.clipsPath || !args.subtitlePath || args.referencePath || args.previewRecipe ||
+        args.captions === false || args.captionStyle === "none" || args.jumpCut || args.restart || args.engineId ||
+        args.localServiceUrl || args.maxClips !== undefined || args.genre || args.genreCustom || args.clipLength)) {
+      return "仅校字幕需提供 clipsPath 和 subtitlePath，请移除转写、选段、跳剪或关闭字幕的选项";
+    }
     if (!args.previewRecipe && (typeof args.videoPath !== "string" || !args.videoPath.trim())) return "缺少必填参数 videoPath";
     if (args.recipe !== undefined && args.recipePath !== undefined) return "请只指定一个配方路径";
     if (args.previewRecipe && !args.recipe && !args.recipePath) return "请选择 recipe 配方文件";

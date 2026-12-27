@@ -86,7 +86,7 @@ import type { DetectionOptions } from "../shared/api-types";
 import type { ReferenceProfile } from "@core/reference";
 import { exportClips, sanitizeFilename } from "@core/export";
 import { ExportTaskRunner, optionalExportStep } from "@core/export-task";
-import { exportNeedsTranscript } from "../shared/export-transcript";
+import { exportNeedsTranscript, safeCaptionExport } from "../shared/export-transcript";
 import { sliceWords } from "@core/subtitle";
 import { wordsInPieces } from "../shared/pieces";
 import { snapContextAround } from "@core/shots";
@@ -756,7 +756,7 @@ async function warmSignals(
 ipcMain.handle("hotclip:import-subtitle", async (_event, filePath: unknown, text: unknown, format: unknown) => {
   if (typeof filePath !== "string" || !filePath.trim()) throw new Error("subtitle import requires a source path");
   validateSubtitleInput(text, format);
-  return importSubtitleText(filePath, text, format as "srt" | "vtt");
+  return importSubtitleText(filePath, text, format as "srt" | "vtt" | "json");
 });
 
 ipcMain.handle("hotclip:save-transcript-srt", async (event, sourcePath: unknown, srt: unknown) => {
@@ -1077,7 +1077,8 @@ ipcMain.handle("hotclip:export-clips", async (event, filePath: unknown, clips: u
   if (typeof filePath !== "string" || !filePath.trim()) throw new Error("export requires a file path");
   const list = clips as HighlightCandidate[];
   if (!Array.isArray(list) || list.length === 0) throw new Error("no clips selected");
-  const opts = (options ?? {}) as ExportOptions;
+  const opts = safeCaptionExport((options ?? {}) as ExportOptions);
+  if (opts.captionsOnly && !opts.transcript?.segments.length) throw new Error("仅校字幕需要原片字幕，请先导入字幕或词表");
   const preparing = (preparation: "translation" | "publish" | "variants" | "media"): void => {
     abortSignal.throwIfAborted();
     if (!event.sender.isDestroyed()) event.sender.send("hotclip:export-progress", {
@@ -1093,7 +1094,8 @@ ipcMain.handle("hotclip:export-clips", async (event, filePath: unknown, clips: u
   const muteTerms = sanitizeSensitiveWords(opts.muteTerms);
   const needWords = Boolean(opts.transcript) && exportNeedsTranscript({ ...opts, captionStyle: style ?? "none", muteTerms });
   const sourceName = sanitizeFilename(basename(filePath, extname(filePath)), "video");
-  const outDir = clipOutDir(opts.outDir, app.getPath("videos"), sourceName);
+  const outputRoot = clipOutDir(opts.outDir, app.getPath("videos"), sourceName);
+  const outDir = opts.captionsOnly ? join(outputRoot, "captions-" + randomUUID().slice(0, 8)) : outputRoot;
   // bundled caption font: packaged → resources/fonts, dev → repo resources/fonts
   const fontsDir = app.isPackaged
     ? join(process.resourcesPath, "fonts")
@@ -1170,7 +1172,10 @@ ipcMain.handle("hotclip:export-clips", async (event, filePath: unknown, clips: u
       manualBounds: c.manualBounds === true,
       // 拼接片的词表只取真正剪进去的那几段——空隙里的词既不该上字幕,
       // 也不该参与跳剪/重录判定
-      words: needWords ? clipWords(opts.transcript!, c) : undefined,
+      cutLock: opts.captionsOnly ? opts.cutLocks?.[c.id] : undefined,
+      words: opts.captionsOnly && opts.cutLocks?.[c.id]
+        ? sliceWords(opts.transcript!, opts.cutLocks[c.id].startSec, opts.cutLocks[c.id].endSec)
+        : needWords ? clipWords(opts.transcript!, c) : undefined,
       // 多留 1.5s 余量:导出时镜头吸附最多外扩 0.8s,夹取在 export 里做
       translation: translations
         ? clipTranslationLines(translatable, translations, c.startSec - 1.5, c.endSec + 1.5)
@@ -1201,6 +1206,8 @@ ipcMain.handle("hotclip:export-clips", async (event, filePath: unknown, clips: u
     {
       vertical: Boolean(opts.vertical),
       gameCamera: opts.gameCamera,
+      chapterLayout: Boolean(opts.chapterLayout),
+      captionsOnly: Boolean(opts.captionsOnly),
       captionStyle: style,
       jumpCut,
       // 保留呼吸口(v0.14):跳剪的剪口留一口气;只在跳剪开着时有意义
@@ -1233,7 +1240,7 @@ ipcMain.handle("hotclip:export-clips", async (event, filePath: unknown, clips: u
       flashForward: Boolean(opts.flashForward),
       // 精准切点(v0.12):Paraformer 二遍对齐修正词级时间戳
       alignWords,
-      faceTrack: true,
+      faceTrack: !opts.centerCrop,
       snapToShots: true,
       brand: sanitizeBrand(opts.brand),
       // 画质档只影响 CRF;不认的值回落 high,保持历史默认画质

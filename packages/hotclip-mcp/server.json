@@ -2,12 +2,12 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.xixihhhh/hotclip-mcp",
   "title": "HotClip MCP Server",
-  "description": "Clip videos locally, reuse episode styles, verify review feedback and export editing timelines.",
-  "version": "0.40.0",
+  "description": "Clip videos, sanitize recipes, correct captions with locked cuts and verify reviews locally.",
+  "version": "0.41.0",
   "repository": {
     "url": "https://github.com/xixihhhh/hotclip",
     "source": "github",
     "subfolder": "packages/hotclip-mcp"
   },
-  "websiteUrl": "https://github.com/xixihhhh/hotclip/blob/v0.40.0/install.md"
+  "websiteUrl": "https://github.com/xixihhhh/hotclip/blob/v0.41.0/install.md"
 }

@@ -84,6 +84,9 @@ export function runReleaseSyncCheck() {
   const mcpPkg = readJson("packages/hotclip-mcp/package.json");
   if (mcpPkg) {
     assertVersion("packages/hotclip-mcp/package.json", mcpPkg.version, version);
+    if (mcpPkg.bin?.hotclip !== "./dist/cli.cjs" || mcpPkg.bin?.["hotclip-mcp"] !== "./bin/hotclip-mcp.mjs") {
+      fail("packages/hotclip-mcp/package.json: keep both the hotclip CLI and hotclip-mcp stdio entry points");
+    }
     if (!mcpPkg.mcpName) fail("packages/hotclip-mcp/package.json: missing mcpName for MCP Registry ownership");
   }
 

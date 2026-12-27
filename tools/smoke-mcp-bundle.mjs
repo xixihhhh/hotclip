@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 const local = (name) => fileURLToPath(new URL("../" + name, import.meta.url));
 const version = JSON.parse(readFileSync(local("package.json"), "utf8")).version;
@@ -17,8 +18,13 @@ const calls = [
   { id: 2, method: "tools/list" },
   { id: 3, method: "tools/call", params: { name: "clip_video", arguments: { recipe, previewRecipe: true, vertical: false, maxClips: 1 } } },
   { id: 4, method: "tools/call", params: { name: "export_shot_manifest", arguments: { manifest } } },
+  { id: 5, method: "tools/call", params: { name: "inspect_recipe", arguments: { recipePath: "course-chapter-reel" } } },
+  { id: 6, method: "tools/call", params: { name: "sanitize_recipe", arguments: { recipePath: "gaming-facecam-pip" } } },
 ];
 const entry = process.argv[2] || local("packages/hotclip-mcp/bin/hotclip-mcp.mjs");
+const cli = join(dirname(entry), "..", "dist", "cli.cjs");
+const recipes = JSON.parse(execFileSync(process.execPath, [cli, "list-recipes", "--json"], { encoding: "utf8" }));
+assert.deepEqual(recipes.map((entry) => entry.id), ["weekly-recap", "podcast-dual-speaker", "gaming-facecam-pip", "course-chapter-reel"]);
 const stdout = execFileSync(process.execPath, [entry], {
   input: calls.map((call) => JSON.stringify({ jsonrpc: "2.0", ...call })).join("\n") + "\n",
   env: { ...process.env, HOTCLIP_LLM_BASE_URL: "", HOTCLIP_LLM_MODEL: "", HOTCLIP_LLM_API_KEY: "" },
@@ -26,9 +32,11 @@ const stdout = execFileSync(process.execPath, [entry], {
 });
 const messages = stdout.trim().split("\n").map((line) => JSON.parse(line));
 const result = (id) => messages.find((message) => message.id === id).result;
-assert.equal(messages.length, 4);
+assert.equal(messages.length, 6);
 assert.equal(result(1).serverInfo.version, version);
-assert.equal(result(2).tools.length, 12);
+assert.equal(result(2).tools.length, 14);
+assert.equal(JSON.parse(result(5).content[0].text).safeToShare, true);
+assert.equal(JSON.parse(result(6).content[0].text).settings.gameCameraEnabled, true);
 assert.ok(result(2).tools.find((tool) => tool.name === "clip_video").inputSchema.properties.recipe);
 const preview = JSON.parse(result(3).content[0].text);
 assert.equal(preview.settings.maxClips, 1);
@@ -42,4 +50,4 @@ assert.equal(handoff.manifest.shots[0].source_in_s, source.source_in_s);
 assert.equal(handoff.manifest.shots[0].subtitles[0].dialogue_id, "same");
 assert.equal(handoff.manifest.fps, manifest.fps);
 assert.deepEqual(handoff.manifest.extensions, manifest.extensions);
-console.log("HotClip MCP", version, "OK: 12 tools, recipe overrides, visual track isolation and NTSC readback.");
+console.log("HotClip MCP", version, "OK: 14 tools, recipe inspection and sanitization, overrides, visual track isolation and NTSC readback.");

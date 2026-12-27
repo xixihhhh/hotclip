@@ -9,6 +9,8 @@
 import { create } from "zustand";
 import type {
   MediaInfo,
+  CutLock,
+  ExportedClip,
   Transcript,
   HighlightCandidate,
   RenderToggles,
@@ -71,6 +73,10 @@ interface SessionState {
   referencePath: string | null;
   paramsDirty: boolean;
 
+  captionsOnly: boolean;
+  cutLocks: Record<number, CutLock>;
+  setCaptionsOnly: (enabled: boolean) => void;
+  rememberCuts: (file: string, results: ExportedClip[]) => void;
   exporting: { clips: HighlightCandidate[]; options: RenderToggles } | null;
   /** Human edits only; AI/transcription setters establish a fresh baseline. */
   editHistory: SessionEditHistory;
@@ -118,11 +124,20 @@ export const useSession = create<SessionState>((set, get) => ({
   exporting: null,
   editHistory: emptySessionEditHistory(),
 
-  setFile: (file) => set({ file }),
+  captionsOnly: false,
+  cutLocks: {},
+  setCaptionsOnly: (captionsOnly) => set({ captionsOnly }),
+  rememberCuts: (file, results) => set((state) => {
+    if (file !== state.file?.path) return {};
+    const cutLocks = { ...state.cutLocks };
+    for (const result of results) if (result.id > 0 && result.cutLock) cutLocks[result.id] = result.cutLock;
+    return { cutLocks };
+  }),
+  setFile: (file) => set({ file, captionsOnly: false, cutLocks: {} }),
   setTranscript: (transcript) => set({ transcript, editHistory: emptySessionEditHistory() }),
   setAuto: (auto) => set({ auto }),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
-  setCandidates: (candidates) => set({ candidates, editHistory: emptySessionEditHistory() }),
+  setCandidates: (candidates) => set({ candidates, captionsOnly: false, cutLocks: {}, editHistory: emptySessionEditHistory() }),
   patchCandidate: (id, patch) => {
     const state = get();
     const before = state.candidates?.find((candidate) => candidate.id === id);
@@ -203,6 +218,7 @@ export const useSession = create<SessionState>((set, get) => ({
       referencePath: checkpoint.referencePath,
       paramsDirty: checkpoint.paramsDirty,
       exporting: null,
+      captionsOnly: false, cutLocks: {},
       editHistory: checkpoint.editHistory ? compactSessionEditHistory(checkpoint.editHistory) : emptySessionEditHistory(),
     });
   },
@@ -221,6 +237,7 @@ export const useSession = create<SessionState>((set, get) => ({
       referencePath: null,
       paramsDirty: false,
       exporting: null,
+      captionsOnly: false, cutLocks: {},
       editHistory: emptySessionEditHistory(),
     }),
 }));

@@ -34,10 +34,12 @@ const EXPECTED_TOOL_NAMES = [
   "ingest_feedback",
   "export_fcpxml",
   "export_review_page",
+  "inspect_recipe",
+  "sanitize_recipe",
 ];
 
-describe("HotClip MCP protocol v0.40.0", () => {
-  it("initialize reports protocol version, capabilities, and default server version 0.40.0", async () => {
+describe("HotClip MCP protocol v0.41.0", () => {
+  it("initialize reports protocol version, capabilities, and default server version 0.41.0", async () => {
     const res = await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }, noop);
     expect(res).toEqual({
       jsonrpc: "2.0",
@@ -45,10 +47,10 @@ describe("HotClip MCP protocol v0.40.0", () => {
       result: {
         protocolVersion: MCP_PROTOCOL_VERSION,
         capabilities: { tools: {} },
-        serverInfo: { name: "hotclip", version: "0.40.0" },
+        serverInfo: { name: "hotclip", version: "0.41.0" },
       },
     });
-    expect(MCP_SERVER_VERSION).toBe("0.40.0");
+    expect(MCP_SERVER_VERSION).toBe("0.41.0");
   });
 
   it("notifications do not produce a response", async () => {
@@ -56,10 +58,10 @@ describe("HotClip MCP protocol v0.40.0", () => {
     expect(await handleMcpMessage({ jsonrpc: "2.0", method: "notifications/cancelled" }, noop)).toBeNull();
   });
 
-  it("tools/list exposes all 12 strongly-typed composable tools", async () => {
+  it("tools/list exposes all 14 strongly-typed composable tools", async () => {
     const res = await handleMcpMessage({ id: 2, method: "tools/list" }, noop);
     const tools = (res as { result: { tools: typeof MCP_TOOLS } }).result.tools;
-    expect(tools).toHaveLength(12);
+    expect(tools).toHaveLength(14);
     expect(tools.map((t) => t.name)).toEqual(EXPECTED_TOOL_NAMES);
     for (const t of tools) {
       expect(t.description.trim().length).toBeGreaterThan(20);
@@ -108,7 +110,7 @@ describe("HotClip MCP protocol v0.40.0", () => {
   });
 });
 
-describe("validateToolArgs across all 12 tools", () => {
+describe("validateToolArgs across all 14 tools", () => {
   it("validates ingest_url", () => {
     const t = toolByName("ingest_url");
     expect(validateToolArgs(t, {})).toContain("url");

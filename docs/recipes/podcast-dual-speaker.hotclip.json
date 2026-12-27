@@ -1,0 +1,26 @@
+{
+  "format": "hotclip-episode",
+  "version": 1,
+  "name": "Podcast duo",
+  "settings": {
+    "vertical": true,
+    "trimUi": false,
+    "jumpCut": false,
+    "cleanFillers": false,
+    "cutRetakes": false,
+    "openingHook": false,
+    "autoZoom": false,
+    "centerCrop": true,
+    "speakerLabels": true,
+    "captionStyle": "hormozi",
+    "clipLength": "standard",
+    "maxClips": 4,
+    "titleCard": false
+  },
+  "brand": {
+    "highlightColor": "#FFDA44",
+    "fontScale": 1.1,
+    "captionPosition": "standard"
+  },
+  "assets": {}
+}

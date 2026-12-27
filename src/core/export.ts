@@ -5,13 +5,18 @@
  */
 import { mkdir, stat, writeFile, rm, mkdtemp, rename } from "fs/promises";
 import { execFile } from "child_process";
+import { randomUUID } from "node:crypto";
+import type { CutLock } from "../shared/api-types";
+import { captionOnlyOptions, captionPauseBreaks, cutLockFor, lockedCaptionPlan } from "./caption-lock";
+import { stageCaptionOutput } from "./caption-output";
+import { withAtomicOutput } from "./atomic-output";
 import { promisify } from "util";
 import { tmpdir } from "os";
 import { join, basename } from "path";
 import { resolveFfmpegPath } from "./binaries";
 
 const execFileAsync = promisify(execFile);
-import { cutClip, cutJumpClip, concatClips, type CutOptions } from "./cut";
+import { cutClip, cutJumpClip, concatClips, runFfmpeg, type CutOptions } from "./cut";
 import { planColdOpen, planFlashForward, FLASH_SKIP_NEAR_START_SEC } from "./coldopen";
 import { computeJumpCut, BREATH_PAD_SEC } from "./gaps";
 import { perturbLayout } from "../shared/perturb";
@@ -22,7 +27,7 @@ import { buildSeriesPack, type SeriesPackSummary } from "./series-pack";
 import { buildSrt, srtLinesFromWords } from "./srt";
 import { buildEdl, type EdlClip } from "./edl";
 import { buildFcpxml, type FcpxmlClipInput } from "./fcpxml";
-import { loadReviewPageInputFromDir, writePortableReview, writeReviewPage } from "./review-page";
+import { loadReviewPageInputFromDir, reviewMediaDigest, writePortableReview, writeReviewPage } from "./review-page";
 import { draftCuesFromAss, shiftDraftCues, trimDraftSegments, type DraftCue } from "./draft-cues";
 import { buildDraftContent, buildDraftMetaInfo } from "./jianying";
 import { generateAiCover, type CoverTier } from "./cover-ai";
@@ -68,7 +73,7 @@ import { probeMedia } from "./probe";
 import { runClipQa, maxVisualGapSec, missingHookPayoffs, summarizeSubjectCoverage, type ClipQaReport } from "./qa";
 import { lintClipContent } from "./content-lint";
 import { mapSensitiveRanges } from "./sensitive-words";
-import { planRepair, applyRepair } from "./repair";
+import { planRepair, applyRepair, buildRepairArgs } from "./repair";
 import { applyBrandToLayout } from "./brand";
 import type { AlignmentQualityReport, SubtitleQualityReport, TranscriptWord, BrandStyle } from "../shared/api-types";
 import type { WatermarkSpec } from "./cut";
@@ -97,6 +102,9 @@ import { DPDFNET_SPEECH_ENHANCEMENT_MODEL } from "./models";
 import { normalizeCameraRegion, type CameraRegion } from "../shared/game-camera";
 
 export interface ExportClipSpec {
+  cutLock?: CutLock;
+  /** Corrected clip-relative sidecars can have a distinct line for a repeated intro. */
+  introWords?: TranscriptWord[];
   id: number;
   title: string;
   startSec: number;
@@ -317,9 +325,11 @@ export interface ClipRenderOutcome {
 }
 
 export interface ExportRenderOptions {
+  captionsOnly?: boolean;
   /** Center-crop reframe to 9:16 (1080×1920). */
   vertical?: boolean;
   gameCamera?: CameraRegion;
+  chapterLayout?: boolean;
   /** Caption style to burn in (clips must carry `words`); omit for none. */
   captionStyle?: CaptionStyle | WebCaptionStyle;
   /** Injected web-overlay renderer (Electron main); required for web styles. */
@@ -441,6 +451,11 @@ export interface ExportRenderOptions {
 }
 
 export interface ExportedClip {
+  cutLock?: CutLock;
+  deliveryId?: string;
+  mediaDigest?: string;
+  reviewDirectory?: string;
+  reviewMediaDigest?: string;
   id: number;
   title: string;
   path: string;
@@ -510,7 +525,23 @@ export async function exportClips(
   onProgress?: (p: ExportProgressEvent) => void,
   signal?: AbortSignal
 ): Promise<ExportedClip[]> {
+  if (options.captionsOnly) {
+    const safe = captionOnlyOptions(options);
+    return stageCaptionOutput(inputPath, outDir, (stage) => exportBatch(inputPath, clips, stage, safe, onProgress, signal), signal);
+  }
+  return exportBatch(inputPath, clips, outDir, options, onProgress, signal);
+}
+
+async function exportBatch(
+  inputPath: string,
+  clips: ExportClipSpec[],
+  outDir: string,
+  options: ExportRenderOptions,
+  onProgress?: (p: ExportProgressEvent) => void,
+  signal?: AbortSignal
+): Promise<ExportedClip[]> {
   signal?.throwIfAborted();
+  const deliveryId = options.captionsOnly ? randomUUID() : undefined;
   onProgress?.({ current: 0, total: clips.length, clipId: clips[0]?.id ?? 0, stage: "preparing", preparation: "media" });
   await mkdir(outDir, { recursive: true });
   const writtenSubtitles = new Set<string>();
@@ -547,6 +578,17 @@ export async function exportClips(
       signal?.throwIfAborted();
       return null;
     });
+    // Resolve all locks before the first output. A broken range or empty
+    // caption track must never fall through to the normal automatic editor.
+    if (options.captionsOnly) {
+      if (!srcInfo || !clips.length) throw new Error("请选择原片和已确认的剪辑区间");
+      clips = clips.map((clip) => {
+        const lock = cutLockFor(clip, srcInfo.durationSec);
+        lockedCaptionPlan(lock, clip.words ?? []);
+        return { ...clip, cutLock: lock, startSec: lock.startSec, endSec: lock.endSec,
+          pieces: lock.segments, manualBounds: true, flashForward: false, excludedRanges: undefined };
+      });
+    }
     const sourceStreams = {
       videoStreamIndex: srcInfo?.videoStreamIndex,
       audioStreamIndex: srcInfo?.audioStreamIndex,
@@ -596,10 +638,10 @@ export async function exportClips(
     }
 
     // 多画幅:开「+横屏版」时进度总数翻倍(第二遍横屏在主循环后递归跑)。
-    // 竖屏源裁不出可用的 16:9,原画幅本来就是竖的——直接跳过横屏版。
+    // 章节版式用留边保全画面，其他版式只在横屏源同时导出原画幅。
     const alsoLandscape =
       Boolean(options.alsoLandscape && options.vertical) &&
-      (srcInfo && srcInfo.hasVideo ? srcInfo.width >= srcInfo.height : !audioOnly);
+      (options.chapterLayout || (srcInfo && srcInfo.hasVideo ? srcInfo.width >= srcInfo.height : !audioOnly));
     const totalUnits = clips.length * (alsoLandscape ? 2 : 1);
 
     // one UI-chrome detection pass for the whole source (bands don't move)
@@ -630,6 +672,7 @@ export async function exportClips(
     const draftCues = new Map<EdlClip, DraftCue[]>();
     for (let i = 0; i < clips.length; i++) {
       let clip = clips[i];
+      const lock = options.captionsOnly ? clip.cutLock : undefined;
       if (signal?.aborted) throw new Error("export cancelled");
       onProgress?.({ current: i + 1, total: totalUnits, clipId: clip.id, stage: "cutting" });
 
@@ -789,7 +832,9 @@ export async function exportClips(
       let retakeHits: RetakeHit[] = [];
       // 峰值轨提升作用域:跳剪的静音门用,封面选帧也用(见下)
       let clipPeaks: Awaited<ReturnType<typeof extractPeaks>> | undefined;
-      if ((options.jumpCut || options.cleanFillers || options.cutRetakes || stitched || hasTextExclusions) && clip.words && clip.words.length > 0) {
+      if (lock) {
+        plan = lockedCaptionPlan(lock, clip.words ?? []);
+      } else if ((options.jumpCut || options.cleanFillers || options.cutRetakes || stitched || hasTextExclusions) && clip.words && clip.words.length > 0) {
         fillerHits = options.cleanFillers ? findFillerWords(clip.words) : [];
         // 重录废稿:在去掉语气词之后判(口误"呃"不该影响两遍话的相似度)
         const deFilled = dropFillerWords(clip.words, fillerHits);
@@ -841,6 +886,7 @@ export async function exportClips(
         : null;
       const captionWords = plan ? plan.words : clip.words;
       const captionShift = plan ? 0 : clip.startSec;
+      const captionBreaks = lock ? captionPauseBreaks(captionWords ?? [], plan?.breaks) : plan?.breaks;
 
       let bodyCues: DraftCue[] = [];
       let introCues: DraftCue[] = [];
@@ -856,7 +902,7 @@ export async function exportClips(
         : undefined;
       const assStyle: CaptionStyle = isWebCaptionStyle(options.captionStyle) ? "keyword" : (options.captionStyle ?? "keyword");
       const subtitleQuality = wantCaptions
-        ? lintSubtitleTimeline(captionWords!, layout, assStyle, plan?.breaks, clip.keywords, { readability: true, endSec: captionShift + clipDuration })
+        ? lintSubtitleTimeline(captionWords!, layout, assStyle, captionBreaks, clip.keywords, { readability: true, endSec: captionShift + clipDuration })
         : null;
       // Opening hook: burn the AI teaser (悬念句) big in the upper third for the
       // clip's first seconds — this is what the teaser was generated for.
@@ -882,7 +928,7 @@ export async function exportClips(
             readability: true,
             endSec: captionShift + clipDuration,
             keywords: clip.keywords,
-            forcedBreaks: plan?.breaks,
+            forcedBreaks: captionBreaks,
             titleCard: options.titleCard ? { text: clip.title, durationSec: clipDuration, style: options.brand?.titleStyle } : undefined,
             openingHook,
             highlightHex: options.brand?.highlightColor,
@@ -952,8 +998,8 @@ export async function exportClips(
 
       // AIGC 隐式标识:内容属性 + 服务者 + 内容编号写进容器元数据(《标识办法》)
       const aigcMeta = options.aigcLabel
-        ? { comment: `AIGC=true; Label=AI-assisted-editing; Tool=HotClip; ContentId=${basename(outPath)}` }
-        : undefined;
+        ? { comment: `AIGC=true; Label=AI-assisted-editing; Tool=HotClip; ContentId=${deliveryId ?? basename(outPath)}` }
+        : deliveryId ? { comment: "HotClip delivery " + deliveryId } : undefined;
       // 峰值事件(输出时间轴):运镜强调与音效打点共用一份——响度峰≈情绪
       // 高点,与智能封面同一声学代理;跳剪时映射到压缩时间轴。提取失败/
       // 拼接跨度超限按「无事件」fail-open。
@@ -1000,6 +1046,7 @@ export async function exportClips(
             uiCrop,
             vertical: options.vertical,
             gameCamera,
+            chapterLayout: options.chapterLayout,
             autoZoom,
             visualEnhance,
             color: activeColor,
@@ -1025,6 +1072,7 @@ export async function exportClips(
               ...sourceStreams,
               vertical: options.vertical,
               gameCamera,
+              chapterLayout: options.chapterLayout,
               autoZoom,
               visualEnhance,
               color: activeColor,
@@ -1151,7 +1199,7 @@ export async function exportClips(
             endSec: clipDuration,
             durationSec: clipDuration,
             keywords: clip.keywords,
-            forcedBreaks: plan?.breaks,
+            forcedBreaks: captionBreaks,
             highlightHex: options.brand?.highlightColor,
             title: clip.title,
             hook: clip.meta?.teaser?.trim() || clip.meta?.hook?.trim(),
@@ -1178,6 +1226,10 @@ export async function exportClips(
             await rm(cutTarget, { force: true }).catch(() => {});
             throw e;
           }
+          if (lock) {
+            await rm(cutTarget, { force: true }).catch(() => {});
+            throw new Error("字幕未能烧入，请更换字幕样式再试");
+          }
           // fail-open: ship the base clip (title card intact, no word captions)
           webRenderFailed = true;
           await rm(outPath, { force: true }).catch(() => {});
@@ -1194,7 +1246,9 @@ export async function exportClips(
       let flashForwardUsed = false;
       // 钩子文本在 meta.hook(证据链字段),不在顶层——读错位置会让高潮前置永远不触发
       const coldOpenHook = clip.meta?.hook?.trim();
-      if (!audioOnly && !webStyle && (options.flashForward || clip.flashForward || options.coldOpen)) {
+      if (lock?.intro && (audioOnly || webStyle)) throw new Error("请使用原视频与普通字幕样式保留已剪好的片头");
+      if (!audioOnly && !webStyle && (lock?.intro || options.flashForward || clip.flashForward || options.coldOpen)) {
+        if (lock?.intro) coldOpenPlan = lock.intro;
         // 爆点闪现优先:两个开关同开时,视觉钩子是更强的差异化(全网仅
         // 0.04% 切片有 visual hook);闪不出来(全程无显著峰)回退钩子句。
         // clip.flashForward 是一片多版的结构差异维度(该变体单独开闪现)
@@ -1229,9 +1283,10 @@ export async function exportClips(
             if (assDir && needAss) {
               miniAssPath = join(assDir, `clip-${clip.id}-hook.ass`);
               const miniWords = wantCaptions
-                ? clip.words!.filter((w) => w.startSec >= coPlan.startSec - 1e-3 && w.endSec <= coPlan.endSec + 1e-3)
+                ? clip.introWords ?? clip.words!.filter((w) => w.startSec >= coPlan.startSec - 1e-3 && w.endSec <= coPlan.endSec + 1e-3)
                 : [];
               const miniAss = buildCaptionAss(miniWords, coPlan.startSec, layout, assStyle, {
+                ...(lock ? { readability: true, endSec: coPlan.endSec, forcedBreaks: captionPauseBreaks(miniWords) } : {}),
                 keywords: clip.keywords,
                 titleCard: options.titleCard ? { text: clip.title, durationSec: miniDur, style: options.brand?.titleStyle } : undefined,
                 openingHook: openingHook ? { text: openingHook.text, durationSec: Math.min(OPENING_HOOK_SEC, miniDur) } : undefined,
@@ -1255,7 +1310,7 @@ export async function exportClips(
               : null;
             const miniCutOptions = miniTrack
               ? { ...sourceStreams, trackPlan: miniTrack, visualEnhance: miniVisualEnhance, color: activeColor, subtitlePath: miniAssPath, fontsDir: miniAssPath ? options.fontsDir : undefined, normalizeLoudness: baseNormalizeLoudness, denoise: baseDenoise, muteRanges: options.muteTerms && clip.words ? mapSensitiveRanges(clip.words, options.muteTerms, [{ startSec: coPlan.startSec, endSec: coPlan.endSec }]) : undefined, watermark, crf: options.crf, encoder: videoEncoder }
-              : { ...sourceStreams, uiCrop, vertical: options.vertical, gameCamera, visualEnhance: miniVisualEnhance, color: activeColor, subtitlePath: miniAssPath, fontsDir: miniAssPath ? options.fontsDir : undefined, normalizeLoudness: baseNormalizeLoudness, denoise: baseDenoise, muteRanges: options.muteTerms && clip.words ? mapSensitiveRanges(clip.words, options.muteTerms, [{ startSec: coPlan.startSec, endSec: coPlan.endSec }]) : undefined, watermark, crf: options.crf, encoder: videoEncoder };
+              : { ...sourceStreams, uiCrop, vertical: options.vertical, gameCamera, chapterLayout: options.chapterLayout, visualEnhance: miniVisualEnhance, color: activeColor, subtitlePath: miniAssPath, fontsDir: miniAssPath ? options.fontsDir : undefined, normalizeLoudness: baseNormalizeLoudness, denoise: baseDenoise, muteRanges: options.muteTerms && clip.words ? mapSensitiveRanges(clip.words, options.muteTerms, [{ startSec: coPlan.startSec, endSec: coPlan.endSec }]) : undefined, watermark, crf: options.crf, encoder: videoEncoder };
             await rename(outPath, bodyPath);
             await cutClip(inputPath, miniPath, coPlan.startSec, coPlan.endSec, miniCutOptions, signal);
             // 硬切拼接(通行做法);AIGC 隐式标识补到最终容器上
@@ -1270,6 +1325,7 @@ export async function exportClips(
             await rm(miniPath, { force: true }).catch(() => {});
             return false;
           });
+          if (!ok && lock?.intro) throw new Error("未能保留原片头，请检查素材后重试");
           if (ok) {
             coldOpenSec = miniDur;
             introSegment = { startSec: coPlan.startSec, endSec: coPlan.endSec };
@@ -1331,12 +1387,21 @@ export async function exportClips(
             bgmMixed = Boolean(options.bgmPath);
           } catch (e) {
             if (signal?.aborted) throw e;
+            if (lock) throw new Error("未能保留原有混音，请检查音乐文件");
             console.error(`sound design failed for clip ${clip.id}, kept original:`, e);
           }
         }
       }
 
-      const s = await stat(outPath);
+      // Replay an accepted post-render trim at its original timestamps. The
+      // current QA pass can report issues but cannot make a new trim decision.
+      let trim = lock?.trim;
+      if (trim) {
+        const { startSec, endSec, loudness } = trim;
+        await withAtomicOutput(outPath, (temp) => runFfmpeg(buildRepairArgs(outPath, temp, {
+          trimStartSec: startSec, trimEndSec: endSec, loudness, actions: [], trimmedSec: 0,
+        }, endSec, activeColor), { signal }), signal);
+      }
 
       // 出片自我质检 + 平台违禁词 lint:解码扫描黑屏/长静音/响度/时长偏差,
       // 复核切点是否压在词中间,并扫标题/钩子/文案/字幕的平台风险词——
@@ -1344,7 +1409,7 @@ export async function exportClips(
       // 检测失败静默置空,绝不拖垮导出(与封面/SRT 同一兜底语义)。
       let qaReport: ClipQaReport | null = null;
       // qa 修复循环裁掉的头部时长(封面时刻/SRT 时间轴要同步前移)
-      let headTrimSec = 0;
+      let headTrimSec = trim?.startSec ?? 0;
       if (options.qa !== false) {
         const contentHits = lintClipContent({
           title: clip.title,
@@ -1381,7 +1446,7 @@ export async function exportClips(
           subjectCoverage: reframeCoverage,
           signal,
         };
-        const expected = clipDuration + (coldOpenSec ?? 0);
+        const expected = trim ? trim.endSec - trim.startSec : clipDuration + (coldOpenSec ?? 0);
         qaReport = await runClipQa(outPath, { ...qaOptsBase, expectedDurationSec: expected }).catch((e) => {
           if (signal?.aborted) throw e;
           return null;
@@ -1411,14 +1476,31 @@ export async function exportClips(
               return null;
             });
             if (outcome) {
+              if (outcome.applied) {
+                headTrimSec = repairPlan.trimStartSec;
+                if (headTrimSec || repairPlan.trimEndSec !== null) {
+                  trim = { startSec: headTrimSec, endSec: repairPlan.trimEndSec ?? qaReport.durationSec, loudness: repairPlan.loudness };
+                }
+              }
               qaReport = outcome.report;
-              if (outcome.applied) headTrimSec = repairPlan.trimStartSec;
             }
           }
         }
       }
       // 修复裁过边的用实测时长,其余沿用管线预期时长(行为不变)
-      const finalDurationSec = qaReport?.repair?.applied ? qaReport.durationSec : clipDuration + (coldOpenSec ?? 0);
+      const rendered = await probeMedia(outPath, signal).catch(() => null);
+      signal?.throwIfAborted();
+      if (lock && (!rendered?.hasVideo || !rendered.frameCount || (lock.frameCount && rendered.frameCount !== lock.frameCount))) {
+        throw new Error("成片帧数与原版不符，已停止生成审片包。请使用原素材和原版式。");
+      }
+      const finalDurationSec = lock?.trim ? rendered!.durationSec :
+        qaReport?.repair?.applied ? qaReport.durationSec : clipDuration + (coldOpenSec ?? 0);
+      const cutLock: CutLock = {
+        startSec: clip.startSec, endSec: clip.endSec, segments: baseSegments,
+        ...(introSegment ? { intro: introSegment } : {}), ...(trim ? { trim } : {}),
+        ...(rendered?.frameCount ? { frameCount: rendered.frameCount } : {}),
+      };
+      const s = await stat(outPath);
 
       // Cover: a frame just after the hook lands, pulled from the FINISHED
       // clip so captions/title plate are baked in — platform-upload ready.
@@ -1486,13 +1568,13 @@ export async function exportClips(
         // 前置的钩子迷你片:词平移到 0 起,排在正片词前(与成片画面一致)
         if (coldOpenSec && coldOpenPlan && clip.words) {
           const co = coldOpenPlan;
-          const miniRel = clip.words
+          const miniRel = (clip.introWords ?? clip.words)
             .filter((w) => w.startSec >= co.startSec - 1e-3 && w.endSec <= co.endSec + 1e-3)
             .map((w) => ({ text: w.text, startSec: w.startSec - co.startSec, endSec: w.endSec - co.startSec }));
           relWords.unshift(...miniRel);
         }
         // qa 修复裁过边:被裁掉的头尾词不再出现在画面里,SRT 同步丢弃
-        const repaired = qaReport?.repair?.applied === true;
+        const repaired = Boolean(lock?.trim || qaReport?.repair?.applied);
         if (repaired) {
           relWords = relWords.filter((w) => w.endSec > 0.05 && w.startSec < finalDurationSec - 0.05);
         }
@@ -1506,12 +1588,14 @@ export async function exportClips(
         // 断行点与词同基:正片整体平移后,跳剪的强制断行时刻也要同步平移;
         // cold-open 接缝处强制断行(钩子行与正片首句不并行)
         const breaks = [...(shift > 0 ? [shift] : []), ...(plan?.breaks ?? []).map((b) => b + shift)];
-        const srt = buildSrt(srtLinesFromWords(relWords, breaks, relTrans, { readability: true, endSec: finalDurationSec }));
+        const srt = buildSrt(srtLinesFromWords(relWords, lock ? captionPauseBreaks(relWords, breaks) : breaks, relTrans, { readability: true, endSec: finalDurationSec }));
         if (srt.trim()) {
           await writeFile(outPath.replace(/\.mp4$/, ".srt"), srt, "utf8")
-            .then(() => writtenSubtitles.add(outPath)).catch(() => {});
+            .then(() => writtenSubtitles.add(outPath)).catch((e) => { if (lock) throw e; });
         }
       }
+
+      if (lock && !writtenSubtitles.has(outPath)) throw new Error("原剪点内没有可导出的字幕，请检查字幕文件");
 
       // 发布文案:mp4 旁落同名 .post.txt(标题+话题+简介,直接全选复制)
       if (clip.publish) {
@@ -1524,6 +1608,8 @@ export async function exportClips(
         path: outPath,
         coverPath: coverOk ? coverPath : undefined,
         sizeBytes: s.size,
+        cutLock,
+        ...(deliveryId ? { deliveryId, mediaDigest: await reviewMediaDigest(outPath) } : {}),
         durationSec: finalDurationSec,
         colorConverted: Boolean(activeColor),
         colorConversionSkipped: Boolean(hdrDetected && !activeColor),
@@ -1809,12 +1895,20 @@ export async function exportClips(
     }
 
     // clips.json: machine-readable evidence chain for CMS / matrix pipelines.
+    const sourceStat = await stat(inputPath).catch(() => null);
     const metadata = {
+      ...(deliveryId ? { deliveryId } : {}),
       source: inputPath,
+      ...(sourceStat ? { sourceIdentity: { size: sourceStat.size, mtimeMs: sourceStat.mtimeMs } } : {}),
       exportedAt: new Date().toISOString(),
       options: {
         vertical: Boolean(options.vertical),
         ...(gameCamera ? { gameCamera } : {}),
+        ...(options.captionsOnly ? { captionsOnly: true } : {}),
+        ...(options.speakerLabels ? { speakerLabels: true } : {}),
+        ...(options.templateJitter ? { templateJitter: true } : {}),
+        ...(options.chapterLayout ? { chapterLayout: true } : {}),
+        ...(alsoLandscape ? { alsoLandscape: true } : {}),
         captionStyle: options.captionStyle ?? "none",
         jumpCut: Boolean(options.jumpCut),
         cleanFillers: Boolean(options.cleanFillers),
@@ -1872,6 +1966,8 @@ export async function exportClips(
         const transform: TransformScore | null = render ? transformScore(transformInputsFromRender(render, options)) : null;
         return {
           file: basename(r.path),
+          cutLock: r.cutLock,
+          ...(r.mediaDigest ? { mediaDigest: r.mediaDigest } : {}),
           // A stale sibling SRT from an older export is never part of this review.
           subtitleFile: writtenSubtitles.has(r.path) ? basename(r.path).replace(/\.mp4$/, ".srt") : null,
           cover: r.coverPath ? basename(r.coverPath) : null,
@@ -1914,7 +2010,18 @@ export async function exportClips(
     // Keep working files local. Only the fresh review-<id> folder is for sharing.
     if (options.reviewPage && results.length > 0) {
       const review = await loadReviewPageInputFromDir(outDir);
-      await writePortableReview(review, undefined, signal);
+      if (deliveryId) {
+        review.deliveryId = deliveryId;
+        review.captionRevision = true;
+        if (review.clips.some((clip, i) => clip.mediaDigest !== results[i].mediaDigest)) {
+          throw new Error("审片前视频已变更，请重新导出");
+        }
+      }
+      const portable = await writePortableReview(review, undefined, signal);
+      if (deliveryId) results.forEach((clip, index) => {
+        clip.reviewDirectory = portable.directory;
+        clip.reviewMediaDigest = portable.mediaDigests[index];
+      });
       await writeReviewPage(join(outDir, "review.html"), review);
     }
 
@@ -1947,20 +2054,20 @@ export async function exportClips(
     // 横屏字幕布局/封面/回执全部自动正确;失败静默,绝不拖垮已出的竖屏版。
     // 进度事件续接主循环(current 偏移 N,total 沿用翻倍后的 totalUnits)。
     if (alsoLandscape) {
-      const subResults = await exportClips(
+      const subResults = await exportBatch(
         inputPath,
         clips,
         join(outDir, "横屏"),
-        // 标题贴片/悬念句大字是竖屏短视频形态,横屏版去掉(标题交给平台标题字段);
+        // 课程两版均保留章节条。其他横屏版仍由平台展示标题。
         // 字幕沿用横屏布局(底部小号),封面/回执/SRT 在子目录各自成套
         // publishPack 只在主目录打一次(横屏版在包 manifest 的备注里指路)
-        { ...options, vertical: false, alsoLandscape: false, faceTrack: false, compilation: false, timeline: false, fcpxml: false, reviewPage: false, titleCard: false, openingHook: false, publishPack: undefined, seriesPack: false },
+        { ...options, vertical: false, alsoLandscape: false, faceTrack: false, compilation: false, timeline: false, fcpxml: false, reviewPage: options.captionsOnly === true, titleCard: Boolean(options.chapterLayout && options.titleCard), openingHook: false, publishPack: undefined, seriesPack: false },
         onProgress
           ? (p) => onProgress({ ...p, current: p.current + clips.length, total: totalUnits })
           : undefined,
         signal
       ).catch((e) => {
-        if (signal?.aborted) throw e;
+        if (signal?.aborted || options.chapterLayout || options.captionsOnly) throw e;
         return [] as ExportedClip[];
       });
       // 横屏版并入结果:id 取负避免与竖屏版/合集(id 0)相撞

@@ -1,0 +1,28 @@
+{
+  "format": "hotclip-episode",
+  "version": 1,
+  "name": "Course chapters",
+  "settings": {
+    "vertical": true,
+    "trimUi": false,
+    "jumpCut": false,
+    "cleanFillers": false,
+    "cutRetakes": false,
+    "openingHook": false,
+    "autoZoom": false,
+    "chapterLayout": true,
+    "alsoLandscape": true,
+    "titleCard": true,
+    "centerCrop": true,
+    "captionStyle": "keyword",
+    "clipLength": "standard",
+    "maxClips": 4
+  },
+  "brand": {
+    "highlightColor": "#2454BE",
+    "titleStyle": "brandPlate",
+    "captionPosition": "standard",
+    "fontScale": 1
+  },
+  "assets": {}
+}

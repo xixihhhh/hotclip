@@ -1,3 +1,5 @@
+import { version } from "../../package.json";
+import { existsSync } from "node:fs";
 import { localSpeechUrl } from "../core/transcribe/qwen-local";
 /**
  * HotClip Headless CLI —— 不开桌面端,终端或 Coding Agent 直接驱动本地
@@ -14,7 +16,9 @@ import { localSpeechUrl } from "../core/transcribe/qwen-local";
 import { join, basename, dirname, extname, resolve } from "path";
 import { readFile } from "fs/promises";
 import { transcribeCached, detectForPipeline, autoClip, analyzeReferenceVideo, renderRecipeSelection } from "../core/pipeline";
-import { resolveClipRecipe, type RecipeOptions } from "../core/episode-recipe-file";
+import { formatRecipeInspection } from "../core/recipe-inspection";
+import { recipeLibrary } from "../core/recipe-library";
+import { checkRecipeFile, resolveClipRecipe, type RecipeOptions } from "../core/episode-recipe-file";
 import type { ReferenceProfile } from "../core/reference";
 import { loadGlossary } from "../core/glossary-store";
 import { describeSubtitleImportError } from "../shared/subtitle-import";
@@ -34,13 +38,20 @@ import type { CaptionStyleChoice, DetectionOptions } from "../shared/api-types";
 const USAGE = `HotClip CLI —— 本地 AI 切片,素材不出电脑
 
 用法:
+  pnpm cli inspect-recipe <配方.json> [--json]
+      逐项列出保留、移除和替换的字段，不显示私人内容
+  pnpm cli sanitize-recipe <配方.json> [--out 分享版.hotclip.json]
+      输出可分享的配方，不覆盖已有文件
+  pnpm cli list-recipes [--json]
+      列出内置配方，--recipe 可使用配方名或文件路径
+
   pnpm cli transcribe <视频路径>
       本地逐字转写(默认 SenseVoice,自动续跑已完成的识别段)
       --engine sensevoice|paraformer|fireredasr|qwen3
       --asr-url http://127.0.0.1:8766   可选 Qwen3 本地服务
       --restart-transcription          丢弃当前引擎的分段进度并重做
-      transcribe / highlights / clip 均支持 --subtitles <原文.srt|原文.vtt>
-      显式导入已有 UTF-8 字幕,跳过 ASR;字词时间为估算,需复核
+      transcribe / highlights / clip 均支持 --subtitles <原文.srt|原文.vtt|词表.json>
+      显式导入已有 UTF-8 字幕，跳过转写。SRT 和 WebVTT 的句内字词时间为估算。
 
   pnpm cli highlights <视频路径> [--max-clips N] [--reference 对标视频] [--json]
       AI 通读全文找爆点,输出候选清单(评分/钩子/切点,先审后剪)
@@ -54,6 +65,9 @@ const USAGE = `HotClip CLI —— 本地 AI 切片,素材不出电脑
       --recipe <文件.hotclip.json>     读取栏目版式、字幕和节奏，命令行显式选项优先
       --preview-recipe                 仅预览生效字段和待绑定素材，不调用模型
       --clips <选段.json> --subtitles <字幕.srt>   用配方复跑已选区间，跳过转写和模型选段
+      --captions-only --clips <选段或之前导出的 clips.json> --subtitles <原片.srt|词表.json>
+          仅校字幕，沿用原剪点与停顿，重新生成审片包，无需模型
+      --subtitle-time source|clip       校字按原片时间或单条成片时间，修改成片旁的原 SRT 会自动识别
       --music <音频> --logo <图片>     本次绑定的素材，不会按上期文件名自动查找
       --vertical / --no-vertical       覆盖画幅，另可用 --[no-]title-card 和 --[no-]jump-cut
       --caption-style: 字幕样式或 12 套 HTML 动效模板(如 hormozi-kinetic / news-lower-third / podcast-split-seam / minimal-glass)
@@ -92,6 +106,8 @@ const USAGE = `HotClip CLI —— 本地 AI 切片,素材不出电脑
 
 /** 极简参数解析:布尔开关 + 带值选项,首个非选项参数是视频路径。 */
 export interface CliArgs extends DetectionOptions, RecipeOptions {
+  captionsOnly?: boolean;
+  subtitleTime?: "source" | "clip";
   jumpCut?: boolean;
   titleCard?: boolean;
   command: string;
@@ -132,6 +148,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
     if (a === "--no-vertical" || a === "--vertical") args.vertical = a === "--vertical";
     else if (a === "--title-card" || a === "--no-title-card") args.titleCard = a === "--title-card";
     else if (a === "--jump-cut" || a === "--no-jump-cut") args.jumpCut = a === "--jump-cut";
+    else if (a === "--captions-only") args.captionsOnly = true;
     else if (a === "--preview-recipe") args.previewRecipe = true;
     else if (a === "--recipe" || a === "--music" || a === "--logo") {
       const file = rest[++i];
@@ -196,15 +213,20 @@ export function parseCliArgs(argv: string[]): CliArgs {
       args.platform = v.trim();
     } else if (a === "--out") {
       const v = rest[++i];
-      if (!v) throw new Error("--out 需要一个目录路径");
+      if (!v?.trim() || v.startsWith("--")) throw new Error("--out 需要输出路径");
       args.outDir = v;
     } else if (a === "--reference") {
       const v = rest[++i];
       if (!v) throw new Error("--reference 需要一个对标视频路径");
       args.referencePath = v;
-    } else if (a === "--subtitles") {
+    } else if (a === "--subtitle-time") {
+      const timing = rest[++i];
+      if (timing !== "source" && timing !== "clip") throw new Error("--subtitle-time source | clip");
+      args.subtitleTime = timing;
+    } else if (a === "--subtitles" || a === "--words") {
+      if (args.subtitlePath) throw new Error("请只提供一份字幕或词表");
       const v = rest[++i];
-      if (!v?.trim() || v.startsWith("--")) throw new Error("--subtitles 需要一个 SRT 或 WebVTT 文件路径");
+      if (!v?.trim() || v.startsWith("--")) throw new Error("--subtitles 需要一个 SRT、WebVTT 或 JSON 词表文件路径");
       args.subtitlePath = v;
     } else if (a.startsWith("--")) {
       throw new Error(`未知选项: ${a}\n\n${USAGE}`);
@@ -213,17 +235,31 @@ export function parseCliArgs(argv: string[]): CliArgs {
     }
   }
   // doctor/feedback-report 不吃路径;feedback 的位置参数是指标文件路径
-  if (args.vertical === undefined && !args.recipePath) args.vertical = true;
+  if (args.captionsOnly) {
+    if (command !== "clip" || !args.clipsPath || !args.subtitlePath || !args.captions ||
+        args.captionStyle === "none" || args.referencePath || args.previewRecipe || args.restart || args.jumpCut ||
+        args.engineId || args.localServiceUrl || args.maxClips !== undefined || args.genre || args.clipLength) {
+      throw new Error("仅校字幕需用 clip、--clips 和 --subtitles。请移除转写、选段、跳剪或关闭字幕的选项。");
+    }
+  }
+  if (args.subtitleTime && !args.captionsOnly) throw new Error("--subtitle-time 仅用于 --captions-only");
+  if (command === "inspect-recipe" || command === "sanitize-recipe") {
+    if (args.recipePath && args.videoPath) throw new Error("请只指定一份配方");
+    args.videoPath ||= args.recipePath ?? "";
+    args.recipePath = undefined;
+    if (!args.videoPath || (args.outDir && command === "inspect-recipe")) throw new Error("请指定要检查的配方，另存文件请用 sanitize-recipe");
+  }
+  if (args.vertical === undefined && !args.recipePath && !args.captionsOnly) args.vertical = true;
   if ((args.recipePath || args.musicPath || args.logoPath || args.previewRecipe || args.jumpCut !== undefined ||
       args.titleCard !== undefined) && args.command !== "clip") throw new Error("--recipe 及其选项仅用于 clip");
   if ((args.musicPath || args.logoPath || args.previewRecipe) && !args.recipePath) throw new Error("请先指定 --recipe 配方文件");
-  if (!args.videoPath && !args.previewRecipe && !["doctor", "feedback-report"].includes(args.command)) throw new Error(`缺少视频路径或数据文件路径\n\n${USAGE}`);
+  if (!args.videoPath && !args.previewRecipe && !["doctor", "feedback-report", "list-recipes"].includes(args.command)) throw new Error(`缺少视频路径或数据文件路径\n\n${USAGE}`);
   if (args.subtitlePath && !["transcribe", "highlights", "clip"].includes(args.command)) throw new Error("--subtitles 仅用于 transcribe / highlights / clip");
   if ((args.genre || args.clipLength) && !["highlights", "clip"].includes(args.command)) throw new Error("--genre / --genre-custom / --clip-length 仅用于 highlights / clip");
   if (args.captionStyle && args.command !== "clip") throw new Error("--caption-style 仅用于 clip");
   if ((args.portable || args.feedbackPath) && args.command !== "review") throw new Error("--portable / --feedback 仅用于 review");
   if (args.feedbackPath && (args.portable || args.outDir)) throw new Error("核对意见时无需指定输出位置或生成新交付");
-  if (args.command === "clip" && args.clipsPath && (!args.recipePath || !args.subtitlePath || args.referencePath)) {
+  if (args.command === "clip" && !args.captionsOnly && args.clipsPath && (!args.recipePath || !args.subtitlePath || args.referencePath)) {
     throw new Error("固定选段需同时提供 --recipe 与 --subtitles，无需 --reference");
   }
   if (args.command === "fcpxml" && !args.clipsPath) throw new Error("fcpxml 命令需要 --clips <clips.json>");
@@ -243,7 +279,27 @@ function fmtClock(sec: number): string {
 }
 
 async function main(signal?: AbortSignal): Promise<void> {
+  if (process.argv[2] === "--version") { process.stdout.write("hotclip " + version + "\n"); return; }
+  if (process.argv[2] === "--help" || process.argv[2] === "-h") { process.stdout.write(USAGE + "\n"); return; }
+  const fontPath = join(__dirname, "..", "..", "resources", "fonts");
+  const fontsDir = existsSync(fontPath) ? fontPath : undefined;
   const args = parseCliArgs(process.argv.slice(2));
+
+  if (args.command === "list-recipes") {
+    process.stdout.write((args.json ? JSON.stringify(recipeLibrary, null, 2)
+      : recipeLibrary.map(({ id, recipe }) => id.padEnd(24) + recipe.name).join("\n")) + "\n");
+    return;
+  }
+  if (args.command === "inspect-recipe" || args.command === "sanitize-recipe") {
+    const report = await checkRecipeFile(args.videoPath, args.outDir);
+    if (args.command === "inspect-recipe") {
+      process.stdout.write(args.json ? JSON.stringify(report, null, 2) + "\n" : formatRecipeInspection(report));
+    } else {
+      if (!args.json) process.stderr.write(formatRecipeInspection(report));
+      process.stdout.write(JSON.stringify(report.recipe, null, 2) + "\n");
+    }
+    return;
+  }
 
   if (args.command === "doctor") {
     // LLM 未配置不是错误(transcribe 用不到),按"未配置"呈现
@@ -381,7 +437,7 @@ async function main(signal?: AbortSignal): Promise<void> {
     return;
   }
 
-  const glossary = await loadGlossary(userDataDir());
+  const glossary = args.clipsPath || args.previewRecipe ? [] : await loadGlossary(userDataDir());
 
   // 参考画像:用户显式给的输入,分析失败要说清并按无参考继续(不静默丢)
   const loadReference = async (): Promise<ReferenceProfile | undefined> => {
@@ -411,7 +467,8 @@ async function main(signal?: AbortSignal): Promise<void> {
     const t = await transcribeCached(args.videoPath, modelsRoot(), cacheDir(), glossary, signal, args.subtitlePath, { engineId: args.engineId, localServiceUrl: args.localServiceUrl, restart: args.restart });
     if (args.json) process.stdout.write(`${JSON.stringify(t, null, 2)}\n`);
     else for (const s of t.segments) process.stdout.write(`[${fmtClock(s.startSec)}] ${s.text}\n`);
-    if (args.subtitlePath) process.stderr.write("已导入字幕;句内字词时间为估算,请复核字幕时间与自动切点。\n");
+    if (args.subtitlePath) process.stderr.write(t.engine === "subtitle-json" ? "已导入字幕词表。\n" :
+      "已导入字幕，句内字词时间为估算，请复核字幕时间与自动切点。\n");
     process.stderr.write(`语言:${t.language} 时长:${fmtClock(t.durationSec)} 共 ${t.segments.length} 句\n`);
     return;
   }
@@ -473,11 +530,12 @@ async function main(signal?: AbortSignal): Promise<void> {
     for (const warning of preview?.warnings ?? []) process.stderr.write(warning + "\n");
     if (args.clipsPath && args.subtitlePath) {
       const result = await renderRecipeSelection(args.videoPath, args.clipsPath, args.subtitlePath, {
-        ...options, autoEnhance: args.autoEnhance, denoiseMode: args.denoiseMode, outDir: args.outDir,
-        fontsDir: join(__dirname, "..", "..", "resources", "fonts"), signal,
+        ...options, captionsOnly: args.captionsOnly, subtitleTime: args.subtitleTime, autoEnhance: args.autoEnhance, denoiseMode: args.denoiseMode, outDir: args.outDir,
+        fontsDir, signal,
       });
       process.stdout.write(args.json ? JSON.stringify(result, null, 2) + "\n"
-        : "已按固定选段导出 " + result.clips.length + " 条视频到 " + result.outDir + "\n");
+        : "已按固定选段导出 " + result.clips.length + " 条视频到 " + result.outDir + "\n" +
+          (result.reviewDirectory ? "仅分享新的审片目录 " + result.reviewDirectory + "\n" : ""));
       return;
     }
     const llm = llmFromEnv();
@@ -500,7 +558,7 @@ async function main(signal?: AbortSignal): Promise<void> {
       reference,
       reviewMemory: await loadReviewMemory(userDataDir()),
       performanceMemory: await loadPerformanceMemory(userDataDir()),
-      fontsDir: join(__dirname, "..", "..", "resources", "fonts"),
+      fontsDir,
       glossary,
       onStage: (stage) => {
         const label = { transcribing: args.subtitlePath ? "导入字幕中(字词时间为估算)…" : "转写中(带缓存)…", detecting: "AI 找爆点中…", exporting: "出片中…" }[stage];

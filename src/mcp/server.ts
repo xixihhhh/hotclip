@@ -2,7 +2,7 @@
  * HotClip MCP Server 入口(stdio):
  *   pnpm mcp（仓库内开发），或按 install.md 从 GitHub Release 安装。
  * 在 Claude Code / Claude Desktop / Cursor / Codex / OpenClaw 注册后,
- * Agent 可直接组合调用 12 个本地视频管线工具(素材全程不出电脑)。
+ * Agent 可直接组合调用 14 个本地视频管线工具(素材全程不出电脑)。
  * 协议逻辑见 protocol.ts,管线实现与桌面端/录播监听共用 core/pipeline.ts。
  *
  * LLM 配置走环境变量:HOTCLIP_LLM_BASE_URL / HOTCLIP_LLM_MODEL /
@@ -15,7 +15,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import { basename, dirname, extname, join, resolve } from "path";
 import { transcribeCached, detectForPipeline, autoClip, analyzeReferenceVideo, renderRecipeSelection } from "../core/pipeline";
-import { resolveClipRecipe } from "../core/episode-recipe-file";
+import { checkRecipeFile, resolveClipRecipe } from "../core/episode-recipe-file";
 import type { ReferenceProfile } from "../core/reference";
 import { loadGlossary } from "../core/glossary-store";
 import { userDataDir, modelsRoot, cacheDir, renderCacheDir, evidenceCacheDir, llmFromEnv } from "../core/appenv";
@@ -180,6 +180,12 @@ const DEFORMATION_HINTS: Record<keyof TransformInputs, string> = {
 
 /** 工具实现:返回给 Agent 的文本。 */
 export async function executeTool(name: string, args: Record<string, unknown>): Promise<string> {
+  if (name === "inspect_recipe" || name === "sanitize_recipe") {
+    const input = args.recipePath ?? args.recipe;
+    if (typeof input !== "string" || !input.trim()) throw new Error("请指定 recipePath 配方文件");
+    const report = await checkRecipeFile(input, name === "sanitize_recipe" && typeof args.outputPath === "string" ? args.outputPath : undefined);
+    return JSON.stringify(name === "inspect_recipe" ? report : report.recipe, null, 2);
+  }
   if (name === "ingest_url") {
     const url = String(args.url);
     const destDir =
@@ -524,17 +530,19 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
     });
     if (args.previewRecipe === true) return JSON.stringify(preview, null, 2);
     const defaultFontsDir = join(process.cwd(), "resources", "fonts");
+    if (args.captionsOnly && (typeof args.clipsPath !== "string" || !args.clipsPath)) throw new Error("仅校字幕需要 clipsPath");
     if (typeof args.clipsPath === "string") {
-      if (!preview || typeof args.subtitlePath !== "string" || !args.subtitlePath || args.referencePath) {
+      if ((!preview && !args.captionsOnly) || typeof args.subtitlePath !== "string" || !args.subtitlePath || args.referencePath) {
         throw new Error("固定选段需同时提供 recipe 与 subtitlePath，无需 referencePath");
       }
       const result = await renderRecipeSelection(videoPath, args.clipsPath, args.subtitlePath, {
-        ...options, autoEnhance: args.autoEnhance === true,
+        ...options, captionsOnly: args.captionsOnly === true, autoEnhance: args.autoEnhance === true,
+        subtitleTime: args.subtitleTime === "source" || args.subtitleTime === "clip" ? args.subtitleTime : undefined,
         denoiseMode: args.denoiseMode === "smart" ? "smart" : args.denoiseMode === "basic" ? "basic" : undefined,
         outDir: typeof args.outDir === "string" && args.outDir.trim() ? args.outDir : undefined,
         fontsDir: existsSync(defaultFontsDir) ? defaultFontsDir : undefined,
       });
-      return JSON.stringify({ ...result, warnings: preview.warnings }, null, 2);
+      return JSON.stringify({ ...result, warnings: preview?.warnings ?? [] }, null, 2);
     }
     const llm = llmFromEnv();
     const ref = await loadReference(args.referencePath);
