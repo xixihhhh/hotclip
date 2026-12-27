@@ -260,3 +260,24 @@ describe("Unified shot-manifest.json exporter", () => {
     expect(parsed.shots[0].id).toBe("shot-1");
   });
 });
+
+it("round-trips full NTSC rate, precise in-points, extensions and dialogue IDs across primary segments", () => {
+  const extensions = { dramake: { version: 2, details: ["opaque", null, 0] } };
+  const fps = 30000 / 1001;
+  const manifest = buildHotClipShotManifest([{
+    id: "cross", sourceUri: "source.mp4", sourceInSec: 10.000123, sourceOutSec: 14,
+    segments: [{ startSec: 10.000123, endSec: 12 }, { startSec: 12, endSec: 14 }],
+    subtitles: [{ startSec: 11.6, endSec: 12.4, text: "One sentence", dialogue_id: "d_001" }],
+  }], { extensions, fps });
+  expect(manifest.fps).toBe(fps);
+  expect(manifest.shots[0].source_in_s).toBe(10.000123);
+  manifest.shots.push({ ...manifest.shots[0], id: "nonvisual", track_id: "a1" });
+  const roundTrip = parseUnifiedShotManifest(JSON.stringify(manifest));
+  expect(roundTrip.fps).toBe(fps);
+  expect(roundTrip.extensions).toEqual(extensions);
+  expect(roundTrip.shots).toHaveLength(2);
+  expect(roundTrip.shots[0].source_in_s).toBe(10.000123);
+  expect(roundTrip.shots.map((shot) => shot.subtitles?.[0].dialogue_id)).toEqual(["d_001", "d_001"]);
+  expect(roundTrip.shots[0].subtitles![0].end_s).toBe(roundTrip.shots[1].subtitles![0].start_s);
+  expect(parseUnifiedShotManifest({ ...manifest, fps: "30000/1001" }).fps).toBe(fps);
+});

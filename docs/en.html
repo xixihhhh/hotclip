@@ -31,7 +31,7 @@
   "name": "HotClip",
   "operatingSystem": "Windows, macOS, Linux",
   "applicationCategory": "MultimediaApplication",
-  "softwareVersion": "0.39.1",
+  "softwareVersion": "0.40.0",
   "inLanguage": ["en", "zh-CN"],
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
   "description": "Free, open-source, local-first AI video clipper: turn long videos, livestream replays, and podcasts into 9:16 shorts with 10-signal highlight detection (including YouTube Most-Replayed heatmaps & live chat), global offline ASR (SenseVoice 158 MiB, Parakeet TDT v3, Whisper Turbo), 12 hardware-accelerated motion caption templates, FCPXML v1.10, offline review.html, and 12-tool zero-clone MCP. No credits or watermark.",
@@ -64,7 +64,7 @@
   "mainEntity": [
     { "@type": "Question", "name": "What is the best free Opus Clip alternative without watermark?", "acceptedAnswer": { "@type": "Answer", "text": "HotClip is a free, open-source (AGPL-3.0) desktop app for Windows, macOS and Linux that covers OpusClip's core job — long video in, viral vertical shorts out — with no credit system, no watermark and no video-length caps, because it runs entirely on your own machine." } },
     { "@type": "Question", "name": "Is there an AI clipper that runs locally without uploading my video?", "acceptedAnswer": { "@type": "Answer", "text": "Yes — HotClip processes everything locally: transcription, highlight detection, cutting and export. Only the highlight-detection step calls a cloud LLM by default (with your own key, transcript text only); point it at a local Ollama model and the entire pipeline is 100% offline." } },
-    { "@type": "Question", "name": "How is HotClip different from OpusClip, Klap or Vizard?", "acceptedAnswer": { "@type": "Answer", "text": "Your footage never leaves your machine. Those SaaS tools require cloud uploads and meter credits per source minute (credits expire monthly; free tiers add watermarks). HotClip is free, local, watermark-free and cap-free, and every AI cut ships with auditable reasoning you can veto." } },
+    { "@type": "Question", "name": "How is HotClip different from OpusClip, Klap or Vizard?", "acceptedAnswer": { "@type": "Answer", "text": "Your footage never leaves your machine. Those SaaS tools require cloud uploads and meter credits per source minute (rollover varies by plan, free tiers add watermarks). HotClip is free, local, watermark-free and cap-free, and every AI cut ships with auditable reasoning you can veto." } },
     { "@type": "Question", "name": "How do I add dynamic word-level captions to a video?", "acceptedAnswer": { "@type": "Answer", "text": "HotClip transcribes locally with word-level timestamps and burns word-by-word highlighted captions into every clip automatically. You can also export SRT files for native platform upload, and enable bilingual captions with full-sentence translation." } },
     { "@type": "Question", "name": "Can it remove filler words and silences for free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Silence jump-cuts remove pauses between sentences and the filler-word pass cuts ums/uhs and stutters — caption timing is remapped automatically, and every edit is logged to clips.json so you can audit what the AI did." } },
     { "@type": "Question", "name": "How does HotClip handle HDR video?", "acceptedAnswer": { "@type": "Answer", "text": "HotClip tone-maps PQ or HLG to tagged SDR BT.709 only when primaries, colour matrix and range are complete and supported; MaxCLL or mastering-display peak metadata constrains highlights when available. Incomplete or unsupported HDR is marked unconverted, while a colour-inspection failure is labelled separately. Both keep SDR-domain adaptive finishing off. SDR and unknown transfers retain their existing path, with no new model, download or upload." } },
@@ -149,7 +149,7 @@
   </div>
   <p class="note">No Python, no Docker, no account — a real desktop app you double-click</p>
   <div class="meta-badges">
-    <span>Latest <b id="gh-version">v0.39.1</b></span>
+    <span>Latest <b id="gh-version">v0.40.0</b></span>
     <span>GitHub <b id="gh-stars">★</b></span>
     <span>Windows · macOS · Linux</span>
   </div>
@@ -404,7 +404,7 @@
     <table id="compare-table">
       <thead><tr><th></th><th>HotClip</th><th>OpusClip / Klap / Vizard</th><th>CapCut smart clipping</th><th>FunClip etc. (open source)</th></tr></thead>
       <tbody>
-        <tr><td>Price</td><td class="win">Free &amp; open source</td><td>$15–29+/mo, credits per source minute, expire monthly</td><td>Core features paywalled</td><td>Free</td></tr>
+        <tr><td>Price</td><td class="win">Free &amp; open source</td><td>$15–29+/mo, credits per source minute, <a href="https://www.opus.pro/pricing">two-month rollover on OpusClip Pro</a></td><td>Core features paywalled</td><td>Free</td></tr>
         <tr><td>Your footage</td><td class="win">Stays local</td><td>Mandatory cloud upload</td><td>Mostly cloud</td><td>Local</td></tr>
         <tr><td>Watermark / caps</td><td class="win">None</td><td>Free tier: watermark, caps, projects expire in 3 days</td><td>Some restricted</td><td>None</td></tr>
         <tr><td>Account</td><td class="win">No sign-up</td><td>Account required, projects deleted on unsubscribe</td><td>Login required</td><td>None</td></tr>
@@ -420,7 +420,7 @@
   <h2>FAQ</h2>
   <details open><summary>What is the best free Opus Clip alternative without watermark?</summary><p>HotClip — free, open source (AGPL-3.0), local, no watermark, no credits, no length caps. Optional cloud LLMs bill your own key; a local Ollama model makes it fully free and offline.</p></details>
   <details><summary>Is there an AI clipper that runs locally without uploading my video?</summary><p>Yes — transcription, captions, cutting and export all run on your machine. Only highlight detection calls a cloud LLM by default (your key, transcript text only); point it at local Ollama for a <b>100% offline pipeline</b>.</p></details>
-  <details><summary>How is it different from OpusClip / Klap / Vizard?</summary><p>Your footage never leaves your machine. Those tools upload to the cloud and meter credits per source minute (expiring monthly; watermarked free tiers). HotClip is free, local, watermark-free — and every cut comes with auditable reasoning.</p></details>
+  <details><summary>How is it different from OpusClip / Klap / Vizard?</summary><p>Your footage never leaves your machine. Those tools upload to the cloud and meter credits per source minute (plan-specific rollover, watermarked free tiers). HotClip is free, local, watermark-free — and every cut comes with auditable reasoning.</p></details>
   <details><summary>How do I add dynamic word-level captions?</summary><p>They're automatic: local word-level transcription drives word-by-word highlighted captions burned into every clip. <b>SRT export</b> and bilingual captions are one toggle away.</p></details>
   <details><summary>Can it remove filler words and silences?</summary><p>Yes — silence jump-cuts plus an um/uh filler pass, with caption timing remapped automatically. Every edit is logged to clips.json so you can audit what the AI did.</p></details>
   <details><summary>How does HotClip handle HDR video?</summary><p>HotClip tone-maps PQ or HLG to <b>tagged SDR BT.709</b> only when primaries, colour matrix and range are complete and supported; available MaxCLL or mastering-display peak metadata constrains highlights. Incomplete or unsupported HDR is marked unconverted, while a colour-inspection failure is labelled separately. Both keep SDR-domain adaptive finishing off; jump cuts, stitched pieces, caption overlays and safe repairs preserve the decision. No new model, download or upload is involved.</p></details>
@@ -451,12 +451,12 @@
     <a href="https://github.com/xixihhhh/hotclip">HotClip GitHub</a>
     <a href="https://github.com/xixihhhh/ai-short-drama-skill">Dramake (Short-Drama)</a>
     <a href="https://github.com/xixihhhh/clipforge">ClipForge (Commerce Video)</a>
-    <a href="https://github.com/xixihhhh/hotclip/releases/latest">Download v0.39.1</a>
+    <a href="https://github.com/xixihhhh/hotclip/releases/latest">Download v0.40.0</a>
     <a href="alternatives/opus-clip.html">vs OpusClip</a>
     <a href="index.html">中文</a>
     <a href="https://github.com/xixihhhh/hotclip/issues">Feedback</a>
   </div>
-  <p>HotClip v0.39.1 · Open source (AGPL-3.0) · For your own content and authorized clips only. Respect each platform's rules.</p>
+  <p>HotClip v0.40.0 · Open source (AGPL-3.0) · For your own content and authorized clips only. Respect each platform's rules.</p>
 </footer>
 
 </div>

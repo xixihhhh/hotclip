@@ -1,6 +1,6 @@
 /**
  * 逐句稿纠错 & 文本删剪(Descript-style text-based cutting):
- * 1. ASR 错字纠错:改完句子文本后,该句词级时间轴按字符视觉宽度占比重建。
+ * 1. ASR 错字纠错:保留未改词的时间与停顿,仅在改动区间内重排。
  * 2. 文本划删(strike-through):按句或按词范围标记 `excluded`,自动汇总合并成
  *    源片绝对时间 `[startSec, endSec]` 剔除区间 `excludedRanges`,交给跳剪/切割
  *    管线做词边界+VAD 守卫的安全硬切。全部纯函数,可完整单测。
@@ -13,7 +13,7 @@ export interface ExcludedRange {
 }
 
 const CJK_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
-const WORD_CHAR_RE = /[\p{L}\p{M}\p{N}'’\-]/u;
+const WORD_CHAR_RE = /[\p{L}\p{M}\p{N}'’-]/u;
 
 /** 把编辑后的句子切成卡拉OK词单元:CJK 单字、latin 词、标点附着前词。 */
 export function tokenizeForWords(text: string): string[] {
@@ -55,7 +55,10 @@ function tokenWeight(token: string): number {
 
 /** 按权重把 [startSec, endSec] 均匀分给各词(首尾对齐,无缝无重叠)。 */
 export function rebuildWords(text: string, startSec: number, endSec: number): TranscriptWord[] {
-  const tokens = tokenizeForWords(text);
+  return distributeTokens(tokenizeForWords(text), startSec, endSec);
+}
+
+function distributeTokens(tokens: string[], startSec: number, endSec: number): TranscriptWord[] {
   const dur = Math.max(0, endSec - startSec);
   if (tokens.length === 0 || dur <= 0) return [];
   const weights = tokens.map(tokenWeight);
@@ -70,18 +73,107 @@ export function rebuildWords(text: string, startSec: number, endSec: number): Tr
   return out;
 }
 
-/**
- * 改一句的文本:替换 text 并重建该句 words,其余句原样。空文本视为
- * 误操作,返回原 transcript 不变。
- */
+/** Anchor on unchanged ASR words, including engines which group several CJK
+ * characters in a single timed word. Never distribute a replacement over the
+ * silence before its first original word or after its last original word. */
+export function alignEdit(words: TranscriptWord[], text: string, start: number, end: number): TranscriptWord[] {
+  const tokens = tokenizeForWords(text);
+  if (!words.length) return distributeTokens(tokens, start, end);
+  const old = words.map((word) => tokenizeForWords(word.text));
+  const matches = (i: number, j: number) =>
+    old[i].length > 0 && old[i].every((token, offset) => token === tokens[j + offset]);
+  const result: TranscriptWord[] = [];
+  let from = 0;
+  let first = 0;
+
+  function replaceUntil(to: number, last: number) {
+    const changed = tokens.slice(first, last);
+    if (!changed.length) return;
+    if (to - from === changed.length) {
+      changed.forEach((token, i) => result.push({ ...words[from + i], text: token, timingSource: "edited" }));
+      return;
+    }
+    const a = from < to ? words[from].startSec : (words[from - 1]?.endSec ?? start);
+    const b = from < to ? words[to - 1].endSec : (words[to]?.startSec ?? end);
+    // An insertion between touching words has no measured speech interval.
+    // Keep it at the shared boundary instead of borrowing either word's time.
+    const next: TranscriptWord[] = b > a ? distributeTokens(changed, a, b)
+      : changed.map((token) => ({ text: token, startSec: a, endSec: a, timingSource: "edited" }));
+    const source = words.slice(from, to);
+    const excluded = source.length > 0 && source.every((w) => w.excluded);
+    const speaker = source.every((w) => w.speaker === source[0].speaker) ? source[0]?.speaker : undefined;
+    for (const word of next) {
+      if (excluded) word.excluded = true;
+      if (speaker !== undefined) word.speaker = speaker;
+      result.push(word);
+    }
+  }
+
+  function anchor(i: number, j: number) {
+    replaceUntil(i, j);
+    result.push(words[i]);
+    from = i + 1;
+    first = j + old[i].length;
+  }
+
+  // Trim common ends before building a bounded longest-common-subsequence table.
+  while (from < old.length && matches(from, first)) anchor(from, first);
+  let to = old.length;
+  let last = tokens.length;
+  while (to > from && last - old[to - 1].length >= first && matches(to - 1, last - old[to - 1].length)) {
+    last -= old[--to].length;
+  }
+  const width = last - first + 1;
+  const size = (to - from + 1) * width;
+  if (size <= 1_000_000) {
+    const scores = new Uint32Array(size);
+    const base = from * width + first;
+    for (let i = to - 1; i >= from; i--) {
+      for (let j = last - 1; j >= first; j--) {
+        const k = i * width + j - base;
+        const n = old[i].length;
+        scores[k] = Math.max(scores[k + width], scores[k + 1],
+          j + n <= last && matches(i, j) ? n + scores[k + width + n] : 0);
+      }
+    }
+    for (let i = from, j = first; i < to && j < last;) {
+      const k = i * width + j - base;
+      const n = old[i].length;
+      if (j + n <= last && matches(i, j) && scores[k] === n + scores[k + width + n]) {
+        anchor(i, j);
+        i++;
+        j += n;
+      } else if (scores[k + width] >= scores[k + 1]) i++;
+      else j++;
+    }
+  } else {
+    // Very long pasted segments: linear-space monotone anchors, no quadratic allocation.
+    const positions = new Map<string, number[]>();
+    for (let j = last - 1; j >= first; j--) {
+      if (!positions.has(tokens[j])) positions.set(tokens[j], []);
+      positions.get(tokens[j])!.push(j);
+    }
+    for (let i = from; i < to; i++) {
+      const slots = positions.get(old[i][0]);
+      while (slots?.length && slots[slots.length - 1] < first) slots.pop();
+      const j = slots?.at(-1);
+      if (j !== undefined && j + old[i].length <= last && matches(i, j)) anchor(i, j);
+    }
+  }
+  replaceUntil(to, last);
+  return result.concat(words.slice(to));
+}
+
+/** Empty edits are ignored. */
 export function editSegmentText(transcript: Transcript, segmentId: number, newText: string): Transcript {
   const text = newText.trim();
-  if (!text || transcript.segments.find((s) => s.id === segmentId)?.text === text) return transcript;
+  const target = transcript.segments.find((s) => s.id === segmentId);
+  if (!target || !text || target.text === text) return transcript;
   return {
     ...transcript,
     segments: transcript.segments.map((seg) =>
       seg.id === segmentId
-        ? { ...seg, text, words: rebuildWords(text, seg.startSec, seg.endSec) }
+        ? { ...seg, text, words: alignEdit(seg.words, text, seg.startSec, seg.endSec) }
         : seg
     ),
   };

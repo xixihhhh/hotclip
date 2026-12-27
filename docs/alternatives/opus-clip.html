@@ -31,7 +31,7 @@
   "@type": "FAQPage",
   "mainEntity": [
     { "@type": "Question", "name": "Is there a free alternative to Opus Clip?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. HotClip is a free, open-source (AGPL-3.0) desktop app for Windows and macOS that turns long videos and livestream replays into vertical shorts with AI highlight detection, 9:16 auto-reframe and word-level captions — with no credit system, no watermark and no uploads, because it runs entirely on your own machine." } },
-    { "@type": "Question", "name": "What is the main difference between HotClip and OpusClip?", "acceptedAnswer": { "@type": "Answer", "text": "OpusClip is a cloud SaaS: you upload your footage and spend credits metered per source-video minute (credits expire monthly, and projects are deleted after you unsubscribe). HotClip processes everything locally on your computer, is free and open source, and attaches auditable reasoning to every AI cut." } },
+    { "@type": "Question", "name": "What is the main difference between HotClip and OpusClip?", "acceptedAnswer": { "@type": "Answer", "text": "OpusClip is a cloud SaaS: you upload your footage and spend credits metered per source-video minute (unused Pro credits can roll over for two months). HotClip processes everything locally on your computer, is free and open source, and attaches auditable reasoning to every AI cut." } },
     { "@type": "Question", "name": "When is OpusClip the better choice?", "acceptedAnswer": { "@type": "Answer", "text": "If you need built-in multi-platform publishing and scheduling, team collaboration, or AI B-roll today, OpusClip's paid tiers offer those now, while HotClip has them on its roadmap. If your priorities are cost, privacy, unlimited length or auditable cuts, HotClip fits better." } }
   ]
 }
@@ -56,7 +56,7 @@
 
   <h2>The problems people actually have with credit-metered clippers</h2>
   <ul>
-    <li><strong>Credits are metered by source minute</strong> — a single 2-hour podcast episode can burn a whole month's quota, regardless of how many clips you keep. Regenerations bill again, and unused credits expire monthly.</li>
+    <li><strong>Credits are metered by source minute</strong>. Processing a two-hour podcast can use 120 credits. <a href="https://www.opus.pro/pricing">OpusClip Pro</a> offers two months of rollover for unused credits.</li>
     <li><strong>Your footage lives in their cloud.</strong> Unreleased material, client work and NDA footage all have to be uploaded; on some plans, projects are deleted days after you unsubscribe.</li>
     <li><strong>Black-box scoring.</strong> When a clip cuts a sentence in half or strips the setup from a punchline, there's no reasoning to inspect and no way to understand why.</li>
     <li><strong>Free tiers watermark exports</strong>, cap video length, and expire projects within days.</li>
@@ -68,7 +68,7 @@
       <thead><tr><th></th><th>HotClip</th><th>OpusClip</th></tr></thead>
       <tbody>
         <tr><td>Price</td><td class="win">Free, open source (AGPL-3.0)</td><td>Free tier (watermark) / $15 Starter / $29 Pro per month</td></tr>
-        <tr><td>Metering</td><td class="win">None — unlimited videos, unlimited length</td><td>Credits per source-video minute; expire monthly; regenerations billed</td></tr>
+        <tr><td>Metering</td><td class="win">None — unlimited videos, unlimited length</td><td>Per source minute, with two-month rollover on Pro</td></tr>
         <tr><td>Where processing happens</td><td class="win">100% on your machine (transcription, highlight detection, cutting)</td><td>Cloud — footage must be uploaded</td></tr>
         <tr><td>Watermark</td><td class="win">Never</td><td>On the free tier</td></tr>
         <tr><td>Cut transparency</td><td class="win">Every clip ships with scores, reasoning and word-accurate cut points; timestamps are reverse-aligned from the transcript, never guessed by the LLM</td><td>Proprietary virality score, limited reasoning</td></tr>

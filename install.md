@@ -1,6 +1,6 @@
 # Installing HotClip (For AI Agents & Developers)
 
-> **Version**: `v0.39.1` · **License**: `AGPL-3.0-only` · **Runtime**: Node.js `>=20` · **100% Local Media Processing**
+> **Version**: `v0.40.0` · **License**: `AGPL-3.0-only` · **Runtime**: Node.js `>=20` · **100% Local Media Processing**
 
 This file is the canonical, machine-readable install guide for coding agents (Claude Code, OpenAI Codex, Cursor, Windsurf, OpenClaw, Antigravity) and automation pipelines.
 
@@ -11,13 +11,13 @@ Install directly from the official GitHub Release tarball (verified available to
 ### Claude Code
 
 ```bash
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz
 ```
 
 ### OpenAI Codex CLI
 
 ```bash
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz
 ```
 
 ### Cursor / Claude Desktop / Generic MCP JSON
@@ -31,7 +31,7 @@ Add to `~/.cursor/mcp.json`, `claude_desktop_config.json`, or `.mcp.json`:
       "command": "npx",
       "args": [
         "-y",
-        "https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz"
+        "https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz"
       ],
       "env": {
         "HOTCLIP_LLM_BASE_URL": "http://localhost:11434/v1",
@@ -46,18 +46,18 @@ Add to `~/.cursor/mcp.json`, `claude_desktop_config.json`, or `.mcp.json`:
 
 ```bash
 # Check version
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz --version
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz --version
 
 # Run local environment diagnostics (Node, FFmpeg/FFprobe, MCP bundle, LLM env)
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz --doctor
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz --doctor
 
 # Print ready-to-paste client JSON config
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz --print-config
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz --print-config
 ```
 
 ## 3. Optional Environment Variables
 
-Only `detect_highlights` and `clip_video` require an OpenAI-compatible LLM endpoint (only transcript text is sent, never raw video). The other 10 MCP tools run completely without any LLM configuration:
+`detect_highlights` and automatic selection in `clip_video` use an OpenAI-compatible endpoint. Preview a recipe with `previewRecipe: true` or pass `recipe`, `clipsPath` and `subtitlePath` to render fixed cuts without model credentials. See the [two-source demo](docs/recipes/README.md) and [review workflow](docs/review.md).
 
 | Variable | Required? | Purpose |
 |---|---|---|
@@ -75,7 +75,7 @@ Only `detect_highlights` and `clip_video` require an OpenAI-compatible LLM endpo
 | Cursor | `.cursor-plugin/plugin.json` & `.cursor-plugin/marketplace.json` |
 | ClawHub / OpenClaw | `.clawhub/manifest.json` |
 | skills.sh | `skills.sh.json` & `skills/hotclip/SKILL.md` |
-| MCP Registry | `packages/hotclip-mcp/server.json` |
+| MCP Registry metadata | `packages/hotclip-mcp/server.json` links to this manual installation guide. The versioned GitHub Release tarball is the supported distribution. |
 
 ## 5. Desktop App & Source Checkout
 

@@ -30,6 +30,7 @@ export type {
 export const SHOT_MANIFEST_SCHEMA_VERSION = "1.0" as const;
 
 export interface McpShotSubtitleInput {
+  dialogue_id?: string;
   startSec: number;
   endSec: number;
   text: string;

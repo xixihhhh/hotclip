@@ -36,6 +36,9 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Lint
+        run: pnpm lint
+
       - name: Verify release & plugin sync
         run: node tools/check-release-sync.mjs
 
@@ -47,3 +50,6 @@ jobs:
 
       - name: Bundle MCP server
         run: pnpm mcp:bundle
+
+      - name: Test bundled MCP over stdio
+        run: node tools/smoke-mcp-bundle.mjs

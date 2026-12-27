@@ -7,10 +7,10 @@
  * 匹配规则:
  * - 拉丁词加词边界守卫(「AI」不动「MAIN」)且忽略大小写;CJK 直接子串匹配
  * - 多条同时命中取最长错词优先;单趟替换,替换结果不会被别的词条二次改写
- * - 被改句的词级时间轴按字宽重建(复用逐句即点即改的管线),卡拉OK不失真
+ * - 沿用单句校字的局部对齐,保留原有词间停顿
  */
 import type { GlossaryEntry, Transcript, TranscriptSegment } from "./api-types";
-import { rebuildWords } from "./edit-transcript";
+import { alignEdit } from "./edit-transcript";
 
 const LATIN_RE = /[A-Za-z0-9]/;
 const CJK_RE = /[一-鿿぀-ヿ가-힯]/;
@@ -64,7 +64,7 @@ export interface GlossaryApplyResult {
 }
 
 /**
- * 对整份转写应用词表:仅重建被改到的句(词级时间轴按字宽重建,保留说话人
+ * 对整份转写应用词表:仅重建被改到的句(改动词局部对齐,保留说话人
  * 标注),其余句保持原引用;一句没改则原样返回同一个 transcript 引用。
  */
 export function applyGlossaryToTranscript(transcript: Transcript, entries: GlossaryEntry[]): GlossaryApplyResult {
@@ -75,8 +75,8 @@ export function applyGlossaryToTranscript(transcript: Transcript, entries: Gloss
     const text = applyGlossaryToText(seg.text, list);
     if (text === seg.text) return seg;
     replaced++;
-    const words = rebuildWords(text, seg.startSec, seg.endSec).map((w) =>
-      seg.speaker !== undefined ? { ...w, speaker: seg.speaker } : w
+    const words = alignEdit(seg.words, text, seg.startSec, seg.endSec).map((w) =>
+      seg.speaker !== undefined && w.speaker === undefined ? { ...w, speaker: seg.speaker } : w
     );
     return { ...seg, text, words, glossaryApplied: true };
   });

@@ -19,6 +19,7 @@ import {
 } from "../shot-manifest-tool";
 
 const noop: ToolExecutor = async () => "ok";
+const toolByName = (name: string) => MCP_TOOLS.find((t) => t.name === name)!;
 
 const EXPECTED_TOOL_NAMES = [
   "ingest_url",
@@ -35,8 +36,8 @@ const EXPECTED_TOOL_NAMES = [
   "export_review_page",
 ];
 
-describe("HotClip MCP protocol v0.39.1", () => {
-  it("initialize reports protocol version, capabilities, and default server version 0.39.1", async () => {
+describe("HotClip MCP protocol v0.40.0", () => {
+  it("initialize reports protocol version, capabilities, and default server version 0.40.0", async () => {
     const res = await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }, noop);
     expect(res).toEqual({
       jsonrpc: "2.0",
@@ -44,10 +45,10 @@ describe("HotClip MCP protocol v0.39.1", () => {
       result: {
         protocolVersion: MCP_PROTOCOL_VERSION,
         capabilities: { tools: {} },
-        serverInfo: { name: "hotclip", version: "0.39.1" },
+        serverInfo: { name: "hotclip", version: "0.40.0" },
       },
     });
-    expect(MCP_SERVER_VERSION).toBe("0.39.1");
+    expect(MCP_SERVER_VERSION).toBe("0.40.0");
   });
 
   it("notifications do not produce a response", async () => {
@@ -108,8 +109,6 @@ describe("HotClip MCP protocol v0.39.1", () => {
 });
 
 describe("validateToolArgs across all 12 tools", () => {
-  const toolByName = (name: string) => MCP_TOOLS.find((t) => t.name === name)!;
-
   it("validates ingest_url", () => {
     const t = toolByName("ingest_url");
     expect(validateToolArgs(t, {})).toContain("url");
@@ -211,6 +210,13 @@ describe("validateToolArgs across all 12 tools", () => {
     ).toBeNull();
   });
 
+  it("accepts a path-free recipe preview and rejects conflicting recipe arguments", () => {
+    const tool = toolByName("clip_video");
+    expect(validateToolArgs(tool, { recipe: "weekly.json", previewRecipe: true })).toBeNull();
+    expect(validateToolArgs(tool, { recipe: "weekly.json" })).toContain("videoPath");
+    expect(validateToolArgs(tool, { recipePath: "old.json", recipe: "new.json", previewRecipe: true })).not.toBeNull();
+  });
+
   it("validates score_deformation", () => {
     const t = toolByName("score_deformation");
     expect(validateToolArgs(t, {})).toBeNull();
@@ -289,6 +295,22 @@ describe("executable MCP tools (pure & local)", () => {
     expect(strong.level).toBe("strong");
   });
 
+  it("reads existing manifests through the distributed tool without promoting referenced audio", async () => {
+    const visual = { id: "v", source_uri: "one.mp4", source_in_s: 0, source_out_s: 1,
+      timeline_in_s: 0, timeline_out_s: 1, subtitles: [{ text: "hello", start_s: 0, end_s: 1, dialogue_id: "q1" }] };
+    const manifest = {
+      schema_version: "1.0", source_tool: "example", fps: 30000 / 1001, extensions: { example: { a: 1 } },
+      tracks: [{ id: "v1", kind: "video" }, { track_id: "a1", type: "audio" }],
+      shots: [visual, { ...visual, id: "audio", source_uri: "voice.wav", track_id: "a1" }],
+    };
+    const tool = toolByName("export_shot_manifest");
+    expect(validateToolArgs(tool, { manifest })).toBeNull();
+    expect(validateToolArgs(tool, { manifest, outputPath: "no.json" })).not.toBeNull();
+    const result = JSON.parse(await executeTool("export_shot_manifest", { manifest }));
+    expect(result).toMatchObject({ shotCount: 1, ignoredShotCount: 1, outputPath: null,
+      manifest: { fps: 30000 / 1001, extensions: manifest.extensions, shots: [visual] } });
+  });
+
   it("export_shot_manifest builds unified schema_version 1.0 manifest and writes to disk", async () => {
     const dir = await mkdtemp(join(tmpdir(), "hotclip-manifest-test-"));
     try {
@@ -297,7 +319,8 @@ describe("executable MCP tools (pure & local)", () => {
         videoPath: "/tmp/podcast.mp4",
         outputPath,
         aspectRatio: "9:16",
-        fps: 30,
+        fps: 30000 / 1001,
+        extensions: { producer: { id: "timeline" } },
         clips: [
           {
             id: "hook-01",
@@ -306,7 +329,7 @@ describe("executable MCP tools (pure & local)", () => {
             score: 94,
             startSec: 12.5,
             endSec: 42.5,
-            subtitles: [{ startSec: 12.5, endSec: 15.0, text: "Nobody talks about latency" }],
+            subtitles: [{ startSec: 12.5, endSec: 15.0, text: "Nobody talks about latency", dialogue_id: "hello" }],
           },
           {
             id: "recap-02",
@@ -327,7 +350,8 @@ describe("executable MCP tools (pure & local)", () => {
       expect(parsed.shotCount).toBe(3); // 1 single-range clip + 2 expanded jump-cut segments
       expect(parsed.manifest.schema_version).toBe(SHOT_MANIFEST_SCHEMA_VERSION);
       expect(parsed.manifest.source_tool).toBe("hotclip");
-      expect(parsed.manifest.fps).toBe(30);
+      expect(parsed.manifest.fps).toBe(30000 / 1001);
+      expect(parsed.manifest.extensions).toEqual({ producer: { id: "timeline" } });
       expect(parsed.manifest.aspect_ratio).toBe("9:16");
       expect(parsed.manifest.tracks).toEqual([
         { id: "v1", kind: "video" },
@@ -346,7 +370,7 @@ describe("executable MCP tools (pure & local)", () => {
         title: "Why local AI wins",
         hook: "Nobody talks about latency",
         score: 94,
-        subtitles: [{ start_s: 0, end_s: 2.5, text: "Nobody talks about latency" }],
+        subtitles: [{ start_s: 0, end_s: 2.5, text: "Nobody talks about latency", dialogue_id: "hello" }],
       });
       expect(parsed.manifest.shots[1]).toMatchObject({
         id: "recap-02_seg_1",

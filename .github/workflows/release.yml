@@ -95,6 +95,9 @@ jobs:
       - name: Bundle standalone MCP server
         run: pnpm mcp:bundle
 
+      - name: Test bundled MCP over stdio
+        run: node tools/smoke-mcp-bundle.mjs
+
       - name: Pack hotclip-mcp tarball
         run: mkdir -p dist-mcp && (cd packages/hotclip-mcp && npm pack --ignore-scripts --pack-destination ../../dist-mcp)
 

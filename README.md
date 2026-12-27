@@ -43,7 +43,7 @@
 
 | Dimension | **HotClip (AGPL-3.0)** | OpusClip / Klap / Vizard (SaaS) | CapCut / Jianying Smart Clipping | Other Open-Source (`autoclip` / `FunClip`) |
 |---|---|---|---|---|
-| **Cost & Limits** | **Free forever** · 0 watermark · 0 credits · unlimited length | $15–29+/mo, credits expire monthly, free watermark | Smart clipping & auto-captions paywalled | Free & open source |
+| **Cost & Limits** | **Free forever** · 0 watermark · 0 credits · unlimited length | $15–29+/mo, [OpusClip Pro rolls unused credits over for two months](https://www.opus.pro/pricing), free tier watermark | Smart clipping & auto-captions paywalled | Free & open source |
 | **Privacy** | **100% local media** (Ollama offline or text-only BYOK) — [Privacy boundary](PRIVACY.md) | Mandatory cloud video upload | Mostly cloud-processed | Local / self-hosted |
 | **Multimodal & Stitching** | **10 signals** (ASR + global live chat + Bilibili/Douyin danmaku import + YouTube heatmap) + **non-contiguous stitching** | Black-box score, mostly continuous | Continuous ranges only | Primarily transcript text |
 | **Pro NLE & Agent Handoff** | **Jianying drafts · FCPXML v1.10 · CMX3600 EDL · offline `review.html` · `shot-manifest.json` v1.0 · 12-tool MCP** | Limited XML on paid plans | Closed ecosystem | MP4 / SRT only |
@@ -63,9 +63,9 @@
 
 > **[Hub](https://xixihhhh.github.io/)** · **HotClip (Clipping)** · **[Dramake (Short-Drama Director)](https://github.com/xixihhhh/ai-short-drama-skill)** · **[ClipForge (Commerce Video Factory)](https://github.com/xixihhhh/clipforge)** — interoperable via canonical `shot-manifest.json` v1.0 (`tracks[].kind`).
 
-## ✨ What's New in v0.39.1
+## ✨ What's New in v0.40.0
 
-Jump cuts now export subtitles on the final timeline. [Release notes](docs/releases/v0.39.1.md)
+Reviewers can verify each cut before saving feedback. Replacing a video leaves previous comments in read-only history. Share an episode style with the next editor using [two reproducible examples](docs/recipes/README.md). [Review guide](docs/review.md) · [Release notes](docs/releases/v0.40.0.md)
 
 ### v0.39.0
 
@@ -160,13 +160,13 @@ Use HotClip's **12-tool local MCP server** directly from Claude Code, Claude Des
 
 ```bash
 # Claude Code — one-line registration (GitHub Release tarball)
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz
 
 # OpenAI Codex CLI
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz
 
 # Or run directly via stdio
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz
 ```
 
 Or add to your MCP client JSON config (`claude_desktop_config.json`, `.mcp.json`, etc.):
@@ -176,7 +176,7 @@ Or add to your MCP client JSON config (`claude_desktop_config.json`, `.mcp.json`
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz"],
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz"],
       "env": {
         "HOTCLIP_LLM_BASE_URL": "http://localhost:11434/v1",
         "HOTCLIP_LLM_MODEL": "qwen3:8b"
@@ -191,11 +191,11 @@ Or add to your MCP client JSON config (`claude_desktop_config.json`, `.mcp.json`
 
 ## How HotClip Compares (And Its 5 Defensible Moats)
 
-Commercial clippers meter **credits per source minute** (a 2-hour podcast burns a month's quota), require **cloud uploads**, and hide selection behind black-box scores. Meanwhile, open-source clippers have evolved quickly — for example, `autoclip` now ships a Tauri desktop app, while `FunClip` offers CLI/Gradio workflows. Here is an honest, side-by-side look at where HotClip stands apart:
+Commercial clippers meter **credits per source minute** (a 2-hour podcast can use 120 credits), require **cloud uploads**, and hide selection behind black-box scores. Meanwhile, open-source clippers have evolved quickly — for example, `autoclip` now ships a Tauri desktop app, while `FunClip` offers CLI/Gradio workflows. Here is an honest, side-by-side look at where HotClip stands apart:
 
 | Capability | **HotClip** | OpusClip / Klap / Vizard (SaaS) | CapCut / Jianying Smart Clipping | Open-Source Clippers (`autoclip` / `FunClip`) |
 |---|---|---|---|---|
-| **Price & Limits** | **Free & open source (AGPL-3.0)** · no credits, no watermark, no length caps | $15–29+/mo, credits per source minute, monthly expiry, free watermark | Core AI clipping & auto-captions paywalled in Pro/VIP | Free & open source |
+| **Price & Limits** | **Free & open source (AGPL-3.0)** · no credits, no watermark, no length caps | $15–29+/mo, credits per source minute, plan-specific rollover, free tier watermark | Core AI clipping & auto-captions paywalled in Pro/VIP | Free & open source |
 | **App Experience** | **Desktop app (Win/macOS/Linux)** + CLI + zero-clone 12-tool MCP | Web SaaS | Desktop / Mobile / Web | `autoclip`: Tauri desktop app; `FunClip`: CLI / Gradio |
 | **Footage Privacy** | **100% local media processing** (optional BYOK or offline Ollama) | Mandatory cloud upload | Mostly cloud-processed | Local / self-hosted |
 | **1. Non-Contiguous Multi-Segment Stitching** | **Yes** — connects setup + payoff minutes apart (contradictions, running gags, pain→demo→price) | Rare / continuous segments mostly | Continuous ranges only | Continuous ranges only |
@@ -223,7 +223,7 @@ Typical local reference measurements on a **1-hour (1080p, 30fps) livestream / p
 |---|---|---|---|---|---|---|
 | **HotClip 100% Offline** (`SenseVoice` int8 + Ollama `qwen3:8b` + VideoToolbox) | Apple Silicon (M2/M3/M4, 16GB+) | ~1.5–2.5 min | ~1–2 min (local) | ~40–90 s (HW encode) | **~4–6 min** | **$0.00 / $0.00** |
 | **HotClip Hybrid BYOK** (`Paraformer` / `FireRedASR2` + cloud LLM API, text only) | Apple Silicon or 8-core x86 CPU | ~2–5 min (CPU) | ~20–45 s (text only) | ~1–3 min (NVENC/QSV/x264) | **~4–9 min** | **~$0.02–$0.08 / ~$0.20–$0.80** |
-| **Cloud SaaS Clippers** (OpusClip / Klap / Vizard) | Cloud queue | Upload + queue (often 10–30+ min) | Cloud black box | Cloud render + download | **~15–40+ min** | **$15–$29+/mo** (60–120+ credits burned; expires monthly) |
+| **Cloud SaaS Clippers** (OpusClip / Klap / Vizard) | Cloud queue | Upload + queue (often 10–30+ min) | Cloud black box | Cloud render + download | **~15–40+ min** | **$15–$29+/mo** (60–120+ credits, rollover depends on plan) |
 
 > **Notes**: Timings vary with codec, bitrate, optional VLM visual scan, Chromium bubble captions, and Smart 48k denoise. Repeat runs on the same recording skip ASR via local transcript cache and reuse bounded local evidence/render caches.
 
@@ -260,7 +260,7 @@ HotClip is part of an open-source, local-first **AI Video Suite** wired together
 - **Podcasters**: Pull directly from **Podcast RSS** or local multi-speaker recordings — **Multi-Cam Podcast Auto-Switching** tracks `S1`/`S2` active speakers into 9:16 or 2-up split-screen, and audio-only episodes render as branded **audiograms**.
 - **Commerce & multi-account teams (authorized clipping)**: Conversion-logic product mode, **120+ banned-word lint**, **Transform Score**, multi-version variants, and per-platform publish packs ready to upload.
 - **Educators, marketers & talking-head creators**: Silence & filler-word removal, inline transcript fixes with a persistent hotword glossary, full SRT export, and **AI Style Cloner** recipes for consistent series branding.
-- **AI coding agents & automation pipelines**: Drop in `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz` and let Claude Code, Codex, or your automation workflow ingest, detect, clone styles, render, export FCPXML / `review.html`, and audit clips locally.
+- **AI coding agents & automation pipelines**: Drop in `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz` and let Claude Code, Codex, or your automation workflow ingest, detect, clone styles, render, export FCPXML / `review.html`, and audit clips locally.
 
 ## Features
 
@@ -292,7 +292,7 @@ The LLM only chooses *which segments* and must quote the transcript; timestamps 
 - **10 multimodal evidence signals**: (1) Word-level ASR transcript, (2) live-chat/danmaku density & weighted interactions (Twitch/YouTube/Kick/Bilibili/Douyin, anti-spam capped), (3) audio loudness peaks, (4) TransNetV2 shot boundaries & lightweight motion peaks, (5) YuNet + FER+ facial-emotion peaks, (6) optional VLM visual scan (default local Ollama `qwen3.5:4b` with bounded recovery), (7) on-screen OCR text evidence, (8) local human review preference memory, (9) real platform CSV/JSON performance feedback memory, and (10) **YouTube Most-Replayed heatmap & chapter boundary hints**.
 - **AI review quality gate**: Strict second-pass blind reviewer scores Hook / Structure / Value / Trend with one-line rationales, a printable opening teaser, and relative-rank normalization (76–99) immune to LLM score drift.
 - **Reusable 64MB multimodal evidence index**: Tier-0 signals, TransNetV2 shots, and VLM outcomes are indexed locally by source fingerprint + capability version and shared across Desktop, CLI, MCP, and Watch Folder (API keys are never written to disk).
-- **AI Style Cloner & Reference-Driven Selection**: Drop in any reference short to extract its pacing, hook timing, caption style, and layout into a portable **`.hotclip.json` Show Recipe** (`--reference` in CLI).
+- **Reference pacing and recipes**. Use `--reference` to analyze a reference video and `--recipe` to load a saved layout and pacing targets. Both can be supplied together.
 - **Review + real-performance feedback loops**: Accepted/rejected candidates steer local preferences immediately; `pnpm cli feedback <metrics.csv>` extracts winning/losing topic, hook, and duration patterns from real platform metrics without uploading account data.
 - **On-device two-stage funnel & bounded requests**: Local small model shortlists before optional cloud LLM reads; bounded timeouts, single transient retry, cancellation, and redacted API keys in error messages.
 - **Genre presets, duration tiers & count ceilings**: Built-in stream genres (`--genre`) plus custom criteria (`--genre-custom`), clip length tiers (`short` 10–30s / `standard` 8–40s / `long` 40–90s / `extended` 60–120s), and 1–12 candidates per run.
@@ -339,8 +339,8 @@ AI rough cut, human final cut — plus everything needed to hand off into profes
 <summary><b>Details</b>: project workspace · undo/redo · Show Recipes · Jianying drafts · EDL · publish packs · Transform Score · A/B center · watch folder</summary>
 
 - **Project workspace & restart recovery**: Manage multiple projects with offline/changed-source relinking, 60-step persisted undo/redo, pro shortcuts (`Space/K`, `J/L`, `I/O`, `[/]`), and waveform word-snapping review.
-- **Portable Show Recipes (`.hotclip.json`)**: Save brand, captions, split/multi-cam layout, music/watermark bindings, and selection rules — or generate them via **AI Style Cloner** — and apply to the next episode in one click. [Sample recipe](docs/recipes/weekly-recap.hotclip.json).
-- **Editable Jianying/CapCut drafts, FCPXML v1.10, CMX3600 EDL & offline `review.html`**: Export per-clip Jianying drafts with editable timed title and caption tracks, **FCPXML v1.10** timelines (transforms, markers, connected caption lanes) and frame-accurate CMX3600 EDLs for DaVinci Resolve / Final Cut Pro / Premiere Pro, or a self-contained phone-frame **`review.html`** for zero-CDN client/agent review.
+- **Portable Show Recipes**. Preview the framing, captions, colors and pacing before importing. Shared recipes carry empty slots for music and logos. [Sample](docs/recipes/weekly-recap.hotclip.json) · [Two-source replay](docs/recipes/README.md)
+- **Editable Jianying/CapCut drafts, FCPXML v1.10, CMX3600 EDL & offline `review.html`**: Export per-clip Jianying drafts with editable timed title and caption tracks, **FCPXML v1.10** timelines (transforms, markers, connected caption lanes) and frame-accurate CMX3600 EDLs for DaVinci Resolve / Final Cut Pro / Premiere Pro, or a [portable review folder](docs/review.md) with relative media and version-checked feedback.
 - **Platform publish packs, topic series & multi-version variants**: Per-platform folders (hard-linked video, aspect-cropped covers, length-trimmed copy), automatic topic-series episode grouping, dual-aspect (9:16 + 16:9), one-click highlights compilation with chapters, and 2–3 genuinely differentiated packaging variants.
 - **Transform Score & distribution evidence**: Live pre-export **Transform Score** (yellow warning under 40) to avoid pixel-repost flags, transcript-timed sensitive-term audio muting, source-range CSV ledger, and optional ±3-minute source evidence archives.
 - **Local A/B experiment center & feedback ledger**: Stable content IDs tie exported variants to imported platform CSV/JSON metrics, comparing same-platform variants published within 72 hours (≥500 views) with honest directional labels.
@@ -357,19 +357,24 @@ pnpm cli transcribe vod.mp4                                                  # l
 pnpm cli highlights vod.mp4 --json                                           # 10-signal AI highlight candidates
 pnpm cli clip vod.mp4 --genre shopping --clip-length extended --max-clips 10 # full managed export
 pnpm cli clip vod.mp4 --reference viral-ref.mp4 --smart-denoise              # reference style + Smart 48k denoise
+pnpm cli clip --recipe docs/recipes/weekly-recap.hotclip.json --preview-recipe
+pnpm cli clip vod.mp4 --recipe docs/recipes/weekly-recap.hotclip.json --max-clips 1
+pnpm cli review vod-hotclip --portable --out weekly-delivery
+pnpm cli review weekly-delivery --feedback returned.json
 pnpm cli feedback bilibili.csv                                               # import real platform metrics
 pnpm cli feedback-report                                                     # inspect learned high/low patterns
 pnpm cli doctor --download                                                   # self-check + pre-fetch local models
 pnpm quality:eval                                                            # local golden-set CER/WER & recall@K
 ```
 
-- **Zero-clone MCP**: `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz` (plus `.agents/plugins`, `.claude-plugin`, and `.clawhub`).
+- **Zero-clone MCP**: `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz` (plus `.agents/plugins`, `.claude-plugin`, and `.clawhub`).
 - **Local vision-model benchmark**: `HOTCLIP_VISION_MODELS=qwen3-vl:4b,qwen3.5:4b pnpm quality:eval:vision` compares local Ollama vision models on identical contact sheets.
 - **Bring your own AI (or none)**: Free local models by default; plug in [Atlas Cloud](https://www.atlascloud.ai), DeepSeek, OpenAI, OpenRouter, Kimi, GLM, SiliconFlow, fal.ai, or local Ollama for a 100% offline run.
 </details>
 
 ## Recent Releases
 
+- **[v0.40.0](docs/releases/v0.40.0.md)** (2026-12-27) Verified offline reviews, portable styles in the desktop app, CLI and MCP, preserved speech pauses and precise timeline interchange.
 - **[v0.39.1](docs/releases/v0.39.1.md)** (2026-12-27) Export source captions at the correct output offsets after trims and jump cuts.
 - **[v0.39.0](docs/releases/v0.39.0.md)** (2026-12-26): Unified single `<video>` + `<canvas>` vertical preview architecture (eliminating duplicate stream/decode overhead on long VODs); automatic **Bilibili URL danmaku sidecar fetch** (Discussion #33, `.danmaku.xml` → standard `.xml`, default on in Desktop & MCP); desktop **draft-first Publish Bridge** (hard-locked `draft: true` for Webhook / `social-auto-upload` / Postiz with connectivity test & one-click draft push); desktop **Creator Profiles** (Settings management + Workbench one-click switch injecting detection prompts & export keyword emphasis); **Homebrew Cask & Scoop** one-line installs, hero preview GIF, **5-language READMEs** (EN/ZH/JA/KO/ES), and weekly production security audit CI (0 Critical / 0 High / 0 prod).
 - **[v0.38.1](docs/releases/v0.38.1.md)** (2026-12-25): Preview media stream backpressure hardening for 4 GB+ VODs (PR #47 by `@LucasLopes1122` + `settled` cancel guard & 0-byte/`HEAD` safety); desktop registration fix for **Parakeet TDT v3** & **Whisper Turbo**; desktop wiring for Zero-Key 60s sample, **FCPXML v1.10** & offline **`review.html`** toggles, YouTube heatmap sidecar auto-discovery, and explicit Bilibili/Douyin danmaku import with offset calibration; security dependency sweep (`vitest@5`, `tar@8`, Dependabot 107 → 2, 0 Critical/High, 0 prod); canonical `shot-manifest.json` v1.0 (`tracks[].kind`), universal agent plugin manifests, 100% Community Health & release-sync CI check.

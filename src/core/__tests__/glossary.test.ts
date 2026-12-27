@@ -134,6 +134,14 @@ describe("applyGlossaryToTranscript", () => {
     expect(out.segments[0].words.every((w) => w.speaker === 1)).toBe(true);
   });
 
+  it("keeps speech pauses when applying a brand correction to the entire transcript", () => {
+    const t = makeTranscript(["New Brand"]);
+    t.segments[0].words = [{ text: "New", startSec: 0, endSec: 0.4 }, { text: "Brand", startSec: 2.8, endSec: 3 }];
+    const out = applyGlossaryToTranscript(t, [{ wrong: "Brand", right: "BrandX" }]).transcript;
+    expect(out.segments[0].words[1]).toMatchObject({ startSec: 2.8, text: "BrandX" });
+    expect(out.segments[0].words[0]).toBe(t.segments[0].words[0]);
+  });
+
   it("countGlossaryHits 统计命中句数", () => {
     const t = makeTranscript(["川普一", "无关", "川普二"]);
     expect(countGlossaryHits(t, entries)).toBe(2);

@@ -43,7 +43,7 @@
 
 | Aspecto | **HotClip (AGPL-3.0)** | OpusClip / Klap / Vizard (SaaS) | CapCut Recorte Inteligente | Otros OSS (`autoclip` / `FunClip`) |
 |---|---|---|---|---|
-| **Precio y límites** | **Gratis para siempre** · 0 marcas de agua · 0 créditos · duración ilimitada | $15–29+/mes, créditos por minuto que caducan, marca de agua gratis | Funciones clave y subtítulos bajo suscripción Pro | Gratis y código abierto |
+| **Precio y límites** | **Gratis para siempre** · 0 marcas de agua · 0 créditos · duración ilimitada | $15–29+/mes, créditos por minuto, [OpusClip Pro permite acumular el saldo durante dos meses](https://www.opus.pro/pricing), marca de agua gratis | Funciones clave y subtítulos bajo suscripción Pro | Gratis y código abierto |
 | **Privacidad** | **Procesamiento 100% local** (Ollama offline o BYOK solo texto) — [Privacidad](PRIVACY.md) | Subida obligatoria a la nube | Procesamiento mayormente en la nube | Local / autoalojado |
 | **Multimodal y montaje** | **10 señales** (ASR + chat en directo/danmaku + mapa de calor Most-Replayed de YouTube) + **unión de segmentos no contiguos** | Puntuación opaca, cortes continuos | Solo rangos continuos | Principalmente texto de transcripción |
 | **Flujo Pro y Agentes** | **Borradores CapCut/Jianying · FCPXML v1.10 · CMX3600 EDL · `review.html` offline · `shot-manifest.json` v1.0 · MCP de 12 herramientas** | XML limitado en planes de pago | Ecosistema cerrado | Solo MP4 / SRT |
@@ -83,10 +83,10 @@ Conecta el **servidor MCP local de 12 herramientas** directamente en Claude Code
 
 ```bash
 # Claude Code
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz
 
 # OpenAI Codex CLI
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz
 ```
 
 - **12 herramientas MCP**: `ingest_url`, `transcribe_video`, `search_evidence`, `detect_highlights`, `clip_video`, `stitch_segments`, `export_jianying`, `export_shot_manifest`, `score_deformation`, `ingest_feedback`, `export_fcpxml`, `export_review_page`.

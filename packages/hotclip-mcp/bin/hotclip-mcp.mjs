@@ -6,7 +6,7 @@ import { homedir } from "os";
 import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
 
-const VERSION = "0.39.1";
+const VERSION = "0.40.0";
 const RELEASE_TARBALL = `https://github.com/xixihhhh/hotclip/releases/download/v${VERSION}/hotclip-mcp-${VERSION}.tgz`;
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const pkgRoot = resolve(__dirname, "..");
@@ -48,7 +48,7 @@ Usage:
 Tools (${TOOLS.length}):
   ${TOOLS.join(", ")}
 
-Environment variables (only required for detect_highlights & clip_video):
+Environment variables for AI highlight selection (recipe previews and fixed cuts work offline)
   HOTCLIP_LLM_BASE_URL        OpenAI-compatible endpoint (e.g. http://localhost:11434/v1)
   HOTCLIP_LLM_MODEL           Model name (e.g. qwen3:8b, gpt-4.1-mini)
   HOTCLIP_LLM_API_KEY         API key (optional for local Ollama)
@@ -141,7 +141,7 @@ function runDoctor() {
     label: "LLM Env (HOTCLIP_LLM_*)",
     detail: llmOk
       ? `${model} @ ${baseUrl} (apiKey: ${hasKey ? "set" : "unset/local"})`
-      : "not set (required only for detect_highlights & clip_video; other 10 tools work without LLM)",
+      : "not set (only AI highlight selection needs a model)",
     fix: llmOk
       ? undefined
       : "Set HOTCLIP_LLM_BASE_URL and HOTCLIP_LLM_MODEL (plus HOTCLIP_LLM_API_KEY for cloud endpoints).",

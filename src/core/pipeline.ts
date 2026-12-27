@@ -1,6 +1,8 @@
 import { QwenLocalEngine } from "./transcribe/qwen-local";
 import { createLocalAsrEngine, isLocalAsrEngineId } from "./transcribe/registry";
-import type { SpeechRunOptions, DetectionOptions, CaptionStyleChoice } from "../shared/api-types";
+import type { RecipeSettings } from "./episode-recipes";
+import { DEFAULT_CAMERA } from "../shared/game-camera";
+import type { SpeechRunOptions, DetectionOptions, BrandStyle } from "../shared/api-types";
 import { parseGenre } from "./genre";
 import { isClipLength, normalizeMaxClips } from "../shared/detection-options";
 /**
@@ -9,7 +11,7 @@ import { isClipLength, normalizeMaxClips } from "../shared/detection-options";
  * 与桌面端"一键全自动"产出保持一致。
  */
 import { join, dirname, basename, extname } from "path";
-import { stat } from "fs/promises";
+import { readFile, stat } from "fs/promises";
 import type { GlossaryEntry, LlmConfig, Transcript, HighlightCandidate } from "../shared/api-types";
 import { applyGlossaryToTranscript } from "../shared/glossary";
 import { importSubtitleFile } from "./subtitle-import";
@@ -25,14 +27,16 @@ import { collectDanmakuSignal } from "./danmaku";
 import { collectVoiceEmotionSignal } from "./voice-emotion";
 import { discoverInfoJsonSidecar } from "./url-import";
 import { youtubeHeatmapPeaks } from "./signals";
-import { exportClips, sanitizeFilename, type ExportedClip } from "./export";
+import { exportClips, sanitizeFilename, type ExportedClip, type ExportRenderOptions } from "./export";
 import { sliceWords } from "./subtitle";
 import { wordsInPieces } from "../shared/pieces";
 import { probeMedia } from "./probe";
 import { planColorRender } from "./color";
 import type { AnalysisVideoOptions } from "./analysis-video";
 
-export interface AutoClipConfig extends DetectionOptions {
+export interface AutoClipConfig extends DetectionOptions, RecipeSettings {
+  brand?: BrandStyle;
+  bgmPath?: string;
   modelsRoot: string;
   cacheDir: string;
   /** Explicit UTF-8 SRT/WebVTT transcript for this source; bypasses ASR/cache. */
@@ -49,10 +53,7 @@ export interface AutoClipConfig extends DetectionOptions {
   fontsDir?: string;
   /** 热词词表(转写后自动应用;字幕/找爆点/文案全用修正后文本)。 */
   glossary?: GlossaryEntry[];
-  vertical?: boolean;
   captions?: boolean;
-  /** Optional explicit caption style (libass or any of the 12 web caption templates). */
-  captionStyle?: CaptionStyleChoice;
   /** Opt-in local signalstats-based picture correction; neutral footage is untouched. */
   autoEnhance?: boolean;
   /** Optional audio cleanup for unattended/headless exports; omitted means unchanged/off. */
@@ -141,7 +142,7 @@ export async function analyzeReferenceVideo(
 export async function detectForPipeline(
   videoPath: string,
   transcript: Transcript,
-  cfg: Pick<AutoClipConfig, "modelsRoot" | "evidenceCacheDir" | "llm" | "maxClips" | "clipLength" | "genre" | "reference" | "reviewMemory" | "performanceMemory" | "creatorProfile" | "signal">
+  cfg: Pick<AutoClipConfig, "modelsRoot" | "evidenceCacheDir" | "llm" | "maxClips" | "clipLength" | "genre" | "episode" | "reference" | "reviewMemory" | "performanceMemory" | "creatorProfile" | "signal">
 ): Promise<HighlightCandidate[]> {
   const selection = validateDetectionOptions(cfg);
   if (transcript.segments.length === 0) throw new Error("转写结果为空(可能是无人声素材)");
@@ -209,7 +210,7 @@ export async function detectForPipeline(
   const outcome = await detectHighlights(
     transcript, cfg.llm, cfg.signal, merged,
     undefined, selection.clipLength, undefined, cfg.reference, cfg.reviewMemory,
-    selection.genre, undefined, cfg.performanceMemory, cfg.maxClips, cfg.creatorProfile
+    selection.genre, cfg.episode ? { episode: cfg.episode } : undefined, cfg.performanceMemory, cfg.maxClips, cfg.creatorProfile
   );
   return outcome.candidates.slice(0, selection.maxClips);
 }
@@ -231,6 +232,57 @@ export function validateDetectionOptions(value: unknown = {}): DetectionOptions 
   };
 }
 
+type ClipRenderConfig = RecipeSettings & Pick<AutoClipConfig, "bgmPath" | "brand" | "captions" |
+  "fontsDir" | "autoEnhance" | "denoiseMode" | "signal" | "outDir">;
+
+function headlessRenderOptions(cfg: ClipRenderConfig): ExportRenderOptions {
+  const vertical = cfg.vertical !== false;
+  return {
+    vertical,
+    captionStyle: cfg.captions === false || cfg.captionStyle === "none" ? undefined : cfg.captionStyle ?? "keyword",
+    jumpCut: cfg.jumpCut ?? true,
+    cleanFillers: cfg.cleanFillers ?? true,
+    titleCard: cfg.titleCard ?? true,
+    keepBreath: cfg.keepBreath,
+    cutRetakes: cfg.cutRetakes,
+    templateJitter: cfg.templateJitter,
+    speakerLabels: cfg.speakerLabels,
+    openingHook: cfg.openingHook,
+    autoZoom: cfg.autoZoom,
+    trimUi: cfg.trimUi,
+    gameCamera: vertical && cfg.gameCameraEnabled ? cfg.cameraRegion ?? DEFAULT_CAMERA : undefined,
+    brand: cfg.brand,
+    bgmPath: cfg.bgmPath || undefined,
+    normalizeLoudness: true,
+    autoEnhance: Boolean(cfg.autoEnhance),
+    denoise: Boolean(cfg.denoiseMode),
+    denoiseMode: cfg.denoiseMode,
+    fontsDir: cfg.fontsDir,
+  };
+}
+
+/** Replay manually chosen ranges with a reviewed subtitle track. No model,
+ * reference analysis or automatic shot snapping is needed in this mode. */
+export async function renderRecipeSelection(videoPath: string, clipsPath: string, subtitlePath: string, cfg: ClipRenderConfig) {
+  const file = await stat(clipsPath);
+  if (!file.isFile() || file.size > 1024 * 1024) throw new Error("请使用不超过 1 MB 的选段清单");
+  const selection = JSON.parse(await readFile(clipsPath, "utf8"));
+  if (!Array.isArray(selection) || !selection.length) throw new Error("请提供已确认起止秒数的选段列表");
+  const transcript = await importSubtitleFile(videoPath, subtitlePath, cfg.signal);
+  const options = headlessRenderOptions(cfg);
+  const clips = selection.slice(0, normalizeMaxClips(cfg.maxClips)).map((row, i) => {
+    const { startSec, endSec, title } = row ?? {};
+    if (!Number.isFinite(startSec) || !Number.isFinite(endSec) || startSec < 0 || endSec <= startSec ||
+        endSec > transcript.durationSec || row.pieces || row.segments) throw new Error("请检查第 " + (i + 1) + " 条的起止秒数");
+    return { id: i + 1, startSec, endSec, manualBounds: true,
+      title: typeof title === "string" && title.trim() ? title.trim().slice(0, 100) : "Clip " + (i + 1),
+      words: options.captionStyle ? sliceWords(transcript, startSec, endSec) : undefined };
+  });
+  const outDir = cfg.outDir ?? join(dirname(videoPath), sanitizeFilename(basename(videoPath, extname(videoPath)), "video") + "-hotclip");
+  const exported = await exportClips(videoPath, clips, outDir, { ...options, subtitleFile: true }, undefined, cfg.signal);
+  return { outDir, clips: exported.map((clip) => ({ path: clip.path, durationSec: clip.durationSec, qa: clip.qa ?? null })) };
+}
+
 /** 全托管一条龙:转写 → 找爆点 → 导出推荐条(竖屏/字幕/跳剪/响度默认全开)。 */
 export async function autoClip(videoPath: string, cfg: AutoClipConfig): Promise<AutoClipResult> {
   const selection = validateDetectionOptions(cfg);
@@ -248,13 +300,7 @@ export async function autoClip(videoPath: string, cfg: AutoClipConfig): Promise<
     cfg.outDir ?? join(dirname(videoPath), `${sanitizeFilename(basename(videoPath, extname(videoPath)), "video")}-hotclip`);
   if (publishable.length === 0) return { outDir, transcript, candidates, exported: [] };
   cfg.onStage?.("exporting");
-  const vertical = cfg.vertical !== false;
-  const captions = cfg.captionStyle === "none" ? false : cfg.captions !== false;
-  const effectiveCaptionStyle = !captions
-    ? undefined
-    : cfg.captionStyle && cfg.captionStyle !== "none"
-      ? cfg.captionStyle
-      : "keyword";
+  const render = headlessRenderOptions(cfg);
   const exported = await exportClips(
     videoPath,
     publishable.map((c) => ({
@@ -264,7 +310,7 @@ export async function autoClip(videoPath: string, cfg: AutoClipConfig): Promise<
       endSec: c.endSec,
       // 多片段拼接:段清单带下去,词表只取真正剪进去的那几段
       pieces: c.pieces && c.pieces.length > 1 ? c.pieces : undefined,
-      words: captions
+      words: render.captionStyle
         ? c.pieces && c.pieces.length > 1
           ? wordsInPieces(sliceWords(transcript, c.startSec, c.endSec), c.pieces)
           : sliceWords(transcript, c.startSec, c.endSec)
@@ -277,24 +323,16 @@ export async function autoClip(videoPath: string, cfg: AutoClipConfig): Promise<
         text: c.text,
         recommended: c.recommended,
         reviewNote: c.reviewNote,
+        teaser: c.teaser,
         visualEvidence: c.visualEvidence,
       },
     })),
     outDir,
     {
-      vertical,
-      captionStyle: effectiveCaptionStyle,
-      jumpCut: true,
-      cleanFillers: true,
-      titleCard: true,
-      normalizeLoudness: true,
-      autoEnhance: Boolean(cfg.autoEnhance),
-      denoise: Boolean(cfg.denoiseMode),
-      denoiseMode: cfg.denoiseMode,
-      faceTrack: vertical,
+      ...render,
+      faceTrack: render.vertical,
       snapToShots: true,
       modelsRoot: cfg.modelsRoot,
-      fontsDir: cfg.fontsDir,
       renderCacheDir: cfg.renderCacheDir,
       evidenceCacheDir: cfg.evidenceCacheDir,
       genreId: selection.genre?.id,

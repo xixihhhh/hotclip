@@ -18,7 +18,7 @@ import { SAFE_ZONE_PLATFORMS } from "../shared/safe-zones";
 export const MCP_PROTOCOL_VERSION = "2024-11-05";
 
 /** HotClip MCP Server 版本号。 */
-export const MCP_SERVER_VERSION = "0.39.1";
+export const MCP_SERVER_VERSION = "0.40.0";
 
 export interface JsonRpcMessage {
   jsonrpc?: string;
@@ -170,12 +170,20 @@ export const MCP_TOOLS: McpToolDef[] = [
   {
     name: "clip_video",
     description:
-      "End-to-end local clipping pipeline: transcribes a long video/podcast/VOD, detects AI highlights, reframes to 9:16 vertical with burned-in captions, runs render-QA and self-repair, and exports ready-to-publish MP4s + covers + clips.json. Requires HOTCLIP_LLM_* env vars.",
+      "End-to-end local clipping pipeline: transcribes a long video/podcast/VOD, detects AI highlights, reframes to 9:16 vertical with burned-in captions, runs render-QA and self-repair, and exports MP4s + covers + clips.json. AI selection requires HOTCLIP_LLM_* env vars. Recipe previews and fixed cuts need no LLM.",
     inputSchema: {
       type: "object",
       properties: {
         videoPath: { type: "string", description: "Absolute path to the local video or audio file." },
         ...asrProperties,
+        recipe: { type: "string", description: "Path to a local .hotclip.json recipe. Explicit options override its settings." },
+        recipePath: { type: "string", description: "Alias for recipe." },
+        clipsPath: { type: "string", description: "Use a local JSON array of reviewed {startSec, endSec, title} ranges with recipe + subtitlePath. Skips AI selection." },
+        previewRecipe: { type: "boolean", description: "Preview effective fields and missing bindings without processing the source or calling a model." },
+        musicPath: { type: "string", description: "Local audio bound explicitly for this recipe." },
+        logoPath: { type: "string", description: "Local PNG, JPEG or WebP logo for this recipe." },
+        titleCard: { type: "boolean", description: "Override the recipe title card." },
+        jumpCut: { type: "boolean", description: "Override the recipe's silence cutting preference." },
         maxClips: { type: "number", minimum: 1, maximum: 12, description: "Maximum number of clips to export (1-12, default: 6)." },
         ...selectionProperties,
         vertical: { type: "boolean", description: "Reframe output to 9:16 vertical 1080x1920 (default: true)." },
@@ -202,7 +210,7 @@ export const MCP_TOOLS: McpToolDef[] = [
             "Optional local path to a viral reference clip whose pacing profile guides candidate selection.",
         },
       },
-      required: ["videoPath"],
+      required: [],
     },
   },
   {
@@ -286,6 +294,7 @@ export const MCP_TOOLS: McpToolDef[] = [
     inputSchema: {
       type: "object",
       properties: {
+        manifest: { type: "object", description: "Read-only alternative to videoPath + clips. Supply an existing v1.0 manifest to inspect primary visuals, retaining dialogue IDs, extensions and frame rate." },
         videoPath: { type: "string", description: "Absolute path to the source media file." },
         clips: {
           type: "array",
@@ -312,6 +321,7 @@ export const MCP_TOOLS: McpToolDef[] = [
                     startSec: { type: "number", minimum: 0 },
                     endSec: { type: "number", minimum: 0 },
                     text: { type: "string" },
+                    dialogue_id: { type: "string", description: "Stable logical cue ID retained across cut boundaries." },
                     speaker: { type: "string" },
                   },
                   required: ["startSec", "endSec", "text"],
@@ -330,9 +340,10 @@ export const MCP_TOOLS: McpToolDef[] = [
           enum: ["9:16", "16:9", "1:1", "4:5"],
           description: "Default aspect ratio for shots in the manifest (default: '9:16').",
         },
+        extensions: { type: "object", description: "Producer-specific fields preserved on the top-level manifest." },
         fps: { type: "number", minimum: 1, description: "Optional source/target frame rate." },
       },
-      required: ["videoPath", "clips"],
+      required: [],
     },
   },
   {
@@ -471,6 +482,8 @@ export const MCP_TOOLS: McpToolDef[] = [
     inputSchema: {
       type: "object",
       properties: {
+        portable: { type: "boolean", description: "From clipsDir, create a new share-only directory with verified relative media. outputPath is a new directory in this mode." },
+        feedbackPath: { type: "string", description: "Verify a returned JSON against the existing delivery in clipsDir and its actual media. Read only." },
         clipsDir: {
           type: "string",
           description: "Absolute path to a HotClip export directory containing clips.json (or direct path to clips.json).",
@@ -579,6 +592,19 @@ export function validateToolArgs(tool: McpToolDef, args: Record<string, unknown>
     if (!spec || value === undefined) continue;
     const err = validateValue(key, value, spec);
     if (err) return err;
+  }
+  if (tool.name === "clip_video") {
+    if (!args.previewRecipe && (typeof args.videoPath !== "string" || !args.videoPath.trim())) return "缺少必填参数 videoPath";
+    if (args.recipe !== undefined && args.recipePath !== undefined) return "请只指定一个配方路径";
+    if (args.previewRecipe && !args.recipe && !args.recipePath) return "请选择 recipe 配方文件";
+  }
+  if (tool.name === "export_shot_manifest") {
+    if (args.manifest === undefined) {
+      if (typeof args.videoPath !== "string" || !args.videoPath.trim()) return "缺少必填参数 videoPath";
+      if (!Array.isArray(args.clips) || !args.clips.length) return "缺少必填参数 clips";
+    } else if (args.outputPath !== undefined || args.clips !== undefined || args.videoPath !== undefined) {
+      return "回读清单时只需提供 manifest";
+    }
   }
   if (tool.name === "ingest_feedback") {
     const hasFile = typeof args.filePath === "string" && args.filePath.trim().length > 0;

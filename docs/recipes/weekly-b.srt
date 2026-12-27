@@ -1,0 +1,23 @@
+1
+00:00:02,000 --> 00:00:07,000
+The sun is rising.
+
+2
+00:00:07,000 --> 00:00:12,000
+Watch the orange bands.
+
+3
+00:00:12,000 --> 00:00:17,000
+The glow grows stronger.
+
+4
+00:00:17,000 --> 00:00:22,000
+Look at the middle of the screen.
+
+5
+00:00:22,000 --> 00:00:27,000
+The light returns.
+
+6
+00:00:27,000 --> 00:00:32,000
+See you next week.

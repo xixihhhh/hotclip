@@ -43,7 +43,7 @@
 
 | 항목 | **HotClip (AGPL-3.0)** | OpusClip / Klap / Vizard (SaaS) | CapCut 스마트 클리핑 | 기타 오픈소스 (`autoclip` / `FunClip`) |
 |---|---|---|---|---|
-| **비용 및 제한** | **영구 무료** · 워터마크 0 · 크레딧 0 · 길이 무제한 | 월 $15–29+, 분당 크레딧 차감·매월 소멸, 무료판 워터마크 | 핵심 AI 클리핑·자동 자막 유료 구독 | 무료 오픈소스 |
+| **비용 및 제한** | **영구 무료** · 워터마크 0 · 크레딧 0 · 길이 무제한 | 월 $15–29+, 분당 크레딧 차감·[OpusClip Pro 미사용분 2개월 이월](https://www.opus.pro/pricing), 무료판 워터마크 | 핵심 AI 클리핑·자동 자막 유료 구독 | 무료 오픈소스 |
 | **프라이버시** | **영상 100% 로컬 처리** (Ollama 완전 오프라인 또는 텍스트 전용 BYOK) — [상세](PRIVACY.md) | 클라우드 영상 업로드 필수 | 클라우드 처리 중심 | 로컬 / 셀프호스팅 |
 | **멀티모달 & 이어붙이기** | **10개 신호** (ASR + 라이브 채팅/탄막 + YouTube 최다 리플레이 히트맵 등) + **비연속 멀티 세그먼트 이어붙이기** | 블랙박스 점수, 연속 구간 위주 | 연속 구간만 지원 | 주로 자막 텍스트 의존 |
 | **전문 편집 & Agent 연계** | **CapCut/Jianying 초안 · FCPXML v1.10 · CMX3600 EDL · 오프라인 `review.html` · `shot-manifest.json` v1.0 · 12도구 MCP** | 유료 플랜 일부 XML 지원 | 폐쇄형 생태계 | MP4 / SRT만 출력 |
@@ -83,10 +83,10 @@ scoop bucket add xixihhhh https://github.com/xixihhhh/scoop-bucket && scoop inst
 
 ```bash
 # Claude Code
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz
 
 # OpenAI Codex CLI
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz
 ```
 
 - **12개 MCP 도구**: `ingest_url`, `transcribe_video`, `search_evidence`, `detect_highlights`, `clip_video`, `stitch_segments`, `export_jianying`, `export_shot_manifest`, `score_deformation`, `ingest_feedback`, `export_fcpxml`, `export_review_page`

@@ -90,6 +90,22 @@ describe("selection controls reach actual detection and export", () => {
     expect(vi.mocked(exportClips).mock.calls[0][3]?.genreId).toBeUndefined();
   });
 
+  it("carries recipe structure into nomination and the selected layout into rendering", async () => {
+    const short = { ...transcript, segments: transcript.segments.map((s) => ({ ...s, endSec: s.startSec + 20 })) };
+    vi.mocked(importSubtitleFile).mockResolvedValue(short);
+    await autoClip("/source.mp4", {
+      ...config, episode: { opening: 5, body: 20, ending: 5 }, maxClips: 2, titleCard: false,
+      jumpCut: false, captionStyle: "minimal", vertical: false, brand: { highlightColor: "#22C55E" },
+      bgmPath: "/new/bound.mp3",
+    });
+    expect(requests[0].messages[0].content).toContain("开场约 5 秒、主体约 20 秒、收尾约 5 秒");
+    expect(vi.mocked(exportClips).mock.calls[0][1]).toHaveLength(2);
+    expect(vi.mocked(exportClips).mock.calls[0][3]).toMatchObject({
+      titleCard: false, jumpCut: false, captionStyle: "minimal", vertical: false,
+      brand: { highlightColor: "#22C55E" }, bgmPath: "/new/bound.mp3",
+    });
+  });
+
   it("activates the reaction channel for a game stream with a dense transcript", async () => {
     vi.mocked(collectSignalsEvidence).mockResolvedValueOnce({ loudPeaks: [{ startSec: 35, endSec: 40 }], cutDense: [], danmakuPeaks: [{ startSec: 35, endSec: 40 }] });
     await detectForPipeline("/source.mp4", transcript, { ...config, genre: { id: "game" }, clipLength: "extended", maxClips: 10 });

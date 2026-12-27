@@ -14,7 +14,8 @@ import { existsSync } from "fs";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import { basename, dirname, extname, join, resolve } from "path";
-import { transcribeCached, detectForPipeline, autoClip, analyzeReferenceVideo } from "../core/pipeline";
+import { transcribeCached, detectForPipeline, autoClip, analyzeReferenceVideo, renderRecipeSelection } from "../core/pipeline";
+import { resolveClipRecipe } from "../core/episode-recipe-file";
 import type { ReferenceProfile } from "../core/reference";
 import { loadGlossary } from "../core/glossary-store";
 import { userDataDir, modelsRoot, cacheDir, renderCacheDir, evidenceCacheDir, llmFromEnv } from "../core/appenv";
@@ -37,6 +38,8 @@ import { writeFcpxml, type FcpxmlClipInput, type FcpxmlCaptionCue, type FcpxmlMa
 import {
   buildReviewPageHtml,
   loadReviewPageInputFromDir,
+  verifyReviewFeedback,
+  writePortableReview,
   writeReviewPage,
   type ReviewPageClip,
   type ReviewPageInput,
@@ -58,6 +61,7 @@ import {
   buildHotClipShotManifest,
   writeHotClipShotManifest,
   normalizeMcpShotClips,
+  parseUnifiedShotManifest,
   type McpShotClipInput,
 } from "./shot-manifest-tool";
 import { handleMcpMessage, MCP_SERVER_VERSION, MCP_TOOLS, type JsonRpcMessage } from "./protocol";
@@ -292,10 +296,18 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
     let defaultOutPath: string | null = null;
     if (typeof args.clipsDir === "string" && args.clipsDir.trim()) {
       const target = resolve(args.clipsDir.trim());
+      if (typeof args.feedbackPath === "string" && args.feedbackPath.trim()) {
+        return JSON.stringify(await verifyReviewFeedback(target, resolve(args.feedbackPath)), null, 2);
+      }
       reviewInput = await loadReviewPageInputFromDir(target, { defaultPlatform, projectTitle });
+      if (args.portable === true) {
+        return JSON.stringify(await writePortableReview(reviewInput,
+          typeof args.outputPath === "string" && args.outputPath.trim() ? args.outputPath : undefined), null, 2);
+      }
       const baseDir = target.toLowerCase().endsWith(".json") ? dirname(target) : target;
       defaultOutPath = join(baseDir, "review.html");
     } else {
+      if (args.portable || args.feedbackPath) throw new Error("请指定审片目录 clipsDir");
       const rawClips = Array.isArray(args.clips) ? args.clips : [];
       const clips: ReviewPageClip[] = rawClips.map((raw, idx) => {
         const obj = raw as Record<string, unknown>;
@@ -496,27 +508,48 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
   }
 
   if (name === "clip_video") {
+    const { options, preview } = await resolveClipRecipe({
+      recipePath: typeof args.recipe === "string" ? args.recipe : typeof args.recipePath === "string" ? args.recipePath : undefined,
+      musicPath: typeof args.musicPath === "string" ? args.musicPath : undefined,
+      logoPath: typeof args.logoPath === "string" ? args.logoPath : undefined,
+      previewRecipe: args.previewRecipe === true,
+    }, {
+      vertical: typeof args.vertical === "boolean" ? args.vertical : undefined,
+      maxClips: clampClips(args.maxClips),
+      clipLength: isClipLength(args.clipLength) ? args.clipLength : undefined,
+      captionStyle: args.captions === false ? "none"
+        : typeof args.captionStyle === "string" && isCaptionStyleChoice(args.captionStyle) ? args.captionStyle : undefined,
+      titleCard: typeof args.titleCard === "boolean" ? args.titleCard : undefined,
+      jumpCut: typeof args.jumpCut === "boolean" ? args.jumpCut : undefined,
+    });
+    if (args.previewRecipe === true) return JSON.stringify(preview, null, 2);
+    const defaultFontsDir = join(process.cwd(), "resources", "fonts");
+    if (typeof args.clipsPath === "string") {
+      if (!preview || typeof args.subtitlePath !== "string" || !args.subtitlePath || args.referencePath) {
+        throw new Error("固定选段需同时提供 recipe 与 subtitlePath，无需 referencePath");
+      }
+      const result = await renderRecipeSelection(videoPath, args.clipsPath, args.subtitlePath, {
+        ...options, autoEnhance: args.autoEnhance === true,
+        denoiseMode: args.denoiseMode === "smart" ? "smart" : args.denoiseMode === "basic" ? "basic" : undefined,
+        outDir: typeof args.outDir === "string" && args.outDir.trim() ? args.outDir : undefined,
+        fontsDir: existsSync(defaultFontsDir) ? defaultFontsDir : undefined,
+      });
+      return JSON.stringify({ ...result, warnings: preview.warnings }, null, 2);
+    }
     const llm = llmFromEnv();
     const ref = await loadReference(args.referencePath);
-    const defaultFontsDir = join(process.cwd(), "resources", "fonts");
     const outcome = await autoClip(videoPath, {
       modelsRoot: modelsRoot(),
       cacheDir: cacheDir(),
       renderCacheDir: renderCacheDir(),
       evidenceCacheDir: evidenceCacheDir(),
       llm,
-      maxClips: clampClips(args.maxClips),
+      ...options,
       genre: parseGenre(
         typeof args.genre === "string" ? args.genre : undefined,
         typeof args.genreCustom === "string" ? args.genreCustom : undefined
       ),
-      clipLength: isClipLength(args.clipLength) ? args.clipLength : undefined,
-      vertical: args.vertical !== false,
       captions: args.captions !== false,
-      captionStyle:
-        typeof args.captionStyle === "string" && isCaptionStyleChoice(args.captionStyle)
-          ? args.captionStyle
-          : undefined,
       autoEnhance: args.autoEnhance === true,
       denoiseMode: args.denoiseMode === "smart" ? "smart" : args.denoiseMode === "basic" ? "basic" : undefined,
       subtitlePath: typeof args.subtitlePath === "string" ? args.subtitlePath : undefined,
@@ -532,8 +565,9 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
       reviewMemory: await loadReviewMemory(userDataDir()),
       performanceMemory: await loadPerformanceMemory(userDataDir()),
     });
+    const warnings = (preview?.warnings ?? []).map((line) => line + "\n").join("");
     if (outcome.exported.length === 0) {
-      return `${ref.note}AI 复评后没有建议发布的切片(候选都被判定为弱钩子)。可用 detect_highlights 查看全部候选与复评意见。`;
+      return `${warnings}${ref.note}AI 复评后没有建议发布的切片(候选都被判定为弱钩子)。可用 detect_highlights 查看全部候选与复评意见。`;
     }
     const list = outcome.exported
       .map((r) => {
@@ -558,7 +592,7 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
       warned > 0
         ? `出片质检:${warned} 条有告警(详见条目与 clips.json 的 qa 字段)`
         : "出片质检:全部通过(黑屏/长静音/响度/时长/切点/违禁词复核)";
-    return `${ref.note}已导出 ${outcome.exported.length} 条切片到 ${outcome.outDir}\n${list}\n${qaLine}\n附带 clips.json(标题/评分/时间码/回执/质检)与每条封面 JPG。`;
+    return `${warnings}${ref.note}已导出 ${outcome.exported.length} 条切片到 ${outcome.outDir}\n${list}\n${qaLine}\n附带 clips.json(标题/评分/时间码/回执/质检)与每条封面 JPG。`;
   }
 
   if (name === "stitch_segments") {
@@ -688,9 +722,23 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
   }
 
   if (name === "export_shot_manifest") {
+    if (args.manifest !== undefined) {
+      // Read-only normalization. Never overwrite a producer's richer source
+      // document with a projection of just its primary visuals.
+      if (args.outputPath !== undefined || args.clips !== undefined || args.videoPath !== undefined) {
+        throw new Error("回读清单时只需提供 manifest，无需指定输出路径或重新选段");
+      }
+      const raw = args.manifest as Record<string, unknown>;
+      if (!raw || raw.schema_version !== "1.0" || typeof raw.source_tool !== "string" ||
+          !raw.source_tool.trim() || !Array.isArray(raw.shots)) throw new Error("请提供包含来源和镜头列表的 1.0 清单");
+      const manifest = parseUnifiedShotManifest(raw);
+      return JSON.stringify({ outputPath: null, shotCount: manifest.shots.length,
+        ignoredShotCount: raw.shots.length - manifest.shots.length, manifest }, null, 2);
+    }
     const rawClips = (Array.isArray(args.clips) ? args.clips : []) as McpShotClipInput[];
     const clips = normalizeMcpShotClips(videoPath, rawClips);
     const opts = {
+      extensions: args.extensions as Record<string, unknown> | undefined,
       aspectRatio: typeof args.aspectRatio === "string" ? args.aspectRatio : undefined,
       fps: typeof args.fps === "number" ? args.fps : undefined,
     };

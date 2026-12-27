@@ -43,7 +43,7 @@
 
 | 項目 | **HotClip（AGPL-3.0）** | OpusClip / Klap / Vizard（SaaS） | CapCut スマート切り抜き | 他の OSS（`autoclip` / `FunClip`） |
 |---|---|---|---|---|
-| **料金と制限** | **永久無料** · 透かし 0 · クレジット 0 · 尺無制限 | 月額 $15–29+、分数課金・月末失効、無料版に透かし | 主要 AI 切り抜き・自動字幕は有料プラン | 無料オープンソース |
+| **料金と制限** | **永久無料** · 透かし 0 · クレジット 0 · 尺無制限 | 月額 $15–29+、分数課金・[OpusClip Proは未使用分を2か月繰り越し](https://www.opus.pro/pricing)、無料版に透かし | 主要 AI 切り抜き・自動字幕は有料プラン | 無料オープンソース |
 | **プライバシー** | **動画は 100% ローカル処理**（Ollama 完全オフラインまたはテキストのみ BYOK）— [詳細](PRIVACY.md) | クラウドへの動画アップロード必須 | クラウド処理が中心 | ローカル / セルフホスト |
 | **マルチモーダル & 結合** | **10 系統シグナル**（ASR + ライブチャット/弾幕 + YouTube 最もリプレイされた部分など）+ **非連続マルチセグメント結合** | ブラックボックス評価・連続区間中心 | 連続区間のみ | 主に文字起こしテキスト |
 | **プロ編集 & Agent 連携** | **CapCut/剪映ドラフト · FCPXML v1.10 · CMX3600 EDL · オフライン `review.html` · `shot-manifest.json` v1.0 · 12 ツール MCP** | 上位プランで限定 XML | クローズド環境 | MP4 / SRT のみ |
@@ -83,10 +83,10 @@ Claude Code、Codex CLI、Cursor、Claude Desktop などから **12 ツール内
 
 ```bash
 # Claude Code
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz
 
 # OpenAI Codex CLI
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz
 ```
 
 - **12 ツール**：`ingest_url`, `transcribe_video`, `search_evidence`, `detect_highlights`, `clip_video`, `stitch_segments`, `export_jianying`, `export_shot_manifest`, `score_deformation`, `ingest_feedback`, `export_fcpxml`, `export_review_page`

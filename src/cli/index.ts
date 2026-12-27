@@ -13,7 +13,8 @@ import { localSpeechUrl } from "../core/transcribe/qwen-local";
  */
 import { join, basename, dirname, extname, resolve } from "path";
 import { readFile } from "fs/promises";
-import { transcribeCached, detectForPipeline, autoClip, analyzeReferenceVideo } from "../core/pipeline";
+import { transcribeCached, detectForPipeline, autoClip, analyzeReferenceVideo, renderRecipeSelection } from "../core/pipeline";
+import { resolveClipRecipe, type RecipeOptions } from "../core/episode-recipe-file";
 import type { ReferenceProfile } from "../core/reference";
 import { loadGlossary } from "../core/glossary-store";
 import { describeSubtitleImportError } from "../shared/subtitle-import";
@@ -26,7 +27,7 @@ import { parseGenre } from "../core/genre";
 import { isClipLength } from "../shared/detection-options";
 import { ALL_CAPTION_STYLE_CHOICES, isCaptionStyleChoice } from "../shared/caption-templates";
 import { writeFcpxml, type FcpxmlClipInput } from "../core/fcpxml";
-import { loadReviewPageInputFromDir, writeReviewPage } from "../core/review-page";
+import { loadReviewPageInputFromDir, verifyReviewFeedback, writePortableReview, writeReviewPage } from "../core/review-page";
 import { probeMedia } from "../core/probe";
 import type { CaptionStyleChoice, DetectionOptions } from "../shared/api-types";
 
@@ -46,10 +47,15 @@ const USAGE = `HotClip CLI —— 本地 AI 切片,素材不出电脑
       --reference: 丢一条想对标的爆款切片,实测其节奏(时长/语速/镜头/钩子)
       生成画像,选段向对标节奏靠拢(偏好不是硬约束)
 
-  pnpm cli clip <视频路径> [--max-clips N] [--reference 对标视频] [--no-vertical] [--no-captions] [--caption-style 样式] [--auto-enhance] [--denoise|--smart-denoise] [--out 目录] [--json]
+  pnpm cli clip <视频路径> [--recipe 配方.json] [--max-clips N] [--reference 对标视频] [--no-vertical] [--no-captions] [--caption-style 样式] [--auto-enhance] [--denoise|--smart-denoise] [--out 目录] [--json]
       全托管一条龙:转写 → 找爆点 → 出片(竖屏/字幕/跳剪/响度默认全开)
       + 出片质检(黑屏/长静音/响度/时长/切点/平台违禁词复核),报告进 clips.json
       + 可自愈告警自动修复(首尾静音黑屏裁边/响度重归一,修复记录进 qa.repair)
+      --recipe <文件.hotclip.json>     读取栏目版式、字幕和节奏，命令行显式选项优先
+      --preview-recipe                 仅预览生效字段和待绑定素材，不调用模型
+      --clips <选段.json> --subtitles <字幕.srt>   用配方复跑已选区间，跳过转写和模型选段
+      --music <音频> --logo <图片>     本次绑定的素材，不会按上期文件名自动查找
+      --vertical / --no-vertical       覆盖画幅，另可用 --[no-]title-card 和 --[no-]jump-cut
       --caption-style: 字幕样式或 12 套 HTML 动效模板(如 hormozi-kinetic / news-lower-third / podcast-split-seam / minimal-glass)
       --auto-enhance: 本地测量保留画面,仅在明显偏暗/灰/过饱和时克制校正(默认关闭)
       --denoise: 基础固定滤镜降噪;--smart-denoise: 48kHz 本地模型增强人声,失败回退基础档
@@ -58,7 +64,9 @@ const USAGE = `HotClip CLI —— 本地 AI 切片,素材不出电脑
       导出 FCPXML v1.10 时间线(兼容 DaVinci Resolve / Final Cut Pro / Premiere Pro)
 
   pnpm cli review <输出目录或 clips.json> [--out review.html] [--platform tiktok|douyin|reels|shorts] [--json]
-      生成零依赖离线手机框审阅页 review.html(含安全区叠加、变形分与 Agent 修改提示词生成)
+      生成离线审片页，核对视频后可添加意见
+      --portable [--out 新目录]   生成只含审片页、视频和公开元数据的独立目录
+      --feedback <意见.json>     按交付目录或 review.html 核对返回意见，只读，不改片
 
   highlights / clip 共用选项:
       --genre <id>           直播品类;默认 auto,非法值会列出全部可选项
@@ -83,21 +91,25 @@ const USAGE = `HotClip CLI —— 本地 AI 切片,素材不出电脑
   HOTCLIP_LLM_API_KEY    云端接口的 key(本地 Ollama 可省)`;
 
 /** 极简参数解析:布尔开关 + 带值选项,首个非选项参数是视频路径。 */
-export interface CliArgs extends DetectionOptions {
+export interface CliArgs extends DetectionOptions, RecipeOptions {
+  jumpCut?: boolean;
+  titleCard?: boolean;
   command: string;
   videoPath: string;
-  vertical: boolean;
+  vertical?: boolean;
   captions: boolean;
   captionStyle?: CaptionStyleChoice;
   autoEnhance: boolean;
   denoiseMode?: "basic" | "smart";
   outDir?: string;
-  /** fcpxml 命令专用:clips.json 路径。 */
+  /** fcpxml 的 clips.json 或配方复跑的固定选段。 */
   clipsPath?: string;
   /** fcpxml 命令专用:覆盖帧率。 */
   fps?: number;
   /** review 命令专用:默认安全区平台。 */
   platform?: string;
+  portable?: boolean;
+  feedbackPath?: string;
   /** 对标爆款视频路径(参考画像驱动选段)。 */
   referencePath?: string;
   subtitlePath?: string;
@@ -114,15 +126,29 @@ export function parseCliArgs(argv: string[]): CliArgs {
   if (!command || command === "-h" || command === "--help") {
     throw new Error(USAGE);
   }
-  const args: CliArgs = { command, videoPath: "", vertical: true, captions: true, autoEnhance: false, json: false, download: false };
+  const args: CliArgs = { command, videoPath: "", captions: true, autoEnhance: false, json: false, download: false };
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
-    if (a === "--no-vertical") args.vertical = false;
+    if (a === "--no-vertical" || a === "--vertical") args.vertical = a === "--vertical";
+    else if (a === "--title-card" || a === "--no-title-card") args.titleCard = a === "--title-card";
+    else if (a === "--jump-cut" || a === "--no-jump-cut") args.jumpCut = a === "--jump-cut";
+    else if (a === "--preview-recipe") args.previewRecipe = true;
+    else if (a === "--recipe" || a === "--music" || a === "--logo") {
+      const file = rest[++i];
+      if (!file?.trim() || file.startsWith("--")) throw new Error(a + " 需要文件路径");
+      args[a === "--recipe" ? "recipePath" : a === "--music" ? "musicPath" : "logoPath"] = file;
+    }
     else if (a === "--no-captions") args.captions = false;
     else if (a === "--auto-enhance") args.autoEnhance = true;
     else if (a === "--denoise") args.denoiseMode = "basic";
     else if (a === "--smart-denoise") args.denoiseMode = "smart";
     else if (a === "--json") args.json = true;
+    else if (a === "--portable") args.portable = true;
+    else if (a === "--feedback") {
+      const file = rest[++i];
+      if (!file?.trim() || file.startsWith("--")) throw new Error("--feedback 需要意见文件路径");
+      args.feedbackPath = file;
+    }
     else if (a === "--download") args.download = true;
     else if (a === "--restart-transcription") args.restart = true;
     else if (a === "--genre") {
@@ -187,12 +213,28 @@ export function parseCliArgs(argv: string[]): CliArgs {
     }
   }
   // doctor/feedback-report 不吃路径;feedback 的位置参数是指标文件路径
-  if (!args.videoPath && !["doctor", "feedback-report"].includes(args.command)) throw new Error(`缺少视频路径或数据文件路径\n\n${USAGE}`);
+  if (args.vertical === undefined && !args.recipePath) args.vertical = true;
+  if ((args.recipePath || args.musicPath || args.logoPath || args.previewRecipe || args.jumpCut !== undefined ||
+      args.titleCard !== undefined) && args.command !== "clip") throw new Error("--recipe 及其选项仅用于 clip");
+  if ((args.musicPath || args.logoPath || args.previewRecipe) && !args.recipePath) throw new Error("请先指定 --recipe 配方文件");
+  if (!args.videoPath && !args.previewRecipe && !["doctor", "feedback-report"].includes(args.command)) throw new Error(`缺少视频路径或数据文件路径\n\n${USAGE}`);
   if (args.subtitlePath && !["transcribe", "highlights", "clip"].includes(args.command)) throw new Error("--subtitles 仅用于 transcribe / highlights / clip");
   if ((args.genre || args.clipLength) && !["highlights", "clip"].includes(args.command)) throw new Error("--genre / --genre-custom / --clip-length 仅用于 highlights / clip");
   if (args.captionStyle && args.command !== "clip") throw new Error("--caption-style 仅用于 clip");
+  if ((args.portable || args.feedbackPath) && args.command !== "review") throw new Error("--portable / --feedback 仅用于 review");
+  if (args.feedbackPath && (args.portable || args.outDir)) throw new Error("核对意见时无需指定输出位置或生成新交付");
+  if (args.command === "clip" && args.clipsPath && (!args.recipePath || !args.subtitlePath || args.referencePath)) {
+    throw new Error("固定选段需同时提供 --recipe 与 --subtitles，无需 --reference");
+  }
   if (args.command === "fcpxml" && !args.clipsPath) throw new Error("fcpxml 命令需要 --clips <clips.json>");
   return args;
+}
+
+export function cliRecipeOptions(args: CliArgs) {
+  return resolveClipRecipe(args, {
+    vertical: args.vertical, maxClips: args.maxClips, clipLength: args.clipLength,
+    captionStyle: args.captions ? args.captionStyle : "none", titleCard: args.titleCard, jumpCut: args.jumpCut,
+  });
 }
 
 function fmtClock(sec: number): string {
@@ -250,7 +292,18 @@ async function main(signal?: AbortSignal): Promise<void> {
 
   if (args.command === "review") {
     const target = resolve(args.videoPath);
+    if (args.feedbackPath) {
+      const result = await verifyReviewFeedback(target, resolve(args.feedbackPath));
+      process.stdout.write(JSON.stringify(result, null, 2) + "\n");
+      return;
+    }
     const reviewInput = await loadReviewPageInputFromDir(target, { defaultPlatform: args.platform });
+    if (args.portable) {
+      const receipt = await writePortableReview(reviewInput, args.outDir);
+      process.stdout.write(args.json ? JSON.stringify(receipt, null, 2) + "\n"
+        : "仅分享这个审片目录 " + receipt.directory + "\n" + receipt.files.join("\n") + "\n");
+      return;
+    }
     const defaultOut = join(target.toLowerCase().endsWith(".json") ? dirname(target) : target, "review.html");
     const outPath = args.outDir ? resolve(args.outDir) : defaultOut;
     const receipt = await writeReviewPage(outPath, reviewInput);
@@ -412,6 +465,21 @@ async function main(signal?: AbortSignal): Promise<void> {
   }
 
   if (args.command === "clip") {
+    const { options, preview } = await cliRecipeOptions(args);
+    if (args.previewRecipe) {
+      process.stdout.write(JSON.stringify(preview, null, 2) + "\n");
+      return;
+    }
+    for (const warning of preview?.warnings ?? []) process.stderr.write(warning + "\n");
+    if (args.clipsPath && args.subtitlePath) {
+      const result = await renderRecipeSelection(args.videoPath, args.clipsPath, args.subtitlePath, {
+        ...options, autoEnhance: args.autoEnhance, denoiseMode: args.denoiseMode, outDir: args.outDir,
+        fontsDir: join(__dirname, "..", "..", "resources", "fonts"), signal,
+      });
+      process.stdout.write(args.json ? JSON.stringify(result, null, 2) + "\n"
+        : "已按固定选段导出 " + result.clips.length + " 条视频到 " + result.outDir + "\n");
+      return;
+    }
     const llm = llmFromEnv();
     const reference = await loadReference();
     const outcome = await autoClip(args.videoPath, {
@@ -420,12 +488,9 @@ async function main(signal?: AbortSignal): Promise<void> {
       renderCacheDir: renderCacheDir(),
       evidenceCacheDir: evidenceCacheDir(),
       llm,
-      maxClips: args.maxClips,
+      ...options,
       genre: args.genre,
-      clipLength: args.clipLength,
-      vertical: args.vertical,
       captions: args.captions,
-      captionStyle: args.captionStyle,
       autoEnhance: args.autoEnhance,
       denoiseMode: args.denoiseMode,
       subtitlePath: args.subtitlePath,

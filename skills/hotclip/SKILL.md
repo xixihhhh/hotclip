@@ -1,10 +1,10 @@
 ---
 name: hotclip
-version: 0.39.1
+version: 0.40.0
 description: Turn long videos, livestream replays, and podcasts into viral 9:16 vertical shorts, editable Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, offline phone-frame review.html pages, or cross-repo shot-manifest.json handoffs — 100% locally via 12 composable MCP tools from the GitHub Release tarball or the CLI. Covers URL/podcast ingest, on-device ASR, transcript & OCR evidence search, AI style cloner, multi-cam podcast auto-switch, highlight detection, anti-repost deformation scoring, render-QA self-repair, FCPXML v1.10 export, offline review pages, and performance feedback loops. Use when the user asks to clip / cut / 切片 / 剪 a long video, podcast, or stream replay into short clips, find highlights / 爆点, stitch segments, export Jianying/CapCut drafts or FCPXML, generate an offline review page, or hand off cuts to clipforge/dramake. Footage never leaves the machine.
 ---
 
-# HotClip v0.39.1 — Local AI Clipping Pipeline & 12-Tool MCP Server
+# HotClip v0.40.0 — Local AI Clipping Pipeline & 12-Tool MCP Server
 
 HotClip (AGPL-3.0) turns multi-hour livestream replays, podcasts, and long-form videos into publish-ready vertical shorts, editable Jianying/CapCut drafts, FCPXML v1.10 timelines, offline phone-frame `review.html` pages, or unified `shot-manifest.json` handoffs — running 100% locally on the user's machine.
 
@@ -16,14 +16,14 @@ Register the standalone MCP server using the versioned GitHub Release tarball. N
 
 ```bash
 # Claude Code
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz
 
 # OpenAI Codex CLI
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz
 
 # Print ready-to-paste JSON for Cursor / Claude Desktop, or run diagnostics
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz --print-config
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz --doctor
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz --print-config
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz --doctor
 ```
 
 ### LLM Configuration (only required for `detect_highlights` and `clip_video`)
@@ -54,7 +54,7 @@ First `transcribe_video` / `clip_video` run auto-downloads the default int8 Sens
 9. **`score_deformation`** — Compute HotClip's anti-repost transformation score (`0–100`) across 11 edit signals (9:16 reframe, captions, jump-cuts, cold open, title overlay, auto-zoom, BGM, multi-segment stitch, SFX, translation, watermark) and return top upgrades when below `40`.
 10. **`ingest_feedback`** — Import real platform post-performance metrics (CSV/JSON file or inline `metrics` array) into local performance memory so future highlight detection learns what audiences actually watched.
 11. **`export_fcpxml`** — Export single-span or multi-segment stitched/jump-cut clips with rational frame math, `CropPlan` reframe transforms, hook/score/reason markers, and connected editable caption lanes into Final Cut Pro XML v1.10 (`.fcpxml`) compatible with DaVinci Resolve, Final Cut Pro, and Adobe Premiere Pro.
-12. **`export_review_page`** — Generate a self-contained, zero-CDN offline phone-frame `review.html` showing exported clips inside an interactive 9:16 phone bezel with toggleable TikTok/Douyin/Reels/Shorts safe zones, Transform Score badges, live captions, and click-to-annotate feedback that synthesizes a structured agent revision prompt.
+12. **`export_review_page`** uses `clipsDir` with `portable: true` to create a share-only folder. Give the recipient only that folder. Reopen the same delivery with `feedbackPath` to verify returned feedback before proposing any change. A matching hash checks content and cannot authenticate the reviewer.
 
 ## Key Capabilities & Composable Workflows
 
@@ -90,7 +90,10 @@ After clips are published, call `ingest_feedback` with the platform analytics CS
 ```bash
 pnpm cli transcribe <video>
 pnpm cli highlights <video> [--max-clips N] [--reference REF] [--json]
-pnpm cli clip <video> [--max-clips N] [--reference REF] [--no-vertical] [--no-captions] [--out DIR] [--json]
+pnpm cli clip --recipe <file.hotclip.json> --preview-recipe
+pnpm cli review <export-dir> --portable --out <new-folder>
+pnpm cli review <delivery-folder> --feedback <returned.json>
+pnpm cli clip <video> [--recipe FILE] [--music PATH] [--logo PATH] [--max-clips N] [--reference REF] [--no-vertical] [--no-captions] [--out DIR] [--json]
 ```
 
 ## Hard Rules

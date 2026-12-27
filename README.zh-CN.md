@@ -43,7 +43,7 @@
 
 | 维度 | **HotClip（AGPL-3.0）** | OpusClip / Klap / Vizard | 剪映 / CapCut 智能切片 | 其他开源（`autoclip` / `FunClip`） |
 |---|---|---|---|---|
-| **价格与限制** | **永久免费开源** · 无水印 · 无积分 · 不限时长 | $15–29+/月，按源分钟扣积分且月底清零，免费带水印 | 核心智能切片与字幕进会员 | 免费开源 |
+| **价格与限制** | **永久免费开源** · 无水印 · 无积分 · 不限时长 | $15–29+/月，按源分钟扣积分，[OpusClip Pro 未用额度可结转两个月](https://www.opus.pro/pricing)，免费档带水印 | 核心智能切片与字幕进会员 | 免费开源 |
 | **隐私边界** | **素材 100% 本地处理**（Ollama 全离线或仅发文本 BYOK）— 见 [隐私边界](PRIVACY.md) | 必须上传云端 | 云端处理为主 | 本地 / 自部署 |
 | **多模态与拼接** | **十路证据链**（ASR + 全球聊天 + B站/抖音显式弹幕导入与偏移 + YouTube 回放热区）+ **跨时段多片段拼接** | 黑盒打分，以连续区间为主 | 仅连续区间 | 主要依赖文本逐字稿 |
 | **后期与 Agent 接力** | **剪映草稿 · FCPXML v1.10 · CMX3600 EDL · 离线 `review.html` · `shot-manifest.json` v1.0 · 12 工具 MCP** | 付费档有限 XML | 封闭生态 | 仅 MP4 / SRT |
@@ -63,9 +63,9 @@
 
 > **[Hub](https://xixihhhh.github.io/)** · **HotClip (切片)** · **[Dramake (短剧导演)](https://github.com/xixihhhh/ai-short-drama-skill)** · **[ClipForge (带货工厂)](https://github.com/xixihhhh/clipforge)** —— 全部通过标准 `shot-manifest.json` v1.0（`tracks[].kind`）无缝互通。
 
-## ✨ v0.39.1 更新亮点
+## ✨ v0.40.0 更新亮点
 
-跳剪字幕已按成片时间轴导出。[查看发布说明](docs/releases/v0.39.1.md)
+同名换片后，原来的审批和批注只在历史区保留。用便携审片包核对视频、导出意见，再把相同版式带到下一期。[双素材示范](docs/recipes/README.md) · [审片与回导](docs/review.md) · [发布说明](docs/releases/v0.40.0.md)
 
 ### v0.39.0
 
@@ -94,7 +94,7 @@
 
 ## 为什么选 HotClip
 
-- **真免费，不是试用**：开源 AGPL-3.0，无水印、无积分制、不限时长、无需注册——没有免费档阉割，也没有月底清零的积分。
+- **真免费，不是试用**：开源 AGPL-3.0，无水印、无积分制、不限时长、无需注册——本地剪辑无需购买处理分钟数。
 - **素材不出你的电脑**：转写、多模态信号分析、构图、字幕、合规检查与导出全程本地；未发布素材和客户内容绝不上传云端。
 - **AI 每一刀都有理由**：爆款分 + 开场钩子 + 推荐理由 + 四维盲评，切点反向对齐到逐字时间轴；字幕时间来源与需复核区间透明可查，AI 不猜时间戳。
 - **自动切点先听人声**：不到 1MB 的本地语音活动检测（VAD）给逐字时间加一道独立证据，词间轻声与尾音不被误删，异常证据自动回退原切点。
@@ -164,13 +164,13 @@ scoop bucket add xixihhhh https://github.com/xixihhhh/scoop-bucket && scoop inst
 
 ```bash
 # Claude Code 一行注册（直接拉取 GitHub Release 压缩包）
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz
 
 # OpenAI Codex CLI 一行注册
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz
 
 # 或直接通过 stdio 启动
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz
 ```
 
 也可直接写入 MCP 客户端配置（`claude_desktop_config.json` / `.mcp.json` 等）：
@@ -180,7 +180,7 @@ npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz"],
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz"],
       "env": {
         "HOTCLIP_LLM_BASE_URL": "http://localhost:11434/v1",
         "HOTCLIP_LLM_MODEL": "qwen3:8b"
@@ -199,7 +199,7 @@ npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp
 
 | 维度 | **HotClip** | OpusClip / Klap / Vizard 等 SaaS | 剪映 / CapCut 智能切片 | 开源切片工具（`autoclip` / `FunClip`） |
 |---|---|---|---|---|
-| **价格与限制** | **免费开源（AGPL-3.0）** · 无积分、无水印、不限时长 | $15–29+/月，按源分钟扣积分且月底清零，免费档有水印 | 核心智能切片与自动字幕进会员 / Pro | 免费开源 |
+| **价格与限制** | **免费开源（AGPL-3.0）** · 无积分、无水印、不限时长 | $15–29+/月，按源分钟扣积分，结转期限取决于套餐，免费档有水印 | 核心智能切片与自动字幕进会员 / Pro | 免费开源 |
 | **产品形态** | **桌面端（Win/macOS/Linux）** + CLI + 零克隆 12 工具 MCP | 网页 SaaS | 桌面 / 移动 / 网页 | `autoclip`：Tauri 桌面端；`FunClip`：CLI / Gradio |
 | **素材隐私** | **100% 本地处理**（可选自带 Key 或全离线 Ollama） | 必须上传云端 | 云端处理为主 | 本地 / 自部署 |
 | **1. 非连续多片段拼接** | **支持** — 把相隔十几分钟的铺垫与反转/痛点→实测→价格拼成一条 | 极少 / 连续区间为主 | 仅支持连续区间 | 仅支持连续区间 |
@@ -227,7 +227,7 @@ npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp
 |---|---|---|---|---|---|---|
 | **HotClip 100% 全离线**（`SenseVoice` int8 + Ollama `qwen3:8b` + VideoToolbox） | Apple Silicon（M2/M3/M4，16GB+） | 约 1.5–2.5 分钟 | 约 1–2 分钟（本机） | 约 40–90 秒（硬件加速） | **约 4–6 分钟** | **¥0 / ¥0** |
 | **HotClip 混合自带 Key**（`Paraformer` / `FireRedASR2` + 云端 LLM，仅传文本） | Apple Silicon 或 8 核 x86 CPU | 约 2–5 分钟（CPU） | 约 20–45 秒（仅文本） | 约 1–3 分钟（NVENC/QSV/x264） | **约 4–9 分钟** | **约 ¥0.15–0.60 / ¥1.5–6** |
-| **云端切片 SaaS**（OpusClip / Klap / Vizard） | 云端排队 | 上传 + 排队（常 10–30+ 分钟） | 云端黑盒 | 云端渲染 + 下载 | **约 15–40+ 分钟** | **$15–29+/月**（按源分钟扣 60–120+ 积分，月底清零） |
+| **云端切片 SaaS**（OpusClip / Klap / Vizard） | 云端排队 | 上传 + 排队（常 10–30+ 分钟） | 云端黑盒 | 云端渲染 + 下载 | **约 15–40+ 分钟** | **$15–29+/月**（按源分钟扣 60–120+ 积分，结转期限见各套餐） |
 
 > **说明**：实际耗时随编码格式、码率、是否开启 VLM 全场视觉扫描、Chromium 气泡字幕与 48k 智能人声增强而变化；同一素材二次操作会命中本地转写缓存、多模态证据索引与基础渲染缓存，速度大幅提升。
 
@@ -264,7 +264,7 @@ HotClip 与另外两个同作者开源项目通过统一的 **`shot-manifest.jso
 - **播客主 / 访谈节目**：支持直接订阅 **播客 RSS** 或导入多人对谈视频——**多机位播客自动切镜**按 `S1`/`S2` 发言人自动切竖屏或双人分屏，纯音频自动合成波形 **Audiogram** 视频。
 - **带货与多账号矩阵团队（已授权）**：商品转化逻辑选段、**120+ 违禁词扫描**、**变形度评分**、一片多版差异化包装与分平台发布包一次齐套。
 - **知识区 UP 主 / 口播创作者**：自动去气口剪口头禅、逐句稿即点即改与热词词表、完整 SRT 导出，以及 **AI 风格克隆**保持系列栏目统一调性。
-- **AI Agent 与自动化管线**：一行接入 `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz`，让 Claude Code、Codex 或自动化工作流全本地完成拉片、选段、克隆风格、导出 FCPXML / `review.html` 与出片。
+- **AI Agent 与自动化管线**：一行接入 `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz`，让 Claude Code、Codex 或自动化工作流全本地完成拉片、选段、克隆风格、导出 FCPXML / `review.html` 与出片。
 
 ## 功能一览
 
@@ -296,7 +296,8 @@ LLM 只负责决定「选哪段」并引用原文，时间戳由逐字稿**反�
 - **十路多模态证据**：① 逐字稿文本、② 弹幕/直播聊天热度与互动加权（Twitch/YouTube/Kick/B站/抖音，防单人刷屏）、③ 响度峰值、④ TransNetV2 镜头切换与轻量运动峰、⑤ YuNet + FER+ 表情情绪峰、⑥ 可选 VLM 视觉扫描（默认本机 Ollama `qwen3.5:4b`，坏格式有限重试恢复）、⑦ 屏显 OCR 文字证据、⑧ 本地人工审阅偏好记忆、⑨ 真实平台 CSV/JSON 表现反馈记忆、⑩ **YouTube 最多重播热力图与章节边界提示**。
 - **AI 复评质量门**：严格二次盲评，输出钩子/结构/价值/热点四维分项理由与开场悬念句，批次内相对排名归一（76–99），不受分数漂移影响。
 - **本地 64MB 多模态证据索引**：按源文件指纹 + 能力版本原子缓存，桌面、CLI、MCP 与录播监听共享复用，API Key 从不落盘。
-- **AI 风格克隆与参考视频驱动**：丢入参考爆款短片即可提取节奏、钩子与排版风格并导出 `.hotclip.json` 栏目配方（CLI `--reference`）。
+- **参考视频与栏目配方**。用 `--reference` 分析参考片的节奏，用 `--recipe` 读取已保存的版式和选段结构。两者可以配合使用。
+
 - **审阅偏好 + 真实表现双回流**：采用/否决实时更新本地偏好；`pnpm cli feedback <metrics.csv>` 本地归纳高/低表现题材、钩子与时长共性，数据不出本机。
 - **端侧两级漏斗与有界请求**：本机小模型先初筛再由云端精读；所有文本/视觉请求带超时、可取消、短暂限流最多重试一次且错误日志隐藏密钥。
 - **直播品类、自定义判据与时长档**：支持内置品类（`--genre`）、自定义判据（`--genre-custom`）、四档时长（`short` 10–30s / `standard` 8–40s / `long` 40–90s / `extended` 60–120s）与 1–12 条候选上限。
@@ -341,8 +342,8 @@ LLM 只负责决定「选哪段」并引用原文，时间戳由逐字稿**反�
 <summary><b>展开细节</b>：项目工作区 · 撤销重做 · 栏目配方 · 剪映草稿 · EDL · 发布包 · 变形度评分 · 本地 A/B · 录播监听</summary>
 
 - **项目工作区与重启恢复**：多工程管理、离线素材安全重连、60 步持久撤销/重做、专业快捷键（`Space/K`、`J/L`、`I/O`、`[/]`）与波形逐词微调。
-- **便携栏目配方（`.hotclip.json`）**：保存或通过 **AI 风格克隆**生成品牌、字幕、分屏、音乐/水印绑定与选段规则，下一期一键复用。[下载示例配方](docs/recipes/weekly-recap.hotclip.json)。
-- **可编辑剪映草稿、FCPXML v1.10、CMX3600 EDL 与离线 `review.html`**：每条切片输出带独立可编辑标题/字幕轨的剪映草稿、兼容 DaVinci Resolve / Final Cut Pro / Premiere Pro 的 **FCPXML v1.10** 与 CMX3600 EDL（含 29.97 NDF），以及单文件零依赖的离线手机框审片页 **`review.html`**。
+- **便携栏目配方**。先预览画幅、字幕、配色和分段，再确认导入。分享文件用空的素材槽代替音乐和水印文件名。[下载示例](docs/recipes/weekly-recap.hotclip.json) · [两期复跑](docs/recipes/README.md)
+- **可编辑剪映草稿、FCPXML v1.10、CMX3600 EDL 与离线 `review.html`**：每条切片输出带独立可编辑标题/字幕轨的剪映草稿、兼容 DaVinci Resolve / Final Cut Pro / Premiere Pro 的 **FCPXML v1.10** 与 CMX3600 EDL（含 29.97 NDF），以及包含相对路径视频的[便携审片目录](docs/review.md)。
 - **平台发布包、主题系列与一片多版**：分平台文件夹（硬链接视频、按平台画幅重裁封面、按字数上限裁文案）、同主题自动分集、一键双画幅（9:16 + 16:9）、流复制精华合集（带章节）、以及 2–3 版真差异包装变体。
 - **变形度评分与留证包**：出片前实时预估变形度（低于 40 黄牌提醒）、逐字敏感词音频静音、源片区间 CSV 台账与可选 ±3 分钟留证存档。
 - **本地 A/B 实验中心与发布台账**：稳定内容 ID 关联导入的真实平台数据，在同平台、72 小时内、单版 ≥500 播放门槛下给出谨慎方向判断。
@@ -359,19 +360,24 @@ pnpm cli transcribe 直播回放.mp4                                            
 pnpm cli highlights 直播回放.mp4 --json                                           # 十路证据链爆点候选
 pnpm cli clip 直播回放.mp4 --genre shopping --clip-length extended --max-clips 10 # 全托管带货长切片
 pnpm cli clip 直播回放.mp4 --reference viral-ref.mp4 --smart-denoise              # 参考爆款 + 48k 智能人声
+pnpm cli clip --recipe docs/recipes/weekly-recap.hotclip.json --preview-recipe # 查看配方，不调用模型
+pnpm cli clip 本期.mp4 --recipe docs/recipes/weekly-recap.hotclip.json --max-clips 1
+pnpm cli review 本期-hotclip --portable --out 本期送审
+pnpm cli review 本期送审 --feedback 返回意见.json
 pnpm cli feedback bilibili.csv                                                    # 导入平台真实表现数据
 pnpm cli feedback-report                                                          # 查看已学到的高/低表现规律
 pnpm cli doctor --download                                                        # 环境自检 + 预下载本地模型
 pnpm quality:eval                                                                 # 本地黄金集 CER/WER 与 recall@K
 ```
 
-- **零克隆 MCP**：`npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz`（附 `.agents/plugins`、`.claude-plugin` 与 `.clawhub`）。
+- **零克隆 MCP**：`npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.40.0/hotclip-mcp-0.40.0.tgz`（附 `.agents/plugins`、`.claude-plugin` 与 `.clawhub`）。
 - **本机视觉模型对比**：`HOTCLIP_VISION_MODELS=qwen3-vl:4b,qwen3.5:4b pnpm quality:eval:vision` 在同一组接触表上横向评测本机 Ollama 视觉模型。
 - **自带模型更自由**：默认免费本地模型，也可一键接 [Atlas Cloud](https://www.atlascloud.ai)、DeepSeek、百炼、GLM、Kimi、硅基流动、OpenRouter、OpenAI、fal.ai 或本机 Ollama 全离线运行。
 </details>
 
 ## 最近更新
 
+- **[v0.40.0](docs/releases/v0.40.0.md)** (2026-12-27) 同名换片撤销旧审批、便携审片包与意见核验、桌面和命令行通用配方、校字保留停顿及精确帧率交接。
 - **[v0.39.1](docs/releases/v0.39.1.md)** (2026-12-27) 按剪辑段裁剪并映射源片字幕，修复跳剪后字幕错位或丢失。
 - **[v0.39.0](docs/releases/v0.39.0.md)**（2026-12-26）：单 `<video>` + `<canvas>` 统一预览架构（彻底移除非分屏重复拉流解码，显著降低长录播 CPU/内存占用）；**B站 URL 一键自动拉弹幕**（Discussion #33，自动拉取 `.danmaku.xml` 并同步落盘 `.xml` 接入热度曲线与爆点检测，桌面端与 MCP 默认开启）；桌面端接通**草稿优先 Publish Bridge**（硬锁定 `draft: true`，支持 Webhook / `social-auto-upload` / Postiz 连通性检测与一键推送草稿）；桌面端接通 **Creator Profiles 创作者风格档案**（设置页管理 + 工作台一键切换，自动注入检测提示词与导出关键词强调）；新增 **Homebrew Cask / Scoop** 一行安装、首屏预览动图、**5 国语言 README**（英/简中/日/韩/西）与每周生产安全扫描 CI（0 Critical / 0 High / 0 prod 告警）。
 - **[v0.38.1](docs/releases/v0.38.1.md)**（2026-12-25）：大视频预览流背压加固（合并 PR #47 by `@LucasLopes1122` + `settled` 取消守卫与 0 字节/`HEAD` 保护，解决 4GB+ 长录播内存飙升卡死）；修复 **Parakeet TDT v3** 与 **Whisper Turbo** 桌面端未注册静默回退问题；桌面端接通免 Key 60 秒示例工程、**FCPXML v1.10** 与离线 **`review.html`** 导出开关、YouTube Heatmap 自动发现与本地 B站/抖音弹幕导入及偏移校准；安全依赖治理（`vitest@5`、`tar@8`、`pnpm.overrides`，Dependabot 107 → 2，0 Critical/High，生产依赖 0 告警）；三仓统一 `shot-manifest.json` v1.0（`tracks[].kind`）、全端 Agent 插件清单、Community Health 100% 与发布同步 CI 校验。

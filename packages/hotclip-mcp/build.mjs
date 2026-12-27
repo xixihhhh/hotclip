@@ -54,7 +54,7 @@ async function main() {
       "electron",
     ],
     banner: {
-      js: "/* HotClip MCP Server v0.39.1 — standalone bundle */",
+      js: "/* HotClip MCP Server v0.40.0 — standalone bundle */",
     },
   });
   const kb = (statSync(outFile).size / 1024).toFixed(1);

@@ -35,7 +35,7 @@ export interface ShotManifestClipInput {
   hook?: string;
   reason?: string;
   /** Absolute source-media times. The exported cues use the final timeline clock. */
-  subtitles?: Array<{ startSec: number; endSec: number; text: string }>;
+  subtitles?: Array<{ startSec: number; endSec: number; text: string; dialogue_id?: string }>;
 }
 
 export interface UnifiedShotManifestShot {
@@ -54,7 +54,7 @@ export interface UnifiedShotManifestShot {
   prompt?: string;
   score?: number;
   hook?: string;
-  subtitles?: Array<{ start_s: number; end_s: number; text: string }>;
+  subtitles?: Array<{ start_s: number; end_s: number; text: string; dialogue_id?: string }>;
 }
 
 export interface UnifiedShotManifest {
@@ -64,12 +64,35 @@ export interface UnifiedShotManifest {
   fps: number;
   aspect_ratio: string;
   tracks: UnifiedShotManifestTrack[];
+  extensions?: Record<string, unknown>;
   /** Primary visual shots only (never audio-only, subtitle-only, or overlay items). */
   shots: UnifiedShotManifestShot[];
 }
 
+export interface ShotManifestOptions {
+  fps?: number;
+  aspectRatio?: string;
+  tracks?: UnifiedShotManifestTrack[];
+  extensions?: Record<string, unknown>;
+}
+
+function frameRate(raw: unknown): number {
+  const rational = typeof raw === "string" && raw.match(/^(\d+)\/(\d+)$/);
+  const fps = rational ? Number(rational[1]) / Number(rational[2]) : Number(raw);
+  return Number.isFinite(fps) && fps > 0 ? fps : 30;
+}
+
+function dialogueId(value: unknown) {
+  return typeof value === "string" && value.trim() ? { dialogue_id: value } : {};
+}
+
+function extensions(value: unknown) {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? { extensions: value as Record<string, unknown> } : {};
+}
+
 function roundSec(value: number): number {
-  return Number(Math.max(0, value).toFixed(3));
+  return Number(Math.max(0, value).toFixed(9));
 }
 
 const STILL_KINDS = new Set(["image", "still", "photo"]);
@@ -125,8 +148,7 @@ export function parseUnifiedShotManifest(input: unknown): UnifiedShotManifest {
   const generatedAt = typeof obj.generated_at === "string" && obj.generated_at.trim()
     ? obj.generated_at.trim()
     : new Date().toISOString();
-  const fpsRaw = Number(obj.fps);
-  const fps = Number.isFinite(fpsRaw) && fpsRaw > 0 ? Number(fpsRaw.toFixed(3)) : 30;
+  const fps = frameRate(obj.fps);
   const aspectRatio = typeof obj.aspect_ratio === "string" && obj.aspect_ratio.trim()
     ? obj.aspect_ratio.trim()
     : "9:16";
@@ -183,7 +205,7 @@ export function parseUnifiedShotManifest(input: unknown): UnifiedShotManifest {
             const end = Number(sub.end_s);
             const text = typeof sub.text === "string" ? sub.text.trim() : "";
             return Number.isFinite(start) && Number.isFinite(end) && end > start && text
-              ? { start_s: roundSec(start), end_s: roundSec(end), text }
+              ? { start_s: Math.max(0, start), end_s: Math.max(0, end), text, ...dialogueId(sub.dialogue_id) }
               : null;
           })
           .filter((sub): sub is { start_s: number; end_s: number; text: string } => sub !== null)
@@ -195,10 +217,10 @@ export function parseUnifiedShotManifest(input: unknown): UnifiedShotManifest {
       ...(still ? { media_kind: "image" as const } : s.media_kind === "video" ? { media_kind: "video" as const } : {}),
       ...(typeof s.title === "string" ? { title: s.title } : {}),
       source_uri: sourceUri,
-      source_in_s: roundSec(sourceIn),
-      source_out_s: roundSec(sourceOut),
-      timeline_in_s: roundSec(timelineIn),
-      timeline_out_s: roundSec(timelineOut),
+      source_in_s: Math.max(0, sourceIn),
+      source_out_s: Math.max(0, sourceOut),
+      timeline_in_s: Math.max(0, timelineIn),
+      timeline_out_s: Math.max(0, timelineOut),
       speed,
       transition_in: typeof s.transition_in === "string" && s.transition_in.trim() ? s.transition_in.trim() : "cut",
       transition_out: typeof s.transition_out === "string" && s.transition_out.trim() ? s.transition_out.trim() : "cut",
@@ -212,6 +234,7 @@ export function parseUnifiedShotManifest(input: unknown): UnifiedShotManifest {
   return {
     schema_version: "1.0",
     source_tool: sourceTool,
+    ...extensions(obj.extensions),
     generated_at: generatedAt,
     fps,
     aspect_ratio: aspectRatio,
@@ -225,7 +248,7 @@ function formatSubtitlesForRange(
   rangeStart: number,
   rangeEnd: number,
   timelineStart: number
-): Array<{ start_s: number; end_s: number; text: string }> | undefined {
+): UnifiedShotManifestShot["subtitles"] {
   if (!subtitles || subtitles.length === 0) return undefined;
   const valid = subtitles.filter(
     (s) =>
@@ -245,7 +268,9 @@ function formatSubtitlesForRange(
     if (end <= start) return [];
     const start_s = roundSec(timelineStart + (start - rangeStart));
     const end_s = roundSec(timelineStart + (end - rangeStart));
-    return end_s > start_s ? [{ start_s, end_s, text: s.text.trim() }] : [];
+    // Retain high precision on real cues while skipping sub-millisecond slivers.
+    return Math.round(end_s * 1000) > Math.round(start_s * 1000)
+      ? [{ start_s, end_s, text: s.text.trim(), ...dialogueId(s.dialogue_id) }] : [];
   });
 
   return sliced.length > 0 ? sliced : undefined;
@@ -257,12 +282,9 @@ function formatSubtitlesForRange(
  */
 export function buildHotClipShotManifest(
   clips: ShotManifestClipInput[],
-  opts?: { fps?: number; aspectRatio?: string; tracks?: UnifiedShotManifestTrack[] }
+  opts?: ShotManifestOptions
 ): UnifiedShotManifest {
-  const fps =
-    opts?.fps !== undefined && Number.isFinite(opts.fps) && opts.fps > 0
-      ? Number(opts.fps.toFixed(3))
-      : 30;
+  const fps = frameRate(opts?.fps);
   const aspectRatio = opts?.aspectRatio?.trim() || "9:16";
 
   const shots: UnifiedShotManifest["shots"] = [];
@@ -333,6 +355,7 @@ export function buildHotClipShotManifest(
   return {
     schema_version: "1.0",
     source_tool: "hotclip",
+    ...extensions(opts?.extensions),
     generated_at: new Date().toISOString(),
     fps,
     aspect_ratio: aspectRatio,
@@ -352,7 +375,7 @@ export function buildHotClipShotManifest(
 export async function writeHotClipShotManifest(
   outPath: string,
   clips: ShotManifestClipInput[],
-  opts?: { fps?: number; aspectRatio?: string; tracks?: UnifiedShotManifestTrack[] }
+  opts?: ShotManifestOptions
 ): Promise<UnifiedShotManifest> {
   const manifest = buildHotClipShotManifest(clips, opts);
   await mkdir(dirname(outPath), { recursive: true });

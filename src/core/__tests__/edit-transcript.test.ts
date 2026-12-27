@@ -65,6 +65,39 @@ describe("editSegmentText", () => {
     expect(t.segments[0].text).toBe("错误的橘子"); // 不可变
   });
 
+  it("preserves a 2.4 s pause and native word provenance when correcting New Brand", () => {
+    const words = [
+      { text: "New", startSec: 0, endSec: 0.4, timingSource: "native" as const, speaker: 2 },
+      { text: "Brand", startSec: 2.8, endSec: 4, speaker: 2 },
+    ];
+    const source = { ...t, segments: [{ ...t.segments[0], words, text: "New Brand" }] };
+    const next = editSegmentText(source, 1, "New BrandX").segments[0].words;
+    expect(next[0]).toBe(words[0]);
+    expect(next[1]).toEqual({ ...words[1], text: "BrandX", timingSource: "edited" });
+    expect(next[1].startSec - next[0].endSec).toBe(2.4);
+    expect(editSegmentText(source, 1, "New Big BrandX").segments[0].words[1].startSec).toBe(2.8);
+    expect(editSegmentText(source, 1, "Brand").segments[0].words).toEqual([words[1]]);
+    const inserted = editSegmentText(source, 1, "New test Brand").segments[0].words;
+    expect(inserted[1]).toMatchObject({ startSec: 0.4, endSec: 2.8, text: "test" });
+    expect(inserted[2]).toBe(words[1]);
+  });
+
+  it("keeps interior anchors, CJK word groups and strike-through flags through multiple changes", () => {
+    const words = [
+      { text: "开场", startSec: 0, endSec: 0.5 },
+      { text: "old", startSec: 1, endSec: 1.4 },
+      { text: "中间", startSec: 1.5, endSec: 2.5, timingSource: "aligned" as const, excluded: true },
+      { text: "old", startSec: 3.7, endSec: 4 },
+    ];
+    const source = { ...t, segments: [{ ...t.segments[0], words, text: "开场 old 中间 old" }] };
+    const next = editSegmentText(source, 1, "开场 new name 中间 end").segments[0].words;
+    expect(next[0]).toBe(words[0]);
+    expect(next[1].startSec).toBe(1);
+    expect(next[2].endSec).toBe(1.4);
+    expect(next[3]).toBe(words[2]);
+    expect(next[4]).toMatchObject({ text: "end", startSec: 3.7, endSec: 4 });
+  });
+
   it("空文本视为误操作,原样返回", () => {
     expect(editSegmentText(t, 1, "   ")).toBe(t);
   });

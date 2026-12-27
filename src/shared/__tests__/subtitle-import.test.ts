@@ -44,7 +44,12 @@ describe("subtitle transcript interchange", () => {
     expect(transcript.segments[0].words.map((word) => word.text)).toEqual(text.split(" "));
     const edited = editSegmentText(transcript, 1, "café завтра");
     expect(edited.segments[0].words.map((word) => word.text)).toEqual(["café", "завтра"]);
-    expect(edited.segments[0].words.every((word) => word.timingSource === "edited")).toBe(true);
+    expect(edited.segments[0].words[0]).toBe(transcript.segments[0].words[0]);
+    expect(edited.segments[0].words[0].timingSource).toBe("estimated");
+    expect(edited.segments[0].words[1]).toMatchObject({
+      timingSource: "edited", startSec: transcript.segments[0].words[1].startSec,
+      endSec: transcript.segments[0].words.at(-1)!.endSec,
+    });
     expect(transcript.segments[0].text).toBe(text);
   });
 

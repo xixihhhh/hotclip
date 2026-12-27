@@ -93,14 +93,15 @@ export function runReleaseSyncCheck() {
     if (typeof mcpServerJson.name !== "string" || !mcpServerJson.name.includes("/")) {
       fail("packages/hotclip-mcp/server.json: invalid reverse-DNS server name");
     }
-    const pkg0 = Array.isArray(mcpServerJson.packages) ? mcpServerJson.packages[0] : null;
-    if (!pkg0) {
-      fail("packages/hotclip-mcp/server.json: missing packages[0]");
-    } else {
-      assertVersion("packages/hotclip-mcp/server.json", pkg0.version, version, "packages[0].version");
-      if (pkg0.transport?.type !== "stdio") {
-        fail("packages/hotclip-mcp/server.json: packages[0].transport.type must be 'stdio'");
-      }
+    if (mcpServerJson.$schema !== "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json" ||
+        mcpServerJson.name !== mcpPkg?.mcpName || typeof mcpServerJson.description !== "string" ||
+        !mcpServerJson.description.trim() || [...mcpServerJson.description].length > 100) {
+      fail("packages/hotclip-mcp/server.json: check the Registry schema, name and 1–100 character description");
+    }
+    // GitHub Release tarballs are a manual install, not an npm registry listing.
+    if (mcpServerJson.packages !== undefined || mcpServerJson.remotes !== undefined ||
+        mcpServerJson.websiteUrl !== `https://github.com/xixihhhh/hotclip/blob/v${version}/install.md`) {
+      fail("packages/hotclip-mcp/server.json: point to the versioned manual installation guide");
     }
   }
 

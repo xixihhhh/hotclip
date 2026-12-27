@@ -1,0 +1,23 @@
+1
+00:00:02,000 --> 00:00:07,000
+The tide is turning.
+
+2
+00:00:07,000 --> 00:00:12,000
+Watch the blue bands.
+
+3
+00:00:12,000 --> 00:00:17,000
+Count the bright lines.
+
+4
+00:00:17,000 --> 00:00:22,000
+Follow one across the screen.
+
+5
+00:00:22,000 --> 00:00:27,000
+How fast did it move?
+
+6
+00:00:27,000 --> 00:00:32,000
+See you next week.

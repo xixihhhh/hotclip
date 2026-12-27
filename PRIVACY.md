@@ -24,3 +24,9 @@ HotClip is a **local-first** video clipping application and MCP server. It has *
 - **No silent uploads**: Raw footage is never transmitted to HotClip maintainers or third-party servers.
 - **Secret isolation**: User-supplied API keys are never written to `clips.json`, `shot-manifest.json`, `review.html`, `timeline.fcpxml`, evidence caches, or diagnostic logs.
 - **Deletion**: Deleting a project in HotClip only removes the app-managed `.hotclip` project file and never deletes your source media.
+
+## Sharing styles and review files
+
+The [shareable style](docs/recipes/README.md) omits raw text preferences, file names, local paths, customer terms, channel IDs and cloud execution settings. Local saved styles can retain personal preferences. Recipients bind their own music and logos.
+
+Share only a newly created [portable review directory](docs/review.md). Its allowlisted metadata includes the visible titles, captions, time ranges, status and scores. Check the picture, sound, titles and captions before distribution. The working folder can contain internal notes and source paths. Review decisions stay in the browser until the reviewer explicitly saves a feedback JSON file. Content verification does not authenticate a signer.

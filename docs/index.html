@@ -32,7 +32,7 @@
   "alternateName": "HotClip 爆款切片",
   "operatingSystem": "Windows, macOS, Linux",
   "applicationCategory": "MultimediaApplication",
-  "softwareVersion": "0.39.1",
+  "softwareVersion": "0.40.0",
   "inLanguage": ["zh-CN", "en"],
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" },
   "description": "免费开源、本地运行的 AI 视频切片 / 直播切片软件:长视频、直播回放、播客一键切成爆款竖屏短视频。十路证据链找爆点(含弹幕与 YouTube 回放热区)、全球离线 ASR(SenseVoice 158MiB / Parakeet TDT v3 / Whisper Turbo)、12 套硬件加速动效字幕、FCPXML v1.10 与离线手机框审片页 review.html、12 工具零克隆 MCP,无积分制、无水印、素材不上传。",
@@ -65,7 +65,7 @@
   "mainEntity": [
     { "@type": "Question", "name": "有什么免费的 AI 切片软件?HotClip 是免费的吗?", "acceptedAnswer": { "@type": "Answer", "text": "HotClip 完全免费:开源(AGPL-3.0)、本地运行、无水印、无积分制、不限视频时长。可选的云端大模型按你自己的 API Key 计费,也可以接本机 Ollama 做到完全免费、完全离线。" } },
     { "@type": "Question", "name": "直播切片怎么做?直播回放怎么剪辑成短视频?", "acceptedAnswer": { "@type": "Answer", "text": "三步:①把直播回放/播客/长视频导入 HotClip(MP4/MKV/MOV/FLV/TS);②AI 转写并自动识别高光爆点,每条附爆款分和理由,可手动取舍;③一键导出竖屏 9:16 成片,字幕已烧进画面,直接发抖音/快手/B站/视频号/小红书/TikTok。" } },
-    { "@type": "Question", "name": "HotClip 和 OpusClip、剪映智能切片有什么区别?", "acceptedAnswer": { "@type": "Answer", "text": "最大区别是素材不出你的电脑:OpusClip 等 SaaS 必须上传云端、按源视频分钟扣积分且积分月底清零,免费档带水印,国内访问也不稳;剪映的智能切片核心功能在会员里。HotClip 免费开源、全程本地处理、无水印、不限时长,每条 AI 切点都附理由可审计。" } },
+    { "@type": "Question", "name": "HotClip 和 OpusClip、剪映智能切片有什么区别?", "acceptedAnswer": { "@type": "Answer", "text": "最大区别是素材不出你的电脑:OpusClip 等 SaaS 必须上传云端、按源视频分钟扣积分,OpusClip Pro 未用额度可结转两个月,免费档带水印,国内访问也不稳;剪映的智能切片核心功能在会员里。HotClip 免费开源、全程本地处理、无水印、不限时长,每条 AI 切点都附理由可审计。" } },
     { "@type": "Question", "name": "需要联网吗?视频会上传到云端吗?", "acceptedAnswer": { "@type": "Answer", "text": "素材永不上传。转写、字幕、切片、导出全程离线;只有 AI 找爆点这一步默认调用云端大模型(只发文字稿,用你自己的 Key),接本机 Ollama 后整条流水线 100% 离线。" } },
     { "@type": "Question", "name": "手机拍的 HDR 视频导出会发灰吗?", "acceptedAnswer": { "@type": "Answer", "text": "PQ 或 HLG 且原色、矩阵、范围完整受支持时,HotClip 会在本机做受控色调映射并输出 TV-range SDR BT.709;MaxCLL 或 mastering 峰值可用于约束高光。色彩路径不完整或不受支持时标记未转换,色彩检查失败时单独提示;两者都跳过 SDR 域智能校正。普通 SDR 不变,无新增模型、上传或下载。" } },
     { "@type": "Question", "name": "智能封面怎么避开黑场、模糊和转场帧?", "acceptedAnswer": { "@type": "Answer", "text": "HotClip 先用响度峰与均匀时刻提名候选,再在最终质检后的成片上本地比较清晰度、信息量、曝光、明暗跨度与短时间稳定性。黑白场和低信息帧会被淘汰,多版本取不同排名;分析失败则精确回退原来的响度峰,不影响出片。" } },
@@ -152,7 +152,7 @@
   </div>
   <p class="note">不用 Python、不用 Docker、连账号都不用注册——下载安装包,双击即用</p>
   <div class="meta-badges">
-    <span>最新版本 <b id="gh-version">v0.39.1</b></span>
+    <span>最新版本 <b id="gh-version">v0.40.0</b></span>
     <span>GitHub <b id="gh-stars">★</b></span>
     <span>Windows · macOS · Linux</span>
   </div>
@@ -408,7 +408,7 @@
     <table id="compare-table">
       <thead><tr><th></th><th>HotClip</th><th>OpusClip / Klap / Vizard</th><th>剪映智能切片</th><th>FunClip 等开源</th></tr></thead>
       <tbody>
-        <tr><td>价格</td><td class="win">免费开源</td><td>$15-29+/月,按分钟扣积分,月底清零</td><td>核心功能进会员</td><td>免费</td></tr>
+        <tr><td>价格</td><td class="win">免费开源</td><td>$15-29+/月,按分钟扣积分,<a href="https://www.opus.pro/pricing">OpusClip Pro 可结转两个月</a></td><td>核心功能进会员</td><td>免费</td></tr>
         <tr><td>素材去向</td><td class="win">全程本地,不上传</td><td>必须上传云端</td><td>云端为主</td><td>本地</td></tr>
         <tr><td>水印/限制</td><td class="win">无</td><td>免费档水印+限时长,项目3天过期</td><td>部分功能受限</td><td>无</td></tr>
         <tr><td>账号/注册</td><td class="win">无需注册</td><td>需注册,退订删项目</td><td>需登录</td><td>无</td></tr>
@@ -424,7 +424,7 @@
   <h2>常见问题</h2>
   <details open><summary>有什么免费的 AI 切片软件?HotClip 是免费的吗?</summary><p>HotClip 完全免费:开源(AGPL-3.0)、本地运行、无水印、无积分制、不限视频时长。可选的云端大模型按你自己的 API Key 计费,也可以接本机 Ollama 做到<b>完全免费、完全离线</b>。</p></details>
   <details><summary>直播切片怎么做?直播回放怎么剪辑成短视频?</summary><p>三步:①把直播回放/播客/长视频导入 HotClip;②AI 转写并自动识别高光爆点,每条附爆款分和理由,可手动取舍;③一键导出竖屏 9:16 成片,字幕已烧进画面,直接发抖音/快手/B站/视频号/小红书/TikTok。</p></details>
-  <details><summary>和 OpusClip、剪映智能切片有什么区别?</summary><p>最大区别是<b>素材不出你的电脑</b>:OpusClip 等 SaaS 必须上传云端、按源视频分钟扣积分(月底清零),免费档带水印;剪映的智能切片核心功能在会员里。HotClip 免费开源、本地处理、无水印、不限时长,AI 切点附理由可审计。</p></details>
+  <details><summary>和 OpusClip、剪映智能切片有什么区别?</summary><p>最大区别是<b>素材不出你的电脑</b>:OpusClip 等 SaaS 必须上传云端、按源视频分钟扣积分,结转期限视套餐而定,免费档带水印;剪映的智能切片核心功能在会员里。HotClip 免费开源、本地处理、无水印、不限时长,AI 切点附理由可审计。</p></details>
   <details><summary>需要联网吗?视频会上传到云端吗?</summary><p>素材永不上传。转写、字幕、切片、导出全程离线;只有「AI 找爆点」默认调云端大模型(只发文字稿,用你自己的 Key),接本机 Ollama 后整条流水线 <b>100% 离线</b>。</p></details>
   <details><summary>手机拍的 HDR 视频导出会发灰吗?</summary><p>PQ 或 HLG 且原色、矩阵、范围完整受支持时,HotClip 会在本机做受控色调映射并输出 <b>TV-range SDR BT.709</b>;可用的 MaxCLL / mastering 峰值会约束高光。色彩路径不完整或不受支持时标记未转换,色彩检查失败时单独提示;两者都跳过 SDR 域智能校正。普通 SDR 不变,无新增模型、上传或下载。</p></details>
   <details><summary>智能封面怎么避开黑场、模糊和转场帧?</summary><p>响度峰和均匀时刻先提名,HotClip 再在<b>最终质检后的成片</b>上本地比较清晰度、信息量、曝光、明暗跨度与短时间稳定性。黑白场和低信息帧先淘汰,一片多版按排名取不同封面;探测失败精确回退原来的响度峰。</p></details>
@@ -457,12 +457,12 @@
     <a href="https://github.com/xixihhhh/hotclip">HotClip GitHub</a>
     <a href="https://github.com/xixihhhh/ai-short-drama-skill">Dramake (短剧导演)</a>
     <a href="https://github.com/xixihhhh/clipforge">ClipForge (带货工厂)</a>
-    <a href="https://github.com/xixihhhh/hotclip/releases/latest">下载 v0.39.1</a>
+    <a href="https://github.com/xixihhhh/hotclip/releases/latest">下载 v0.40.0</a>
     <a href="alternatives/opus-clip.html">vs OpusClip</a>
     <a href="en.html">English</a>
     <a href="https://github.com/xixihhhh/hotclip/issues">反馈</a>
   </div>
-  <p>HotClip v0.39.1 · 开源 AGPL-3.0 · 仅面向自有内容与已授权切片,请遵守各平台二创与授权规则。</p>
+  <p>HotClip v0.40.0 · 开源 AGPL-3.0 · 仅面向自有内容与已授权切片,请遵守各平台二创与授权规则。</p>
 </footer>
 
 </div>

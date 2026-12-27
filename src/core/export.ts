@@ -22,7 +22,7 @@ import { buildSeriesPack, type SeriesPackSummary } from "./series-pack";
 import { buildSrt, srtLinesFromWords } from "./srt";
 import { buildEdl, type EdlClip } from "./edl";
 import { buildFcpxml, type FcpxmlClipInput } from "./fcpxml";
-import { loadReviewPageInputFromDir, writeReviewPage } from "./review-page";
+import { loadReviewPageInputFromDir, writePortableReview, writeReviewPage } from "./review-page";
 import { draftCuesFromAss, shiftDraftCues, trimDraftSegments, type DraftCue } from "./draft-cues";
 import { buildDraftContent, buildDraftMetaInfo } from "./jianying";
 import { generateAiCover, type CoverTier } from "./cover-ai";
@@ -513,6 +513,7 @@ export async function exportClips(
   signal?.throwIfAborted();
   onProgress?.({ current: 0, total: clips.length, clipId: clips[0]?.id ?? 0, stage: "preparing", preparation: "media" });
   await mkdir(outDir, { recursive: true });
+  const writtenSubtitles = new Set<string>();
   // ASS files live in a throwaway temp dir for the duration of the run.
   const needAss =
     Boolean(options.captionStyle) || Boolean(options.titleCard) || Boolean(options.openingHook) ||
@@ -1506,7 +1507,8 @@ export async function exportClips(
         const breaks = [...(shift > 0 ? [shift] : []), ...(plan?.breaks ?? []).map((b) => b + shift)];
         const srt = buildSrt(srtLinesFromWords(relWords, breaks, relTrans, { readability: true, endSec: finalDurationSec }));
         if (srt.trim()) {
-          await writeFile(outPath.replace(/\.mp4$/, ".srt"), srt, "utf8").catch(() => {});
+          await writeFile(outPath.replace(/\.mp4$/, ".srt"), srt, "utf8")
+            .then(() => writtenSubtitles.add(outPath)).catch(() => {});
         }
       }
 
@@ -1869,6 +1871,8 @@ export async function exportClips(
         const transform: TransformScore | null = render ? transformScore(transformInputsFromRender(render, options)) : null;
         return {
           file: basename(r.path),
+          // A stale sibling SRT from an older export is never part of this review.
+          subtitleFile: writtenSubtitles.has(r.path) ? basename(r.path).replace(/\.mp4$/, ".srt") : null,
           cover: r.coverPath ? basename(r.coverPath) : null,
           // AI 生成封面(v0.14 双档):与抓帧封面并存,由用户挑着用
           aiCover: aiCoverByClip.has(r.id) ? basename(aiCoverByClip.get(r.id)!) : null,
@@ -1901,13 +1905,16 @@ export async function exportClips(
         };
       }),
     };
-    await writeFile(join(outDir, "clips.json"), JSON.stringify(metadata, null, 2), "utf8").catch(() => {});
+    await writeFile(join(outDir, "clips.json"), JSON.stringify(metadata, null, 2), "utf8").catch((error) => {
+      // Never regenerate an approval page from a previous run's stale metadata.
+      if (options.reviewPage) throw error;
+    });
 
-    // 离线手机壳审阅页 review.html(零 CDN 自包含 HTML):基于刚落盘的 clips.json 与同级 .srt 构建。
+    // Keep working files local. Only the fresh review-<id> folder is for sharing.
     if (options.reviewPage && results.length > 0) {
-      await loadReviewPageInputFromDir(outDir)
-        .then((reviewInput) => writeReviewPage(join(outDir, "review.html"), reviewInput))
-        .catch(() => {});
+      const review = await loadReviewPageInputFromDir(outDir);
+      await writePortableReview(review, undefined, signal);
+      await writeReviewPage(join(outDir, "review.html"), review);
     }
 
     // 分发台账(v0.14):逐条「成片↔源区间↔导出时间」记录 + 发布侧留空列,

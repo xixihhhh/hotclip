@@ -1,12 +1,46 @@
 import { LuLayers, LuUpload, LuDownload, LuArrowRight } from "react-icons/lu";
 import { useEffect, useRef, useState } from "react";
 import { episodeStructure, type EpisodeStructure } from "../../../shared/episode-structure";
+import { getWebCaptionTemplate, isWebCaptionStyle } from "../../../shared/caption-templates";
+import { CLIP_LENGTH_RANGES } from "../../../shared/detection-options";
 import { useT } from "../i18n/store";
 import { getApi } from "../api/provider";
 import { activeBrandStyle, useBrandStore } from "../stores/brand-store";
 import { useRenderPrefs } from "../stores/render-prefs-store";
 import { useSession } from "../stores/session-store";
-import { assetFilename, assetPath, bindRecipeAsset, missingRecipeAssets, requiredAsset, RECIPE_ASSETS, type RecipeAsset, loadRecipes, makeRecipe, parseRecipe, persistRecipes, recipeSettings, RECIPE_LIMIT_BYTES, type SavedRecipe } from "../stores/episode-recipes";
+import { shareRecipe, recipeName, assetFilename, assetPath, bindRecipeAsset, missingRecipeAssets, requiredAsset, RECIPE_ASSETS, type RecipeAsset, loadRecipes, makeRecipe, parseRecipe, persistRecipes, recipeSettings, RECIPE_LIMIT_BYTES, type SavedRecipe } from "../stores/episode-recipes";
+
+type Labels = ReturnType<typeof useT>;
+function previewRows(recipe: SavedRecipe["recipe"], t: Labels, settings: Labels, brand: Labels): string[][] {
+  const rows = Object.entries({ ...recipe.settings, ...recipe.brand }).map(([key, value]) => {
+    const label = t("recipeField_" + key);
+    if (key === "captionStyle" && recipe.settings.captionStyle) {
+      const style = recipe.settings.captionStyle;
+      return [label, settings(isWebCaptionStyle(style) ? getWebCaptionTemplate(style).i18nKey
+        : "caption" + style[0].toUpperCase() + style.slice(1))];
+    }
+    if (key === "titleStyle") return [label, brand(String(value))];
+    if (key === "captionPosition") return [label, brand("pos" + String(value)[0].toUpperCase() + String(value).slice(1))];
+    if (key === "clipLength" && recipe.settings.clipLength) {
+      const range = CLIP_LENGTH_RANGES[recipe.settings.clipLength];
+      return [label, range.minSec + "–" + range.maxSec + " s"];
+    }
+    if (key === "vertical") return [label, value ? "9:16" : t("recipeOriginal")];
+    if (key === "episode" && recipe.settings.episode) {
+      const { opening, body, ending } = recipe.settings.episode;
+      return [label, [opening, body, ending].join(" / ") + " s"];
+    }
+    if (key === "cameraRegion" && recipe.settings.cameraRegion) {
+      const { x, y, width } = recipe.settings.cameraRegion;
+      return [label, [x, y, width].map((v) => Math.round(v * 100) + "%").join(" / ")];
+    }
+    return [label, typeof value === "boolean" || value === null ? t(value ? "recipeOn" : "recipeOff") : String(value)];
+  });
+  const logo = recipe.assets.logo;
+  const corners = { "top-left": "cornerTl", "top-right": "cornerTr", "bottom-left": "cornerBl", "bottom-right": "cornerBr" };
+  if (logo) rows.push([t("recipeLogo"), brand(corners[logo.corner]) + " · " + Math.round(logo.opacity * 100) + "%"]);
+  return rows;
+}
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember";
 const BUTTON = FOCUS + " rounded-lg border border-line px-2.5 py-1 text-xs font-semibold hover:border-ember disabled:opacity-40";
@@ -14,10 +48,13 @@ const BUTTON = FOCUS + " rounded-lg border border-line px-2.5 py-1 text-xs font-
 
 export function EpisodeRecipes({ onNext, canSave = false }: { onNext: () => Promise<boolean>; canSave?: boolean }) {
   const t = useT("workbench");
+  const ts = useT("settings");
+  const tb = useT("brand");
   const { prefs, setPref } = useRenderPrefs();
   const [list, setList] = useState(loadRecipes);
   const [selected, select] = useState(() => list[0]?.id ?? "");
   const [name, setName] = useState("");
+  const [preview, setPreview] = useState<SavedRecipe | null>(null);
   const [structure, setStructure] = useState<EpisodeStructure>(prefs.episode ?? { opening: 5, body: 20, ending: 5 });
   const [useStructure, setUseStructure] = useState(Boolean(prefs.episode));
   const [message, setMessage] = useState("");
@@ -76,7 +113,7 @@ export function EpisodeRecipes({ onNext, canSave = false }: { onNext: () => Prom
     const bound = item;
     const { prefs: changes, brand } = recipeSettings(bound);
     setPref(changes);
-    useBrandStore.getState().activateSnapshot(bound.recipe.name, brand);
+    useBrandStore.getState().activateSnapshot(recipeName(bound), brand);
     useSession.getState().markParamsDirty(true);
     setUseStructure(Boolean(changes.episode));
     if (changes.episode) setStructure(changes.episode);
@@ -91,16 +128,27 @@ export function EpisodeRecipes({ onNext, canSave = false }: { onNext: () => Prom
 
   async function importFile(file?: File) {
     if (!file) return;
+    setPreview(null);
     if (file.size > RECIPE_LIMIT_BYTES) throw new Error("Invalid recipe");
     const imported = { id: crypto.randomUUID(), recipe: parseRecipe(await file.text()), musicPath: "", logoPath: "" };
-    saveList([...list, imported]); select(imported.id); setUnavailable([]); setFocusTarget("select"); setMessage(t("recipeImported"));
+    setPreview(imported);
+  }
+
+  function confirmImport() {
+    if (!preview) return;
+    saveList([...list, preview]);
+    select(preview.id);
+    setUnavailable([]);
+    setFocusTarget("select");
+    setPreview(null);
+    setMessage(t("recipeImported"));
   }
 
   function download() {
     if (!item) return;
-    const url = URL.createObjectURL(new Blob([JSON.stringify(item.recipe, null, 2)], { type: "application/json" }));
+    const url = URL.createObjectURL(new Blob([JSON.stringify(shareRecipe(item.recipe), null, 2)], { type: "application/json" }));
     const a = document.createElement("a"); a.href = url;
-    a.download = item.recipe.name.replace(/[\\/:*?"<>|]/g, "-") + ".hotclip.json";
+    a.download = "hotclip-style.hotclip.json";
     a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
@@ -119,14 +167,29 @@ export function EpisodeRecipes({ onNext, canSave = false }: { onNext: () => Prom
   return <section className={canSave ? "recipe-editor" : "recipe-home"}>
     <h2><LuLayers aria-hidden="true" size={18} />{t(canSave ? "recipes" : "recipeHome")}</h2>
     <fieldset disabled={busy}>
-      {item ? <div className="recipe-selection">
+      {preview && <div className="recipe-preview" role="region" aria-label={t("recipePreview")}>
+        <strong>{t("recipePreview")} · {preview.recipe.name}</strong>
+        <dl className="my-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+          {previewRows(preview.recipe, t, ts, tb).map(([key, value]) =>
+            <div className="contents" key={key}><dt className="text-mut">{key}</dt><dd className="break-words">{value}</dd></div>)}
+        </dl>
+        {RECIPE_ASSETS.some((kind) => requiredAsset(preview, kind)) && <p className="mb-2 text-xs text-[var(--studio-alert)]">
+          {t("recipeBindAfterImport", { assets: RECIPE_ASSETS.filter((kind) => requiredAsset(preview, kind))
+            .map((kind) => t(kind === "music" ? "recipeMusic" : "recipeLogo")).join(" / ") })}
+        </p>}
+        <div className="recipe-run">
+          <button type="button" className="desk-primary" onClick={() => void action(async () => confirmImport())}>{t("recipeConfirm")}</button>
+          <button type="button" className="desk-secondary" onClick={() => setPreview(null)}>{t("recipeCancel")}</button>
+        </div>
+      </div>}
+      {!preview && (item ? <div className="recipe-selection">
         <label>{t("deskRecipeSelect")}
           <select ref={selectRef} aria-label={t("recipes")} value={selected} onChange={(e) => {
             select(e.target.value); setUnavailable([]); setFailed(false); setMessage("");
-          }}>{list.map((entry) => <option key={entry.id} value={entry.id}>{entry.recipe.name}</option>)}</select>
+          }}>{list.map((entry) => <option key={entry.id} value={entry.id}>{recipeName(entry)}</option>)}</select>
         </label>
-      </div> : <p className="recipe-empty">{t("deskRecipeEmpty")}</p>}
-      {item && RECIPE_ASSETS.map((kind) => {
+      </div> : <p className="recipe-empty">{t("deskRecipeEmpty")}</p>)}
+      {!preview && item && RECIPE_ASSETS.map((kind) => {
         const expected = requiredAsset(item, kind);
         if (!expected) return null;
         const label = t(kind === "music" ? "recipeMusic" : "recipeLogo");
@@ -135,7 +198,6 @@ export function EpisodeRecipes({ onNext, canSave = false }: { onNext: () => Prom
         return <div key={kind} className="recipe-asset-row">
           <div className="min-w-0 flex-1">
             <p className="font-semibold text-fg">{label}</p>
-            <p className="break-all text-mut">{t("recipeExpected", { name: expected })}</p>
             <p className={missing ? "break-all font-medium text-amber-400" : "break-all text-fg"} title={path || undefined}>
               {path ? t(missing ? "recipeMissingFile" : "recipeBoundFile", { name: assetFilename(path) }) : t("recipeUnbound")}
             </p>
@@ -146,19 +208,19 @@ export function EpisodeRecipes({ onNext, canSave = false }: { onNext: () => Prom
           </button>
         </div>;
       })}
-      {item && <div className="recipe-run">
+      {!preview && item && <div className="recipe-run">
         <button type="button" className="desk-primary" onClick={() => void action(() => apply(true))}>{t("recipeNext")}<LuArrowRight size={15} aria-hidden="true" /></button>
         {canSave && <button type="button" className="desk-secondary" onClick={() => void action(() => apply(false))}>{t("recipeApply")}</button>}
       </div>}
-      <div className="recipe-files">
+      <div className="recipe-files" hidden={Boolean(preview)}>
         <input ref={fileInput} type="file" accept=".json,application/json" className="hidden" onChange={(e) => {
           const file = e.target.files?.[0]; e.target.value = ""; void action(() => importFile(file));
         }} />
-        <button type="button" className={item ? "desk-quiet" : "desk-secondary"} onClick={() => fileInput.current?.click()}>
-          <LuUpload size={15} aria-hidden="true" />{t("recipeImport")}</button>
-        {item && <button type="button" className="desk-quiet" onClick={download}><LuDownload size={15} aria-hidden="true" />{t("recipeExport")}</button>}
+        {!preview && <button type="button" className={item ? "desk-quiet" : "desk-secondary"} onClick={() => fileInput.current?.click()}>
+          <LuUpload size={15} aria-hidden="true" />{t("recipeImport")}</button>}
+        {!preview && item && <button type="button" className="desk-quiet" onClick={download}><LuDownload size={15} aria-hidden="true" />{t("recipeExport")}</button>}
       </div>
-      {canSave && <details className="recipe-save" open={!item || undefined}>
+      {!preview && canSave && <details className="recipe-save" open={!item || undefined}>
         <summary>{t("recipeSave")}</summary>
         <div className="recipe-save-form">
           <label className="recipe-check"><input type="checkbox" checked={useStructure} onChange={(e) => setUseStructure(e.target.checked)} />{t("recipeStructure")}</label>

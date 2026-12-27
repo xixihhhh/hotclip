@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { bindRecipeAsset, missingRecipeAssets, makeRecipe, parseRecipe, recipeSettings } from "../stores/episode-recipes";
+import { bindRecipeAsset, missingRecipeAssets, makeRecipe, parseRecipe, recipeSettings, shareRecipe } from "../stores/episode-recipes";
 import { RENDER_PREF_DEFAULTS } from "../stores/render-prefs-store";
 import { snapshotOf } from "../stores/scheme-store";
 import { buildRenderToggles } from "../components/workbench/export-options";
@@ -20,12 +20,13 @@ it("restores the complete column after a different column was active", () => {
   expect(snapshotOf(prefs)).not.toHaveProperty("episode");
 });
 
-it("exports only asset basenames, rebinds on a second machine, and rejects unsupported formats", async () => {
+it("exports anonymous asset slots, rebinds on a second machine, and rejects unsupported formats", async () => {
   const saved = makeRecipe("A", prefs, brand);
   const raw = JSON.stringify(saved.recipe);
   for (const secret of ["/private", "C:", "outDir", "apiKey", "bgmPath"]) expect(raw).not.toContain(secret);
   const portable = parseRecipe(raw);
-  expect(portable.assets).toEqual({ music: "upbeat.mp3", logo: { name: "mark.png", corner: "top-left", opacity: 0.6 } });
+  expect(portable.assets).toEqual({ music: true, logo: { corner: "top-left", opacity: 0.6 } });
+  for (const secret of ["upbeat.mp3", "mark.png", "final score", "genreId", "sensitiveWords"]) expect(raw).not.toContain(secret);
   const api = { probeMedia: vi.fn(), selectAudio: vi.fn(async () => "/new/bg.mp3"), selectImage: vi.fn(async () => "/new/logo.png") };
   const fresh = { ...saved, recipe: portable, musicPath: "", logoPath: "" };
   expect(await missingRecipeAssets(fresh, api)).toEqual(["music", "logo"]);
@@ -43,4 +44,24 @@ it("exports only asset basenames, rebinds on a second machine, and rejects unsup
   expect(api.selectAudio).toHaveBeenCalledTimes(1);
   expect(() => parseRecipe('{"version":2}')).toThrow();
   expect(() => parseRecipe(JSON.stringify({ ...portable, settings: { ...portable.settings, episode: { opening: -2 } } }))).toThrow();
+});
+
+it("keeps private author preferences local and cannot resurrect old bindings on import", () => {
+  const saved = makeRecipe("Private project", {
+    ...prefs, products: ["private product"], sensitiveWords: ["private terms"], genreCustom: "private rubric",
+    creatorProfileId: "private-id", briefExclude: "private exclusions", fullScan: true,
+    aiCover: "premium", translate: true, publishCopy: true, variants: 3,
+  }, brand);
+  const publicFile = JSON.stringify(shareRecipe(saved.recipe));
+  expect(JSON.stringify(saved.recipe)).toBe(publicFile);
+  for (const key of ["Private project", "private", "genreCustom", "briefExclude", "briefFocus", "creatorProfileId",
+    "products", "sensitiveWords", "fullScan", "aiCover", "publishCopy", "translate", "variants", "upbeat.mp3", "mark.png"]) {
+    expect(publicFile).not.toContain(key);
+  }
+  expect(recipeSettings(saved).prefs.genreCustom).toBe("private rubric");
+  const imported = parseRecipe(publicFile);
+  expect(() => recipeSettings({ id: "new", recipe: imported, musicPath: "", logoPath: "" })).toThrow(/music, logo/);
+  const clean = recipeSettings({ id: "another", recipe: { ...imported, assets: {} }, musicPath: "old.mp3", logoPath: "old.png" });
+  expect(clean.prefs.bgmPath).toBe("");
+  expect(clean.brand.watermark).toBeUndefined();
 });
