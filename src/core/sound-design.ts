@@ -119,6 +119,8 @@ export interface SoundDesignOptions {
   sfxDir?: string;
   /** BGM 文件路径(可选);循环铺满全片并对人声闪避。 */
   bgmPath?: string;
+  /** A silent source still accepts an explicitly bound soundtrack. */
+  hasAudio?: boolean;
   /** 成片时长(秒)——BGM 截断与收尾淡出需要。 */
   durationSec: number;
   /** 出片开了响度标准化时,混音后再过一遍 loudnorm 保住 -14 LUFS。 */
@@ -132,7 +134,7 @@ export function hasSoundDesignWork(o: Pick<SoundDesignOptions, "cues" | "bgmPath
 
 /**
  * 组装声音设计后处理的 ffmpeg 参数(纯函数):
- * 输入 0 = 成片,1..N = 各音效 wav,末路 = BGM(-stream_loop 循环)。
+ * 输入 0 = 成片,1..N = 各音效 wav,末路 = BGM(在音频滤镜中循环)。
  * 人声 → (asplit 出闪避侧链) → 与 BGM(sidechaincompress)与各音效(adelay)
  * amix(normalize=0 保持既有电平)→ 可选 loudnorm → 视频流复制回容器。
  */
@@ -148,12 +150,14 @@ export function buildSoundDesignArgs(
   const mixIns: string[] = [];
   let inputIdx = 1;
 
-  // 人声:有 BGM 时分出一路做闪避侧链
+  // A finite silent base gives amix the same clock for videos without audio.
+  const base = o.hasAudio === false ? "[silent]" : "[0:a]";
+  if (o.hasAudio === false) graph.push(`anullsrc=r=48000:cl=stereo:d=${o.durationSec.toFixed(3)}[silent]`);
   if (o.bgmPath) {
-    graph.push("[0:a]asplit=2[voice][sc]");
+    graph.push(`${base}asplit=2[voice][sc]`);
     mixIns.push("[voice]");
   } else {
-    mixIns.push("[0:a]");
+    mixIns.push(base);
   }
 
   // 音效:各自 adelay 到打点时刻(左右声道同延迟),统一混入电平
@@ -165,12 +169,15 @@ export function buildSoundDesignArgs(
     inputIdx++;
   }
 
-  // BGM:无限循环读入 → 截到片长 → 基准衰减 → 对人声侧链闪避 → 收尾淡出
+  // Loop decoded samples, not the demuxer. FFmpeg 6 can hang on shutdown
+  // with an infinite -stream_loop input even after atrim reaches EOF.
   if (o.bgmPath) {
-    inputs.push("-stream_loop", "-1", "-i", o.bgmPath);
+    inputs.push("-i", o.bgmPath);
+    const samples = Math.max(1, Math.round(o.durationSec * 48_000));
     const fadeStart = Math.max(0, o.durationSec - BGM_TAIL_FADE_SEC);
     graph.push(
-      `[${inputIdx}:a]atrim=end=${o.durationSec.toFixed(3)},asetpts=PTS-STARTPTS,` +
+      `[${inputIdx}:a]aresample=48000,atrim=end_sample=${samples},aloop=loop=-1:size=${samples},` +
+        `atrim=end_sample=${samples},asetpts=N/SR/TB,` +
         `volume=${BGM_GAIN_DB}dB[bgmv]`,
       // 闪避参数:人声一起就把 BGM 再压 ~10dB,松手 0.5s 缓升——「说话让路」
       `[bgmv][sc]sidechaincompress=threshold=0.015:ratio=8:attack=60:release=500[bgmduck]`,

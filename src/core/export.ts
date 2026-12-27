@@ -1321,6 +1321,7 @@ export async function exportClips(
                 cues,
                 sfxDir: cues.length > 0 ? await ensureSfxDir() : undefined,
                 bgmPath: options.bgmPath,
+                hasAudio: srcInfo?.hasAudio,
                 durationSec: soundDur,
                 normalizeLoudness: options.normalizeLoudness,
               },

@@ -1,5 +1,13 @@
 import { describe, it, expect } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { execFileSync } from "node:child_process";
+import { resolveFfmpegPath } from "../binaries";
+import { runFfmpeg } from "../cut";
+import { probeMedia } from "../probe";
 import {
+  applySoundDesign,
   planSfxCues,
   buildSoundDesignArgs,
   hasSoundDesignWork,
@@ -78,7 +86,8 @@ describe("buildSoundDesignArgs", () => {
       normalizeLoudness: true,
     });
     const joined = args.join(" ");
-    expect(joined).toContain("-stream_loop -1");
+    expect(joined).not.toContain("-stream_loop");
+    expect(joined).toContain("aloop=loop=-1:size=1440000,atrim=end_sample=1440000");
     const graph = args[args.indexOf("-filter_complex") + 1];
     expect(graph).toContain("asplit=2[voice][sc]");
     expect(graph).toContain("sidechaincompress");
@@ -106,3 +115,24 @@ describe("synthSfxArgs", () => {
     }
   });
 });
+
+it.each([true, false])("finishes short WAV loops with source audio %s and mixes through the last repetition", async (hasAudio) => {
+  const dir = await mkdtemp(join(tmpdir(), "hotclip-short-loop-"));
+  const media = join(dir, "source.mp4");
+  const music = join(dir, "short.wav");
+  try {
+    await runFfmpeg(["-hide_banner", "-f", "lavfi", "-i", "color=c=blue:s=160x90:r=10:d=8",
+      ...(hasAudio ? ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono:d=8", "-c:a", "aac"] : []),
+      "-c:v", "libx264", "-pix_fmt", "yuv420p", media]);
+    await runFfmpeg(["-hide_banner", "-f", "lavfi", "-i", "anoisesrc=r=44100:d=2:a=0.08:seed=42", music]);
+    await applySoundDesign(media, { bgmPath: music, durationSec: 8, hasAudio, cues: [], normalizeLoudness: true },
+      AbortSignal.timeout(12_000));
+    const info = await probeMedia(media);
+    expect(info.hasAudio).toBe(true);
+    expect(info.durationSec).toBeCloseTo(8, 1);
+    const tail = execFileSync(resolveFfmpegPath(), ["-v", "error", "-ss", "6.1", "-i", media,
+      "-t", "0.4", "-vn", "-f", "s16le", "-"]);
+    expect(tail.length).toBeGreaterThan(0);
+    expect(tail.some((byte) => byte !== 0)).toBe(true);
+  } finally { await rm(dir, { recursive: true, force: true, maxRetries: 3 }); }
+}, 25_000);
