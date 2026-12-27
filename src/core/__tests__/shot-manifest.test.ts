@@ -78,8 +78,8 @@ describe("Unified shot-manifest.json exporter", () => {
       score: 92,
       hook: "Here is the mistake 90% of founders make.",
       subtitles: [
-        { start_s: 12.5, end_s: 16, text: "Here is the mistake" },
-        { start_s: 16, end_s: 20, text: "90% of founders make." },
+        { start_s: 0, end_s: 3.5, text: "Here is the mistake" },
+        { start_s: 3.5, end_s: 7.5, text: "90% of founders make." },
       ],
     });
 
@@ -89,7 +89,7 @@ describe("Unified shot-manifest.json exporter", () => {
       source_out_s: 50,
       timeline_in_s: 15,
       timeline_out_s: 25,
-      subtitles: [{ start_s: 41, end_s: 45, text: "First point" }],
+      subtitles: [{ start_s: 16, end_s: 20, text: "First point" }],
     });
 
     expect(manifest.shots[2]).toMatchObject({
@@ -98,8 +98,40 @@ describe("Unified shot-manifest.json exporter", () => {
       source_out_s: 70,
       timeline_in_s: 25,
       timeline_out_s: 35,
-      subtitles: [{ start_s: 62, end_s: 68, text: "Second point" }],
+      subtitles: [{ start_s: 27, end_s: 33, text: "Second point" }],
     });
+  });
+
+  it("remaps source cues onto the output clock after a jump cut", () => {
+    const { shots } = buildHotClipShotManifest([{
+      id: "jump", sourceUri: "episode.mp4", sourceInSec: 10, sourceOutSec: 32,
+      segments: [{ startSec: 10, endSec: 12 }, { startSec: 30, endSec: 32 }],
+      subtitles: [
+        { startSec: 10.5, endSec: 11, text: "first" },
+        { startSec: 12, endSec: 30, text: "cut" },
+        { startSec: 30.5, endSec: 31, text: "second" },
+      ],
+    }]);
+    expect(shots.map((s) => s.subtitles)).toEqual([
+      [{ start_s: 0.5, end_s: 1, text: "first" }],
+      [{ start_s: 2.5, end_s: 3, text: "second" }],
+    ]);
+  });
+
+  it("clips crossing cues, skips zero-length cues and accounts for previous clips", () => {
+    const { shots } = buildHotClipShotManifest([
+      { id: "intro", sourceUri: "a.mp4", sourceInSec: 8, sourceOutSec: 9.25 },
+      { id: "part", sourceUri: "b.mp4", sourceInSec: 10, sourceOutSec: 12, subtitles: [
+        { startSec: 9, endSec: 10.25, text: "start" },
+        { startSec: 11.5, endSec: 15, text: "tail" },
+        { startSec: 11, endSec: 11.0001, text: "too short" },
+        { startSec: 14, endSec: 15, text: "elsewhere" },
+      ] },
+    ]);
+    expect(shots[1].subtitles).toEqual([
+      { start_s: 1.25, end_s: 1.5, text: "start" },
+      { start_s: 2.75, end_s: 3.25, text: "tail" },
+    ]);
   });
 
   it("writes a valid JSON file atomically via writeHotClipShotManifest", async () => {

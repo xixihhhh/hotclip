@@ -18,7 +18,7 @@ import { SAFE_ZONE_PLATFORMS } from "../shared/safe-zones";
 export const MCP_PROTOCOL_VERSION = "2024-11-05";
 
 /** HotClip MCP Server 版本号。 */
-export const MCP_SERVER_VERSION = "0.39.0";
+export const MCP_SERVER_VERSION = "0.39.1";
 
 export interface JsonRpcMessage {
   jsonrpc?: string;
@@ -304,6 +304,7 @@ export const MCP_TOOLS: McpToolDef[] = [
               segments: { type: "array", minItems: 1, items: timeSegmentSchema },
               aspectRatio: { type: "string" },
               subtitles: {
+                description: "Absolute source-media seconds. Cues are clipped to each kept segment and remapped to the output timeline.",
                 type: "array",
                 items: {
                   type: "object",

@@ -34,6 +34,7 @@ export interface ShotManifestClipInput {
   score?: number;
   hook?: string;
   reason?: string;
+  /** Absolute source-media times. The exported cues use the final timeline clock. */
   subtitles?: Array<{ startSec: number; endSec: number; text: string }>;
 }
 
@@ -207,7 +208,7 @@ function formatSubtitlesForRange(
   subtitles: ShotManifestClipInput["subtitles"],
   rangeStart: number,
   rangeEnd: number,
-  filterByOverlap: boolean
+  timelineStart: number
 ): Array<{ start_s: number; end_s: number; text: string }> | undefined {
   if (!subtitles || subtitles.length === 0) return undefined;
   const valid = subtitles.filter(
@@ -220,23 +221,16 @@ function formatSubtitlesForRange(
   );
   if (valid.length === 0) return undefined;
 
-  if (!filterByOverlap) {
-    return valid.map((s) => ({
-      start_s: roundSec(s.startSec),
-      end_s: roundSec(s.endSec),
-      text: s.text.trim(),
-    }));
-  }
-
-  const sliced = valid
-    .map((s) => {
-      const start = Math.max(rangeStart, s.startSec);
-      const end = Math.min(rangeEnd, s.endSec);
-      return end > start
-        ? { start_s: roundSec(start), end_s: roundSec(end), text: s.text.trim() }
-        : null;
-    })
-    .filter((s): s is { start_s: number; end_s: number; text: string } => s !== null);
+  // Clip in source time, then translate each kept span exactly once. Adjacent
+  // segments share a half-open boundary so a cue never leaks into a cut.
+  const sliced = valid.flatMap((s) => {
+    const start = Math.max(rangeStart, s.startSec);
+    const end = Math.min(rangeEnd, s.endSec);
+    if (end <= start) return [];
+    const start_s = roundSec(timelineStart + (start - rangeStart));
+    const end_s = roundSec(timelineStart + (end - rangeStart));
+    return end_s > start_s ? [{ start_s, end_s, text: s.text.trim() }] : [];
+  });
 
   return sliced.length > 0 ? sliced : undefined;
 }
@@ -263,13 +257,12 @@ export function buildHotClipShotManifest(
       (seg) => Number.isFinite(seg.startSec) && Number.isFinite(seg.endSec) && seg.endSec > seg.startSec
     );
 
-    const ranges: Array<{ id: string; startSec: number; endSec: number; multi: boolean }> =
+    const ranges: Array<{ id: string; startSec: number; endSec: number }> =
       validSegments.length > 0
         ? validSegments.map((seg, idx) => ({
             id: validSegments.length === 1 ? clip.id : `${clip.id}_seg_${idx + 1}`,
             startSec: Math.max(0, seg.startSec),
             endSec: Math.max(0, seg.endSec),
-            multi: validSegments.length > 1,
           }))
         : Number.isFinite(clip.sourceInSec) &&
             Number.isFinite(clip.sourceOutSec) &&
@@ -279,14 +272,15 @@ export function buildHotClipShotManifest(
                 id: clip.id,
                 startSec: Math.max(0, clip.sourceInSec),
                 endSec: Math.max(0, clip.sourceOutSec),
-                multi: false,
               },
             ]
           : [];
 
     for (const range of ranges) {
       const duration = range.endSec - range.startSec;
-      const timelineIn = roundSec(timelineCursor);
+      if (duration <= 0) continue;
+      const timelineStart = timelineCursor;
+      const timelineIn = roundSec(timelineStart);
       timelineCursor += duration;
       const timelineOut = roundSec(timelineCursor);
 
@@ -294,7 +288,7 @@ export function buildHotClipShotManifest(
         clip.subtitles,
         range.startSec,
         range.endSec,
-        range.multi
+        timelineStart
       );
 
       shots.push({

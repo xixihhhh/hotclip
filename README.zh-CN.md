@@ -63,7 +63,11 @@
 
 > **[Hub](https://xixihhhh.github.io/)** · **HotClip (切片)** · **[Dramake (短剧导演)](https://github.com/xixihhhh/ai-short-drama-skill)** · **[ClipForge (带货工厂)](https://github.com/xixihhhh/clipforge)** —— 全部通过标准 `shot-manifest.json` v1.0（`tracks[].kind`）无缝互通。
 
-## ✨ v0.39.0 更新亮点
+## ✨ v0.39.1 更新亮点
+
+跳剪字幕已按成片时间轴导出。[查看发布说明](docs/releases/v0.39.1.md)
+
+### v0.39.0
 
 - **单 `<video>` + `<canvas>` 统一预览架构**：彻底移除非分屏模式下第二个 `<video>` 的重复拉流与解码路径，由统一 `<canvas>` 管线（`src/shared/preview-crop.ts`）实时渲染 9:16 竖屏取景，长录播预览 CPU 与内存占用显著下降。
 - **B站 URL 一键自动拉弹幕（Discussion #33）**：粘贴 `bilibili.com` / `b23.tv` 链接导入时自动拉取 `.danmaku.xml` 弹幕轨并同步落盘标准同名 `.xml`，自动点亮时间轴粉色弹幕热度曲线并接入 AI 找爆点，桌面端与 MCP `ingest_url` 默认开启。
@@ -159,14 +163,14 @@ scoop bucket add xixihhhh https://github.com/xixihhhh/scoop-bucket && scoop inst
 无需克隆仓库，直接通过 **12 工具本地 MCP Server** 接入 Claude Code、Claude Desktop、Cursor 或任意 MCP 客户端：
 
 ```bash
-# Claude Code 一行注册（直接拉取 GitHub Release 压缩包；发布至 npm 后可简写为 npx -y hotclip-mcp）
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.0/hotclip-mcp-0.39.0.tgz
+# Claude Code 一行注册（直接拉取 GitHub Release 压缩包）
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz
 
 # OpenAI Codex CLI 一行注册
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.0/hotclip-mcp-0.39.0.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz
 
 # 或直接通过 stdio 启动
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.0/hotclip-mcp-0.39.0.tgz
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz
 ```
 
 也可直接写入 MCP 客户端配置（`claude_desktop_config.json` / `.mcp.json` 等）：
@@ -176,7 +180,7 @@ npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.0/hotclip-mcp
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.39.0/hotclip-mcp-0.39.0.tgz"],
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz"],
       "env": {
         "HOTCLIP_LLM_BASE_URL": "http://localhost:11434/v1",
         "HOTCLIP_LLM_MODEL": "qwen3:8b"
@@ -185,8 +189,6 @@ npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.0/hotclip-mcp
   }
 }
 ```
-
-> 待 `hotclip-mcp` 正式发布到 npm 后，以上压缩包 URL 均可简写为 `npx -y hotclip-mcp`。
 
 - **插件与技能生态**：仓库同步提供 **`plugin.json`**（通用插件含 `extensions["com.openai"]`）、**`.agents/plugins`**（Codex 插件市场）、**`.codex-plugin`**、**`.claude-plugin`**、**`.cursor-plugin`**、**`.clawhub`**、**`skills.sh.json`**、**`packages/hotclip-mcp/server.json`**（官方 MCP Registry）与 **`install.md`**，并保留 `skills/hotclip/SKILL.md`。
 - **12 工具完整能力**：`ingest_url`、`transcribe_video`、`search_evidence`、`detect_highlights`、`clip_video`、`stitch_segments`、`export_jianying`、`export_shot_manifest`、`score_deformation`、`ingest_feedback`、`export_fcpxml` 与 `export_review_page`。
@@ -253,8 +255,8 @@ HotClip 与另外两个同作者开源项目通过统一的 **`shot-manifest.jso
 | **[ClipForge](https://github.com/xixihhhh/clipforge)** | **生成 · 克隆 · 批量出片** — 一张商品图或一句话主题批量生成带货 / UGC 短视频 | 消费 `shot-manifest.json` 与 `.hotclip.json` 配方，按统一品牌风格批量扩产变体 |
 
 **配套开源工具（HotClip 出片后的自然下一棒）：**
-- 🎞️ **[CutBridge](https://github.com/xixihhhh/cutbridge)**（[官网](https://xixihhhh.github.io/cutbridge/)）—— 无损双向剪辑工程转换器：打通 **FCPXML v1.10（达芬奇 DaVinci Resolve）/ 剪映与 CapCut / Premiere Pro / OTIO / `shot-manifest.json`**，附带时间轴可视化 `git diff` 与 8 条交付前预审（`npx cutbridge`）。
-- 🖼️ **[ThumbLab 封测实验室](https://github.com/xixihhhh/thumblab)**（[离线 PWA 在线用](https://xixihhhh.github.io/thumblab/)）—— 切片导出后的封面优化神器：**6 大平台真实信息流模拟器**（YouTube / B站 / 小红书 / 抖音 / TikTok·Reels / 公众号）+ **确定性点击率视觉审计**（安全区遮挡 %、120px 手机眯眼测试、暗黑模式融边预警）+ 视频清晰度峰值抽帧多画幅封面编辑器（`npx thumblab` · `thumblab mcp`）。
+- 🎞️ **[CutBridge](https://github.com/xixihhhh/cutbridge)**（[官网](https://xixihhhh.github.io/cutbridge/)）—— 无损双向剪辑工程转换器：打通 **FCPXML v1.10（达芬奇 DaVinci Resolve）/ 剪映与 CapCut / Premiere Pro / OTIO / `shot-manifest.json`**，附带时间轴可视化 `git diff` 与 8 条交付前预审（[命令行用法](https://github.com/xixihhhh/cutbridge#readme)）。
+- 🖼️ **[ThumbLab 封测实验室](https://github.com/xixihhhh/thumblab)**（[离线 PWA 在线用](https://xixihhhh.github.io/thumblab/)）—— 切片导出后的封面优化神器：**6 大平台真实信息流模拟器**（YouTube / B站 / 小红书 / 抖音 / TikTok·Reels / 公众号）+ **确定性点击率视觉审计**（安全区遮挡 %、120px 手机眯眼测试、暗黑模式融边预警）+ 视频清晰度峰值抽帧多画幅封面编辑器（[CLI](https://github.com/xixihhhh/thumblab#readme) · `thumblab mcp`）。
 
 ## 适用人群
 
@@ -262,7 +264,7 @@ HotClip 与另外两个同作者开源项目通过统一的 **`shot-manifest.jso
 - **播客主 / 访谈节目**：支持直接订阅 **播客 RSS** 或导入多人对谈视频——**多机位播客自动切镜**按 `S1`/`S2` 发言人自动切竖屏或双人分屏，纯音频自动合成波形 **Audiogram** 视频。
 - **带货与多账号矩阵团队（已授权）**：商品转化逻辑选段、**120+ 违禁词扫描**、**变形度评分**、一片多版差异化包装与分平台发布包一次齐套。
 - **知识区 UP 主 / 口播创作者**：自动去气口剪口头禅、逐句稿即点即改与热词词表、完整 SRT 导出，以及 **AI 风格克隆**保持系列栏目统一调性。
-- **AI Agent 与自动化管线**：一行接入 `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.0/hotclip-mcp-0.39.0.tgz`（发布至 npm 后为 `npx -y hotclip-mcp`），让 Claude Code、Codex 或自动化工作流全本地完成拉片、选段、克隆风格、导出 FCPXML / `review.html` 与出片。
+- **AI Agent 与自动化管线**：一行接入 `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz`，让 Claude Code、Codex 或自动化工作流全本地完成拉片、选段、克隆风格、导出 FCPXML / `review.html` 与出片。
 
 ## 功能一览
 
@@ -363,17 +365,18 @@ pnpm cli doctor --download                                                      
 pnpm quality:eval                                                                 # 本地黄金集 CER/WER 与 recall@K
 ```
 
-- **零克隆 MCP**：`npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.0/hotclip-mcp-0.39.0.tgz`（发布至 npm 后为 `npx -y hotclip-mcp`；附 `.agents/plugins`、`.claude-plugin` 与 `.clawhub`）。
+- **零克隆 MCP**：`npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.39.1/hotclip-mcp-0.39.1.tgz`（附 `.agents/plugins`、`.claude-plugin` 与 `.clawhub`）。
 - **本机视觉模型对比**：`HOTCLIP_VISION_MODELS=qwen3-vl:4b,qwen3.5:4b pnpm quality:eval:vision` 在同一组接触表上横向评测本机 Ollama 视觉模型。
 - **自带模型更自由**：默认免费本地模型，也可一键接 [Atlas Cloud](https://www.atlascloud.ai)、DeepSeek、百炼、GLM、Kimi、硅基流动、OpenRouter、OpenAI、fal.ai 或本机 Ollama 全离线运行。
 </details>
 
 ## 最近更新
 
+- **[v0.39.1](docs/releases/v0.39.1.md)** (2026-12-27) 按剪辑段裁剪并映射源片字幕，修复跳剪后字幕错位或丢失。
 - **[v0.39.0](docs/releases/v0.39.0.md)**（2026-12-26）：单 `<video>` + `<canvas>` 统一预览架构（彻底移除非分屏重复拉流解码，显著降低长录播 CPU/内存占用）；**B站 URL 一键自动拉弹幕**（Discussion #33，自动拉取 `.danmaku.xml` 并同步落盘 `.xml` 接入热度曲线与爆点检测，桌面端与 MCP 默认开启）；桌面端接通**草稿优先 Publish Bridge**（硬锁定 `draft: true`，支持 Webhook / `social-auto-upload` / Postiz 连通性检测与一键推送草稿）；桌面端接通 **Creator Profiles 创作者风格档案**（设置页管理 + 工作台一键切换，自动注入检测提示词与导出关键词强调）；新增 **Homebrew Cask / Scoop** 一行安装、首屏预览动图、**5 国语言 README**（英/简中/日/韩/西）与每周生产安全扫描 CI（0 Critical / 0 High / 0 prod 告警）。
 - **[v0.38.1](docs/releases/v0.38.1.md)**（2026-12-25）：大视频预览流背压加固（合并 PR #47 by `@LucasLopes1122` + `settled` 取消守卫与 0 字节/`HEAD` 保护，解决 4GB+ 长录播内存飙升卡死）；修复 **Parakeet TDT v3** 与 **Whisper Turbo** 桌面端未注册静默回退问题；桌面端接通免 Key 60 秒示例工程、**FCPXML v1.10** 与离线 **`review.html`** 导出开关、YouTube Heatmap 自动发现与本地 B站/抖音弹幕导入及偏移校准；安全依赖治理（`vitest@5`、`tar@8`、`pnpm.overrides`，Dependabot 107 → 2，0 Critical/High，生产依赖 0 告警）；三仓统一 `shot-manifest.json` v1.0（`tracks[].kind`）、全端 Agent 插件清单、Community Health 100% 与发布同步 CI 校验。
 - **[v0.38.0](docs/releases/v0.38.0.md)**（2026-12-18）：全球本地 ASR（**158 MiB** 纯 int8 SenseVoice 体积缩小 84% + **Parakeet TDT v3** + **Whisper Turbo**）；YouTube 最多重播热力图（**Signal #10**）与紧凑小模型 Listwise 重排；硬件加速离屏字幕渲染器 + **12 套 HTML/CSS/WAAPI 动效模板**；**FCPXML v1.10** 专业后期导出；文本划删剪辑（VAD 守卫）与竖屏直播直通；离线手机框 **`review.html`** + **12 工具 MCP**（`export_fcpxml`、`export_review_page`）+ `.agents/plugins`；创作者画像、免 Key 60 秒示例工程、默认建草稿的 Postiz / `social-auto-upload` 桥接；升级 **Electron 45.8.2**（macOS 13+）、`electron-vite@6`、`sherpa-onnx-node@2.0.4`、`onnxruntime-node@1.31.1`、React 19.3.1 与 V8 沙箱稳定性修复。
-- **[v0.37.0](docs/releases/v0.37.0.md)**：零克隆 10 工具 MCP Server（`npx -y hotclip-mcp`）+ `.clawhub` / `.claude-plugin`；全球链接 / 直播回放 / 播客 RSS 导入与直播聊天转弹幕热度；AI 风格克隆导出 `.hotclip.json`；多机位播客自动切镜（`S1`/`S2`）；统一 `shot-manifest.json` 跨仓库互通；英文优先文档与社区治理完善。
+- **[v0.37.0](docs/releases/v0.37.0.md)**：零克隆 10 工具 MCP Server+ `.clawhub` / `.claude-plugin`；全球链接 / 直播回放 / 播客 RSS 导入与直播聊天转弹幕热度；AI 风格克隆导出 `.hotclip.json`；多机位播客自动切镜（`S1`/`S2`）；统一 `shot-manifest.json` 跨仓库互通；英文优先文档与社区治理完善。
 - **[v0.36.0](docs/releases/v0.36.0.md)**（2026-11-30）：逐句稿新增「导出完整 SRT」与「复制 SRT」，保留最新修订稿与源时间码，不受搜索与说话人筛选影响。
 - **[v0.35.2](docs/releases/v0.35.2.md)**（2026-11-21）：全新专业剪辑工作区，分区呈现源监视器、输出取景、胶片时间线与检查器，支持浅深色与键盘操作。[工作台截图](docs/media/workspace-v0.35.2.webp)。
 - **[v0.35.0 – v0.35.1](docs/releases/v0.35.0.md)**（2026-11-21）：便携「下一期栏目配方」（`.hotclip.json`）、音乐与水印独立绑定、剪映草稿可编辑标题/字幕轨、29.97 NDF 帧精确 EDL。

@@ -35,8 +35,8 @@ const EXPECTED_TOOL_NAMES = [
   "export_review_page",
 ];
 
-describe("HotClip MCP protocol v0.39.0", () => {
-  it("initialize reports protocol version, capabilities, and default server version 0.39.0", async () => {
+describe("HotClip MCP protocol v0.39.1", () => {
+  it("initialize reports protocol version, capabilities, and default server version 0.39.1", async () => {
     const res = await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }, noop);
     expect(res).toEqual({
       jsonrpc: "2.0",
@@ -44,10 +44,10 @@ describe("HotClip MCP protocol v0.39.0", () => {
       result: {
         protocolVersion: MCP_PROTOCOL_VERSION,
         capabilities: { tools: {} },
-        serverInfo: { name: "hotclip", version: "0.39.0" },
+        serverInfo: { name: "hotclip", version: "0.39.1" },
       },
     });
-    expect(MCP_SERVER_VERSION).toBe("0.39.0");
+    expect(MCP_SERVER_VERSION).toBe("0.39.1");
   });
 
   it("notifications do not produce a response", async () => {
@@ -346,7 +346,7 @@ describe("executable MCP tools (pure & local)", () => {
         title: "Why local AI wins",
         hook: "Nobody talks about latency",
         score: 94,
-        subtitles: [{ start_s: 12.5, end_s: 15, text: "Nobody talks about latency" }],
+        subtitles: [{ start_s: 0, end_s: 2.5, text: "Nobody talks about latency" }],
       });
       expect(parsed.manifest.shots[1]).toMatchObject({
         id: "recap-02_seg_1",
