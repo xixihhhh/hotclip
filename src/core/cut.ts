@@ -474,6 +474,9 @@ export function buildJumpCutArgs(
     "-filter_complex", parts.join(";"),
     "-map", "[vout]",
     ...(hasAudio ? ["-map", "[aout]"] : []),
+    // concat may omit its nominal frame rate. In that case some builds
+    // synthesize a 25 fps output. Keep the actual joined timestamps instead.
+    "-fps_mode:v", "passthrough", "-enc_time_base:v", "1:90000",
     ...videoEncoderArgs(options.encoder ?? "libx264", Number(crf), preset),
     "-pix_fmt", "yuv420p",
     ...(options.color ? colorOutputArgs(options.color) : []),

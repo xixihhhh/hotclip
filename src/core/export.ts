@@ -1064,7 +1064,7 @@ async function exportBatch(
       const cacheKey = renderCacheReady
         ? createRenderCacheKey({
             source: cacheSource,
-            implementation: "export-base-v1",
+            implementation: baseKind === "jump-cut" ? "export-jump-pts-v2" : "export-base-v1",
             kind: baseKind,
             segments: baseSegments,
             options: {

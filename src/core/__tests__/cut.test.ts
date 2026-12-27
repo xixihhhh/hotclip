@@ -66,6 +66,18 @@ describe("buildCutArgs", () => {
     expect(graph).toContain("[0:2]atrim=start=0.000:end=2.000");
   });
 
+  it("passes through joined frame timestamps for silent and audio-backed sources", () => {
+    for (const audioStreamIndex of [-1, 1]) {
+      const args = buildJumpCutArgs("in.mp4", "out.mp4", 0.5, [
+        { startSec: 0.5, endSec: 1.75 }, { startSec: 3.75, endSec: 5 },
+      ], { audioStreamIndex });
+      expect(args[args.indexOf("-fps_mode:v") + 1]).toBe("passthrough");
+      expect(args[args.indexOf("-enc_time_base:v") + 1]).toBe("1:90000");
+      expect(args.includes("[aout]")).toBe(audioStreamIndex >= 0);
+      expect(args[args.indexOf("-filter_complex") + 1]).toContain("concat=n=2:v=1:a=" + (audioStreamIndex < 0 ? 0 : 1));
+    }
+  });
+
   it("copy mode: stream copy, no encoder flags", () => {
     const args = buildCutArgs("/v/in.mp4", "/v/out.mp4", 10, 20, { mode: "copy" });
     expect(args).toContain("copy");
