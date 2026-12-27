@@ -116,7 +116,7 @@ async function checkBinary(
       name,
       status: "fail",
       detail: e instanceof Error ? e.message : String(e),
-      fix: zh ? "重新安装应用以恢复内置媒体工具" : "Reinstall the app to restore its bundled media tools",
+      fix: zh ? "请安装可在终端运行的 FFmpeg 和 ffprobe，或重新安装应用" : "Install FFmpeg and ffprobe on PATH or reinstall the app",
     };
   }
 }

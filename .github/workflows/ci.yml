@@ -53,3 +53,6 @@ jobs:
 
       - name: Test bundled MCP over stdio
         run: node tools/smoke-mcp-bundle.mjs
+
+      - name: Check a script-disabled npm install and real caption export
+        run: node tools/smoke-mcp-scriptless.mjs

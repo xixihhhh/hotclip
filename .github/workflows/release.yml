@@ -101,6 +101,9 @@ jobs:
       - name: Pack hotclip-mcp tarball
         run: mkdir -p dist-mcp && (cd packages/hotclip-mcp && npm pack --ignore-scripts --pack-destination ../../dist-mcp)
 
+      - name: Verify the release tarball with install scripts disabled
+        run: node tools/smoke-mcp-scriptless.mjs dist-mcp/hotclip-mcp-*.tgz
+
       - uses: actions/upload-artifact@v7
         with:
           name: installers-mcp

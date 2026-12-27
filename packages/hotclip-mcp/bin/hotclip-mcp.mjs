@@ -6,7 +6,7 @@ import { homedir } from "os";
 import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
 
-const VERSION = "0.41.0";
+const VERSION = "0.41.1";
 const RELEASE_TARBALL = `https://github.com/xixihhhh/hotclip/releases/download/v${VERSION}/hotclip-mcp-${VERSION}.tgz`;
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const pkgRoot = resolve(__dirname, "..");
@@ -85,27 +85,18 @@ function printConfig() {
 }
 
 function checkBinary(label, pkgResolver, fallbackCmd) {
-  let binPath = null;
-  let source = "system PATH";
-  try {
-    binPath = pkgResolver();
-    if (binPath) source = "bundled npm binary";
-  } catch {
-    binPath = null;
+  let bundled;
+  try { bundled = pkgResolver(); } catch { /* optional dependency */ }
+  for (const cmd of [bundled, fallbackCmd]) {
+    if (!cmd) continue;
+    try {
+      const out = execFileSync(cmd, ["-version"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 10_000 });
+      const firstLine = out.split(/\r?\n/)[0]?.trim() || "available";
+      return { ok: true, label, detail: `${firstLine} (${cmd === fallbackCmd ? "system PATH" : "bundled npm binary"})` };
+    } catch { /* postinstall may have been disabled */ }
   }
-  const cmd = binPath || fallbackCmd;
-  try {
-    const out = execFileSync(cmd, ["-version"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-    const firstLine = out.split(/\r?\n/)[0]?.trim() || "available";
-    return { ok: true, label, detail: `${firstLine} (${source})` };
-  } catch {
-    return {
-      ok: false,
-      label,
-      detail: `not found via ${source} or PATH`,
-      fix: `Install ${fallbackCmd} (e.g. brew install ffmpeg) or ensure optionalDependencies are installed.`,
-    };
-  }
+  return { ok: false, label, detail: "No executable found in the package or on PATH",
+    fix: "Install FFmpeg and ffprobe on PATH, including subtitle support for caption rendering." };
 }
 
 function runDoctor() {

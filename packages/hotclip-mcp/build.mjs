@@ -54,7 +54,7 @@ async function main() {
       "electron",
     ],
     banner: {
-      js: "#!/usr/bin/env node\n/* HotClip v0.41.0 — standalone bundle */",
+      js: "#!/usr/bin/env node\n/* HotClip v0.41.1 — standalone bundle */",
     },
   });
   await chmod(join(outDir, "cli.cjs"), 0o755);
