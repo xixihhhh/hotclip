@@ -6,7 +6,7 @@
  * MCP registry metadata, landing pages, llms.txt, and community health files
  * stay 100% synchronized with root `package.json`.
  */
-import { existsSync, readFileSync } from "fs";
+import { existsSync, readFileSync, readdirSync } from "fs";
 import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
 
@@ -65,6 +65,20 @@ export function runReleaseSyncCheck() {
   }
   const version = rootPkg.version;
   const expectedTarball = `https://github.com/xixihhhh/hotclip/releases/download/v${version}/hotclip-mcp-${version}.tgz`;
+
+  // Keep agent-facing instructions and old release notes copyable before npm publication.
+  const installSurfaces = [
+    ...readdirSync(repoRoot).filter((name) => /^README.*\.md$/.test(name)),
+    ...readdirSync(join(repoRoot, "docs/releases")).filter((name) => name.endsWith(".md")).map((name) => `docs/releases/${name}`),
+    "install.md", "skills/hotclip/SKILL.md", "packages/hotclip-mcp/README.md",
+    "packages/hotclip-mcp/bin/hotclip-mcp.mjs", "src/mcp/server.ts",
+  ];
+  for (const file of installSurfaces) {
+    const text = readText(file);
+    if (text && /(?:\bnpx\s+(?:(?:-y|--yes)\s+)?(?:--package[= ])?|["']-y["']\s*,\s*["'])hotclip-mcp\b/i.test(text)) {
+      fail(`${file}: use the versioned GitHub Release tarball or link to install.md`);
+    }
+  }
 
   // 1. packages/hotclip-mcp
   const mcpPkg = readJson("packages/hotclip-mcp/package.json");

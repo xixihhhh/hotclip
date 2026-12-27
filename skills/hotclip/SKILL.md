@@ -1,18 +1,18 @@
 ---
 name: hotclip
 version: 0.39.1
-description: Turn long videos, livestream replays, and podcasts into viral 9:16 vertical shorts, editable Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, offline phone-frame review.html pages, or cross-repo shot-manifest.json handoffs — 100% locally via 12 composable MCP tools (`npx -y hotclip-mcp`) or CLI. Covers URL/podcast ingest, on-device ASR, transcript & OCR evidence search, AI style cloner, multi-cam podcast auto-switch, highlight detection, anti-repost deformation scoring, render-QA self-repair, FCPXML v1.10 export, offline review pages, and performance feedback loops. Use when the user asks to clip / cut / 切片 / 剪 a long video, podcast, or stream replay into short clips, find highlights / 爆点, stitch segments, export Jianying/CapCut drafts or FCPXML, generate an offline review page, or hand off cuts to clipforge/dramake. Footage never leaves the machine.
+description: Turn long videos, livestream replays, and podcasts into viral 9:16 vertical shorts, editable Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, offline phone-frame review.html pages, or cross-repo shot-manifest.json handoffs — 100% locally via 12 composable MCP tools from the GitHub Release tarball or the CLI. Covers URL/podcast ingest, on-device ASR, transcript & OCR evidence search, AI style cloner, multi-cam podcast auto-switch, highlight detection, anti-repost deformation scoring, render-QA self-repair, FCPXML v1.10 export, offline review pages, and performance feedback loops. Use when the user asks to clip / cut / 切片 / 剪 a long video, podcast, or stream replay into short clips, find highlights / 爆点, stitch segments, export Jianying/CapCut drafts or FCPXML, generate an offline review page, or hand off cuts to clipforge/dramake. Footage never leaves the machine.
 ---
 
 # HotClip v0.39.1 — Local AI Clipping Pipeline & 12-Tool MCP Server
 
 HotClip (AGPL-3.0) turns multi-hour livestream replays, podcasts, and long-form videos into publish-ready vertical shorts, editable Jianying/CapCut drafts, FCPXML v1.10 timelines, offline phone-frame `review.html` pages, or unified `shot-manifest.json` handoffs — running 100% locally on the user's machine.
 
-> 中文速览：HotClip 本地长视频/直播回放/播客切片管线。零克隆即可通过 `npx -y hotclip-mcp` 接入 12 个可组合 MCP 工具（公网链接/播客抓取、端侧转写、证据检索、AI 爆点检测与风格克隆、多机位播客自动切镜头、一键出片与质检自修复、多段拼接、剪映草稿导出、FCPXML v1.10 专业后期导出、离线手机框 `review.html` 审片页、`shot-manifest.json` 跨仓交接给 `clipforge` / `dramake`、反搬运变形度评分、平台表现反馈闭环）。原片全程不出本机。
+> 中文速览：HotClip 本地长视频/直播回放/播客切片管线。按下方安装步骤使用 GitHub Release 压缩包即可接入 12 个可组合 MCP 工具（公网链接/播客抓取、端侧转写、证据检索、AI 爆点检测与风格克隆、多机位播客自动切镜头、一键出片与质检自修复、多段拼接、剪映草稿导出、FCPXML v1.10 专业后期导出、离线手机框 `review.html` 审片页、`shot-manifest.json` 跨仓交接给 `clipforge` / `dramake`、反搬运变形度评分、平台表现反馈闭环）。原片全程不出本机。
 
 ## Zero-Clone Setup (Preferred: GitHub Release Tarball)
 
-Register the standalone MCP server without cloning the repo (once `hotclip-mcp` is published to npm, you can shorten the URL to `npx -y hotclip-mcp`):
+Register the standalone MCP server using the versioned GitHub Release tarball. No repository checkout is required.
 
 ```bash
 # Claude Code

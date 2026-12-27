@@ -1,6 +1,6 @@
 /**
  * HotClip MCP Server 入口(stdio):
- *   npx -y hotclip-mcp   (或仓库内 npx tsx src/mcp/server.ts)
+ *   pnpm mcp（仓库内开发），或按 install.md 从 GitHub Release 安装。
  * 在 Claude Code / Claude Desktop / Cursor / Codex / OpenClaw 注册后,
  * Agent 可直接组合调用 12 个本地视频管线工具(素材全程不出电脑)。
  * 协议逻辑见 protocol.ts,管线实现与桌面端/录播监听共用 core/pipeline.ts。

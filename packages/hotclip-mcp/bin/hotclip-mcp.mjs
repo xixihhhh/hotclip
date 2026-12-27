@@ -53,7 +53,7 @@ Environment variables (only required for detect_highlights & clip_video):
   HOTCLIP_LLM_MODEL           Model name (e.g. qwen3:8b, gpt-4.1-mini)
   HOTCLIP_LLM_API_KEY         API key (optional for local Ollama)
 
-Quick install (zero-clone via GitHub Release tarball; \`npx -y hotclip-mcp\` once published to npm):
+Quick install from a versioned GitHub Release tarball
   claude mcp add hotclip -- npx -y ${RELEASE_TARBALL}
   codex mcp add hotclip -- npx -y ${RELEASE_TARBALL}
 `);
