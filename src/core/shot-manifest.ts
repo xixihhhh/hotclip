@@ -41,6 +41,8 @@ export interface ShotManifestClipInput {
 export interface UnifiedShotManifestShot {
   id: string;
   title?: string;
+  media_kind?: "image" | "video";
+  track_id?: string;
   source_uri: string;
   source_in_s: number;
   source_out_s: number;
@@ -70,8 +72,17 @@ function roundSec(value: number): number {
   return Number(Math.max(0, value).toFixed(3));
 }
 
-function isTrackKind(value: unknown): value is ShotManifestTrackKind {
-  return typeof value === "string" && VALID_TRACK_KINDS.has(value as ShotManifestTrackKind);
+const STILL_KINDS = new Set(["image", "still", "photo"]);
+
+function trackKind(raw: unknown): ShotManifestTrackKind | undefined {
+  if (typeof raw !== "string") return undefined;
+  const kind = raw.trim().toLowerCase();
+  if (VALID_TRACK_KINDS.has(kind as ShotManifestTrackKind)) return kind as ShotManifestTrackKind;
+  if (kind === "visual" || STILL_KINDS.has(kind)) return "video";
+  if (["voiceover", "music", "bgm", "dialogue", "narration", "sfx", "foley"].includes(kind)) return "audio";
+  if (["subtitles", "caption", "captions", "text"].includes(kind)) return "subtitle";
+  if (["overlays", "sticker", "graphics"].includes(kind)) return "overlay";
+  return undefined;
 }
 
 /**
@@ -81,14 +92,14 @@ function isTrackKind(value: unknown): value is ShotManifestTrackKind {
 export function normalizeShotManifestTrack(raw: unknown): UnifiedShotManifestTrack | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
-  const rawId = obj.id ?? obj.track_id;
-  const rawKind = obj.kind ?? obj.type ?? obj.track_type;
+  const rawId = obj.id ?? obj.track_id ?? obj.trackId;
+  const kind = trackKind(obj.kind ?? obj.type ?? obj.track_type ?? obj.track_kind);
   const id = typeof rawId === "string" ? rawId.trim() : "";
-  if (!id || !isTrackKind(rawKind)) return null;
+  if (!id || !kind) return null;
   const label = typeof obj.label === "string" && obj.label.trim() ? obj.label.trim() : undefined;
   return {
     id,
-    kind: rawKind,
+    kind,
     ...(label ? { label } : {}),
   };
 }
@@ -125,14 +136,24 @@ export function parseUnifiedShotManifest(input: unknown): UnifiedShotManifest {
     .map(normalizeShotManifestTrack)
     .filter((t): t is UnifiedShotManifestTrack => t !== null);
 
+  if (tracks.length === 0) {
+    tracks.push({ id: "v1", kind: "video" }, { id: "a1", kind: "audio" }, { id: "s1", kind: "subtitle" });
+  }
+  const nonVisualTrackIds = new Set(tracks.filter((track) => track.kind !== "video").map((track) => track.id));
+
   const rawShots = Array.isArray(obj.shots) ? obj.shots : [];
   const shots: UnifiedShotManifestShot[] = [];
   for (const item of rawShots) {
     if (!item || typeof item !== "object" || Array.isArray(item)) continue;
     const s = item as Record<string, unknown>;
-    // shots[] holds primary visual shots only; skip explicit non-video entries.
-    const declaredKind = s.kind ?? s.track_kind ?? s.type;
-    if (declaredKind !== undefined && declaredKind !== "video") continue;
+    // Both the referenced track and the item's own declarations must be visual.
+    // An image on an overlay track, for example, must not become a primary cut.
+    const refs = [s.track_id, s.trackId, s.track].filter((v): v is string => typeof v === "string" && !!v.trim());
+    if (refs.some((ref) => nonVisualTrackIds.has(ref.trim()))) continue;
+    const declarations = [s.kind, s.track_kind, s.track_type, s.type, s.media_kind, s.mediaKind, s.media_type]
+      .filter((v) => v !== null && v !== undefined && v !== "");
+    if (declarations.some((value) => trackKind(value) !== "video")) continue;
+    const still = declarations.some((value) => typeof value === "string" && STILL_KINDS.has(value.trim().toLowerCase()));
 
     const id = typeof s.id === "string" ? s.id.trim() : "";
     const sourceUri = typeof s.source_uri === "string" ? s.source_uri.trim() : "";
@@ -145,7 +166,7 @@ export function parseUnifiedShotManifest(input: unknown): UnifiedShotManifest {
       !sourceUri ||
       !Number.isFinite(sourceIn) ||
       !Number.isFinite(sourceOut) ||
-      sourceOut <= sourceIn ||
+      (still ? sourceOut < sourceIn : sourceOut <= sourceIn) ||
       !Number.isFinite(timelineIn) ||
       !Number.isFinite(timelineOut) ||
       timelineOut <= timelineIn
@@ -170,6 +191,8 @@ export function parseUnifiedShotManifest(input: unknown): UnifiedShotManifest {
 
     shots.push({
       id,
+      ...(refs[0] ? { track_id: refs[0].trim() } : {}),
+      ...(still ? { media_kind: "image" as const } : s.media_kind === "video" ? { media_kind: "video" as const } : {}),
       ...(typeof s.title === "string" ? { title: s.title } : {}),
       source_uri: sourceUri,
       source_in_s: roundSec(sourceIn),
@@ -192,14 +215,7 @@ export function parseUnifiedShotManifest(input: unknown): UnifiedShotManifest {
     generated_at: generatedAt,
     fps,
     aspect_ratio: aspectRatio,
-    tracks:
-      tracks.length > 0
-        ? tracks
-        : [
-            { id: "v1", kind: "video" },
-            { id: "a1", kind: "audio" },
-            { id: "s1", kind: "subtitle" },
-          ],
+    tracks,
     shots,
   };
 }

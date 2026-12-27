@@ -160,6 +160,41 @@ describe("Unified shot-manifest.json exporter", () => {
     }
   });
 
+  it("keeps a single visual when audio is declared by track_id, media_kind or kind", () => {
+    const visual = { id: "shot-001", source_uri: "a.mp4", source_in_s: 0, source_out_s: 3,
+      timeline_in_s: 0, timeline_out_s: 3 };
+    const parsed = parseUnifiedShotManifest({
+      schema_version: "1.0", source_tool: "clipforge", fps: 30, aspect_ratio: "9:16",
+      tracks: [{ id: "v", kind: "video" }, { id: "a", kind: "audio" }],
+      shots: [visual,
+        { ...visual, id: "track", source_uri: "a.mp3", track_id: "a" },
+        { ...visual, id: "media", source_uri: "b.mp3", media_kind: "audio" },
+        { ...visual, id: "kind", source_uri: "c.mp3", kind: "audio" },
+      ],
+    });
+    expect(parsed.shots.map((s) => s.id)).toEqual(["shot-001"]);
+  });
+
+  it("excludes conflicting aliases and overlay images without dropping primary stills", () => {
+    const clip = { source_uri: "one.png", source_in_s: 0, source_out_s: 2, timeline_in_s: 0, timeline_out_s: 2 };
+    const parsed = parseUnifiedShotManifest({
+      schema_version: "1.0", source_tool: "dramake",
+      tracks: [{ id: "v", kind: "video" }, { track_id: "a", type: "voiceover" },
+        { id: "titles", kind: "caption" }, { id: "pip", track_type: "overlay" }],
+      shots: [
+        { ...clip, id: "still", media_kind: "image", track_id: "v", source_out_s: 0 },
+        { ...clip, id: "pip", media_kind: "image", track_id: "pip" },
+        { ...clip, id: "vo", kind: "video", trackId: " a " },
+        { ...clip, id: "music", kind: "video", mediaKind: " BGM " },
+        { ...clip, id: "subtitle", track: "titles" },
+        { ...clip, id: "sfx", track_type: "sfx" },
+      ],
+    });
+    expect(parsed.shots).toHaveLength(1);
+    expect(parsed.shots[0]).toMatchObject({ id: "still", media_kind: "image", track_id: "v", source_out_s: 0 });
+    expect(parsed.tracks.map((t) => t.kind)).toEqual(["video", "audio", "subtitle", "overlay"]);
+  });
+
   it("parses canonical kind and legacy type/track_type + id/track_id, keeping primary visual shots only", () => {
     expect(normalizeShotManifestTrack({ id: "o1", kind: "overlay", label: "Lower third" })).toEqual({
       id: "o1",
