@@ -75,7 +75,7 @@ const USAGE = `HotClip CLI —— 本地 AI 切片,素材不出电脑
       --denoise: 基础固定滤镜降噪;--smart-denoise: 48kHz 本地模型增强人声,失败回退基础档
 
   pnpm cli fcpxml <视频路径> --clips <clips.json> [--out timeline.fcpxml] [--no-vertical] [--fps N] [--json]
-      导出 FCPXML v1.10 时间线(兼容 DaVinci Resolve / Final Cut Pro / Premiere Pro)
+      导出 FCPXML v1.10，供 Final Cut Pro 和 DaVinci Resolve 原生导入。Premiere Pro 需用 CutBridge 转为 FCP7 XML (xmeml) 或通过兼容的 OTIO 导入器接收转换结果。
 
   pnpm cli review <输出目录或 clips.json> [--out review.html] [--platform tiktok|douyin|reels|shorts] [--json]
       生成离线审片页，核对视频后可添加意见

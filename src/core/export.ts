@@ -408,7 +408,7 @@ export interface ExportRenderOptions {
   subtitleFile?: boolean;
   /** 输出目录落 timeline.edl(CMX3600)——切点交给剪辑软件重链源片精修。 */
   timeline?: boolean;
-  /** 输出目录落 timeline.fcpxml(FCPXML v1.10)——带标记/裁切关键帧/字幕轨导入 Resolve/FCP/Premiere。 */
+  /** 输出目录落 timeline.fcpxml(FCPXML v1.10)——带标记/裁切关键帧/字幕轨导入 Resolve/FCP。 */
   fcpxml?: boolean;
   /** 输出目录落离线手机壳审阅页 review.html(含安全区叠层、变形度评分与一键批注)。 */
   reviewPage?: boolean;
@@ -1064,7 +1064,7 @@ async function exportBatch(
       const cacheKey = renderCacheReady
         ? createRenderCacheKey({
             source: cacheSource,
-            implementation: baseKind === "jump-cut" ? "export-jump-pts-v2" : "export-base-v1",
+            implementation: baseKind === "jump-cut" ? "export-jump-pts-v3" : "export-base-v1",
             kind: baseKind,
             segments: baseSegments,
             options: {
@@ -1764,7 +1764,7 @@ async function exportBatch(
       await writeFile(join(outDir, "timeline.edl"), edl, "utf8").catch(() => {});
     }
 
-    // FCPXML v1.10 时间线:DaVinci Resolve / Final Cut Pro / Premiere 无损重链精修
+    // FCPXML v1.10 时间线:DaVinci Resolve / Final Cut Pro 原生导入
     if (options.fcpxml && fcpxmlClips.length > 0) {
       const fps = srcInfo?.timelineFps || srcInfo?.fps || 30;
       const xml = buildFcpxml({

@@ -1,7 +1,7 @@
 {
   "name": "hotclip",
-  "version": "0.41.1",
-  "description": "Turn long videos & livestream replays into viral vertical shorts — AI highlight detection, auto captions, 9:16 reframe. Free, local-first, no watermark. 长视频/直播回放一键切成爆款竖屏短视频。",
+  "version": "0.41.2",
+  "description": "Local-first video clipping, cut-locked caption corrections and offline review. 本地视频切片、锁剪点校字幕与离线审片。",
   "main": "./out/main/index.js",
   "author": "xixihhhh",
   "license": "AGPL-3.0-only",
@@ -17,6 +17,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "lint": "oxlint src tools packages/hotclip-mcp/bin packages/hotclip-mcp/build.mjs",
     "test": "vitest run",
+    "demo:challenge": "node --import tsx tools/build-review-challenge.mjs",
+    "test:challenge": "node --import tsx tools/smoke-review-challenge.mjs",
     "test:review-chrome": "node --import tsx tools/smoke-review.mjs",
     "demo:recipe": "node tools/recipe-demo.mjs",
     "test:recipes": "vitest run src/core/__tests__/recipe-inspection.test.ts src/core/__tests__/recipe-render.integration.test.ts src/core/__tests__/caption-lock.test.ts",

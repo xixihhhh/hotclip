@@ -577,18 +577,17 @@ export function createSampleProjectSnapshot(options: SampleProjectOptions = {}):
   const file: MediaInfo & { path: string } = {
     path: sourcePath,
     durationSec: SAMPLE_PROJECT_DURATION_SEC,
-    hasVideo: true,
-    hasAudio: true,
-    width: 1920,
-    height: 1080,
-    fps: 30,
-    bitRate: 4_800_000,
-    videoCodec: "h264",
-    videoStreamIndex: 0,
-    audioCodec: "aac",
-    audioStreamIndex: 1,
-    pixelFormat: "yuv420p",
-    bitDepth: 8,
+    // Only the illustrative transcript and timeline exist. No decodable media.
+    hasVideo: false,
+    hasAudio: false,
+    width: 0,
+    height: 0,
+    fps: 0,
+    bitRate: 0,
+    videoCodec: "",
+    videoStreamIndex: -1,
+    audioCodec: "",
+    audioStreamIndex: -1,
   };
 
   const checkpoint: SessionCheckpoint = {
@@ -645,20 +644,20 @@ export function createSampleProjectSnapshot(options: SampleProjectOptions = {}):
     requiresApiKey: false,
     highlights: zh
       ? [
-          `零 API Key / 零 Ollama 即可体验完整 60 秒工作台（${segments.length} 句 / ${wordCount} 词级时间戳）`,
+          `零 API Key 体验 60 秒工作台界面，示例不含视频（${segments.length} 句 / ${wordCount} 词级时间戳）`,
           `融合 YouTube 回放热区（${heatmapPeaks.length} 个峰值）+ 弹幕峰值（${signals.danmakuPeaks?.length ?? 0} 个）+ ${chapters.length} 个章节边界`,
-          `含 3 条预评分切片：2 条直接建议发布（含 1 条 ${stitchedDur} 秒非连续前后打脸拼接示例）+ 1 条质量门 review 示例`,
+          `含 3 条预评分切片：2 条模拟通过（含 1 条 ${stitchedDur} 秒非连续前后打脸拼接示例）+ 1 条质量门 review 示例`,
         ]
       : [
-          `Zero-Key / Zero-Ollama 60s interactive Workbench demo (${segments.length} segments, ${wordCount} word-level timestamps)`,
+          `60s workbench demo without a video stream or API key (${segments.length} segments, ${wordCount} word-level timestamps)`,
           `Combines YouTube Most-Replayed heatmap (${heatmapPeaks.length} peaks) + live-chat spikes (${signals.danmakuPeaks?.length ?? 0}) + ${chapters.length} chapters`,
-          `Includes 3 pre-scored clips: 2 publish-ready (including a ${stitchedDur}s non-contiguous promise-vs-confession stitch) + 1 quality-gate review example`,
+          `Includes 3 pre-scored clips: 2 mock approvals (including a ${stitchedDur}s non-contiguous promise-vs-confession stitch) + 1 quality-gate review example`,
         ],
   };
 
   return {
     id: SAMPLE_PROJECT_ID,
-    name: zh ? "示例项目 · 60秒零门槛体验" : "Sample Project · 60s Zero-Key Demo",
+    name: zh ? "60 秒工作台示例 · 无视频" : "60s workbench demo · No video",
     isSample: true,
     locale,
     checkpoint,

@@ -4,7 +4,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { resolveFfmpegPath } from "../binaries";
+import { resolveFfmpegPath, resolveFfprobePath } from "../binaries";
 import { runFfmpeg } from "../cut";
 import { probeMedia } from "../probe";
 import { recipeLibrary } from "../recipe-library";
@@ -81,6 +81,24 @@ describe("real offline recipe exports", () => {
 });
 
 describe("locked captions over real media", () => {
+  it("keeps normalized audio on the sample clock through a splice and the AAC tail", async () => {
+    const selection = join(dir, "spliced-audio.json");
+    await writeFile(selection, JSON.stringify([{ startSec: 0.5, endSec: 5.5, pieces: [
+      { startSec: 0.5, endSec: 2.5 }, { startSec: 3.5, endSec: 5.5 },
+    ] }]));
+    const result = await clip(video, "--captions-only", "--clips", selection, "--subtitles", track,
+      "--no-vertical", "--out", join(dir, "spliced-audio"));
+    const { stdout } = await exec(resolveFfprobePath(), ["-v", "error", "-select_streams", "a:0",
+      "-show_entries", "stream=sample_rate,duration:packet=pts", "-of", "json", join(result.reviewDirectory, "media", "01.mp4")]);
+    const { streams, packets } = JSON.parse(stdout);
+    expect(Number(streams[0].sample_rate)).toBe(48000);
+    expect(Math.abs(Number(streams[0].duration) - 4)).toBeLessThan(0.025);
+    expect(packets.length).toBeGreaterThan(180);
+    for (let i = 1; i < packets.length; i++) {
+      expect(Math.abs(packets[i].pts - packets[i - 1].pts - 1024)).toBeLessThanOrEqual(1);
+    }
+  }, 120_000);
+
   it("preserves every frame time, the 2.4s pause and all audio while replacing the delivery and rejecting old approval", async () => {
     const out = join(dir, "corrected");
     const first = await clip(video, "--captions-only", "--clips", cuts, "--subtitles", track, "--no-vertical", "--out", out);

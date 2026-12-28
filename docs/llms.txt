@@ -1,6 +1,10 @@
 # HotClip
 
-> HotClip (中文名「爆款切片」) is a free, open-source (AGPL-3.0), local-first AI video clipper for Windows, macOS and Linux (experimental). It turns long videos, livestream replays, and podcasts into viral 9:16 vertical shorts: 10-signal AI highlight detection (including YouTube Most-Replayed heatmaps, automatic Bilibili URL danmaku fetch & explicit Bilibili/Douyin danmaku import with time offset), unified single `<video>` + `<canvas>` preview, desktop Creator Profiles & draft-first Publish Bridge (hard-locked `draft: true`), global offline local ASR (158 MiB SenseVoice int8 default, Parakeet TDT v3 for English + 25 European languages, Whisper Large-v3-Turbo for 99 languages, Paraformer, FireRedASR2), 12 hardware-accelerated HTML/CSS/WAAPI motion caption templates, FCPXML v1.10 NLE export, zero-CDN offline phone-frame `review.html`, Zero-Key 60s interactive sample project, zero-clone 14-tool MCP server (`hotclip-mcp`), canonical cross-repo `shot-manifest.json` v1.0 (`tracks[].kind`), local speech-aware safe cuts, optional 48kHz local dialogue enhancement with Basic fallback, comfort-first per-shot auto-reframe, Vertical Live Passthrough, multi-cam podcast auto-switching, metadata-gated PQ/HLG HDR-to-SDR BT.709 output, quality-ranked final-render covers, and frozen-frame/subject-crop render QA. No credit system, no watermark, no uploads, no sign-up, no video-length caps — everything runs on the user's own machine. Native Chinese + English (plus Japanese, Korean & Spanish READMEs; Homebrew Cask & Scoop installers). A free local alternative to OpusClip, Klap, Vizard and CapCut/剪映智能切片 (whose smart clipping is paywalled). Current release: v0.41.1 (2026-12-27).
+> HotClip is a free, open-source (AGPL-3.0), local-first video clipper for long videos, livestreams and podcasts. Correct captions with locked cuts, then review each delivery against its own media and revision hashes. Current release: v0.41.2 (2026-12-28).
+
+[15-second review challenge](https://xixihhhh.github.io/hotclip/review-challenge.html?lang=en) · [Local CLI or source build](https://github.com/xixihhhh/hotclip/blob/main/install.md)
+
+Final Cut Pro and DaVinci Resolve import FCPXML 1.10 natively. For Premiere Pro use CutBridge to convert to FCP7 XML (xmeml) or use OTIO with a compatible importer. Review fallback and rework markers.
 
 ## Open AI Video Suite
 
@@ -11,7 +15,7 @@
 
 ## Recipes and caption corrections
 
-- Use [the four embedded recipes](https://github.com/xixihhhh/hotclip/tree/v0.41.1/docs/recipes) in the desktop app, `hotclip clip --recipe` or MCP `clip_video`. Check `recipePath` with `inspect_recipe`, then use `sanitize_recipe` to create a shareable copy.
+- Use [the four embedded recipes](https://github.com/xixihhhh/hotclip/tree/v0.41.2/docs/recipes) in the desktop app, `hotclip clip --recipe` or MCP `clip_video`. Check `recipePath` with `inspect_recipe`, then use `sanitize_recipe` to create a shareable copy.
 - Use `--captions-only --clips previous/clips.json --subtitles corrected.srt` or `captionsOnly: true` in MCP for local cut-locked corrections. Source SRT, VTT and timed JSON word lists are supported. Send the new review directory for approval.
 
 ## Links
@@ -19,7 +23,7 @@
 - [GitHub repository](https://github.com/xixihhhh/hotclip): source code, README (English / 简体中文 / 日本語 / 한국어 / Español)
 - [AI Agent install guide](https://github.com/xixihhhh/hotclip/blob/main/install.md): zero-clone 14-tool MCP setup and plugin manifests
 - [Privacy boundary](https://github.com/xixihhhh/hotclip/blob/main/PRIVACY.md) · [Security policy](https://github.com/xixihhhh/hotclip/blob/main/SECURITY.md)
-- [Download latest release](https://github.com/xixihhhh/hotclip/releases/latest): Windows exe/zip, macOS dmg, Linux AppImage (experimental)
+- [Desktop packages](https://github.com/xixihhhh/hotclip/releases/latest) have platform limits. Windows x64 lacks Authenticode. macOS arm64 is ad-hoc signed without Apple notarization. Linux x86_64 AppImage is experimental, with CI builds, tests and unpacked file checks only. Keep OS protections and sandboxing enabled.
 - [中文首页](https://xixihhhh.github.io/hotclip/): 直播切片 / AI 视频切片工具落地页
 - [English landing page](https://xixihhhh.github.io/hotclip/en.html)
 - [HotClip vs OpusClip comparison](https://xixihhhh.github.io/hotclip/alternatives/opus-clip.html)
@@ -36,8 +40,8 @@
 - Export reliability: cancellation from preparation onward, exclusive desktop task ownership, separate stage feedback and safe replacement after successful cut/jump/audiogram/concat/overlay encoding. Previously completed clips remain; not a whole-batch rollback. SRT-only export works without burning captions.
 
 - Price: free, open source (AGPL-3.0-only); no paid tier, no account system
-- Platforms: Windows 10/11, macOS (Apple Silicon), Linux (experimental AppImage); default engines work from the installer without Python/Docker. The optional Qwen3 speech service uses a separately managed Python environment.
-- Processing: 100% local (ASR via sherpa-onnx: SenseVoice 158 MiB int8 / Parakeet TDT v3 / Whisper Large-v3-Turbo / Paraformer / FireRedASR2; speaker diarization via pyannote + 3D-Speaker; ffmpeg + libass + hardware-accelerated Chromium overlay export)
+- Desktop sample: 60-second interface demo with no video. Import your own footage to export. Local ASR requires a model download before offline use.
+- Data by mode: default local media, existing SRT and manual or recipe selections send 0 bytes of project data during offline export. Optional cloud ASR (ElevenLabs) sends extracted audio, cloud vision sends JPEG contact sheets, and cloud text models receive transcripts and compact metadata.
 - LLM highlight detection: bring your own key (any OpenAI-compatible endpoint) or local Ollama for a fully offline pipeline; fresh optional vision settings prefill `qwen3.5:4b`, while persisted user choices remain unchanged; the LLM only picks passages — timestamps are reverse-aligned from the word-level transcript, never guessed
 - Ten evidence channels for highlights: transcript, loudness peaks, shot-cut density, lightweight motion, facial-expression peaks, optional vision model, live-chat (danmaku) heat with anti-spam caps, interaction-event weighting, and explicit desktop `.xml`/`.jsonl` import with time offset, vocal tone, laughter/applause, and YouTube Most-Replayed heatmap + chapter boundary hints (Signal #10)
 - Reusable evidence: source-fingerprinted Tier-0 signals, TransNetV2 boundaries and optional vision-scan outcomes share a bounded 64MB local index across desktop, CLI, MCP, folder watch and webhooks; model/detector changes invalidate safely and API keys are never persisted

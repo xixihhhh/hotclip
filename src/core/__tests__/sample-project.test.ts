@@ -22,6 +22,7 @@ describe("Zero-Key 60-second Sample Project (createSampleProjectSnapshot)", () =
     const normalized = normalizeSessionCheckpoint(snapshot.checkpoint);
     expect(normalized).not.toBeNull();
     expect(normalized!.file.durationSec).toBe(60);
+    expect(normalized!.file).toMatchObject({ hasVideo: false, hasAudio: false, videoStreamIndex: -1, audioStreamIndex: -1 });
     expect(normalized!.candidates).toHaveLength(3);
     expect(normalized!.selected).toEqual([1, 2]);
     expect(normalized!.focusedId).toBe(1);

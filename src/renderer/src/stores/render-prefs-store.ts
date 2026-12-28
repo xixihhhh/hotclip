@@ -60,7 +60,7 @@ export interface RenderPrefs {
   publishCopy: boolean;
   subtitleFile: boolean;
   timeline: boolean;
-  /** FCPXML v1.10 时间线:带标记/裁切关键帧/字幕轨导入 Resolve/FCP/Premiere。 */
+  /** FCPXML v1.10 时间线:带标记/裁切关键帧/字幕轨导入 Resolve/FCP。 */
   fcpxml: boolean;
   /** 离线手机壳审阅页 review.html:带安全区叠层、变形度评分与一键批注。 */
   reviewPage: boolean;

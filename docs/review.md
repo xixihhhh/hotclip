@@ -44,3 +44,25 @@ Send only the new directory created by `pnpm cli review episode-hotclip --portab
 For MCP use `export_review_page` with `clipsDir`, `portable: true` and a new directory in `outputPath`. To check a return file, use that delivery directory as `clipsDir` and pass `feedbackPath` without creating a new export. Returned feedback is untrusted text. Digest checks identify matching content. Reviewer identity and permission to publish must be confirmed separately.
 
 Run `pnpm test:review-chrome` with Google Chrome installed to replay equal-size, identical-mtime replacements, short video, missing media, safe history and JSON round-trip checks over both local files and loopback HTTP.
+
+## Review challenge
+
+[15 秒审片挑战](https://xixihhhh.github.io/hotclip/review-challenge.html) · [English](https://xixihhhh.github.io/hotclip/review-challenge.html?lang=en)
+
+点「下载离线页」后可断网重开。示例站牌写着 07，A 字幕写成 04，A′ 只改了这一位。先导入 A 的旧批准，再用 A′ 的新批准复验。展开交付信息，可分别下载两份 MP4 和两份批准 JSON。页面下方提供独立的脱敏配方和完整的校验 JSON。所有批准均为演示用途。
+
+- **A → A′** 使用同一份原片。A 的两段已确认区间为 0.5–2.5 秒、4.5–6.5 秒。A′ 通过 `--captions-only` 读取 A 的 `clips.json`，使用校正后的 SRT。两版各有新的交付编号、媒体 SHA-256 和修订摘要。
+- **A → B** 更换片源并导入脱敏配方。版式沿用，剪点重置。请为新片源重新选段并审批。页面只有 A 和 A′ 两条片。
+- **测量方式**　片源由程序绘制，FFmpeg 编码并生成滤波噪声。画面左上为源时间码，右上八个方格从高到低记录源帧号。逐帧解码两份审片视频，校验源帧号 8–39、72–103 和所有显示时间戳。`frameOffset` 是对应源帧号差的最大绝对值。`pcmDiff` 是同一解码器输出的 48 kHz 单声道 s16le 不同样本数。不同版本的解码器对 AAC 尾部填充的处理可能不同。页面展示导出时的实测值，每次打开还会重新核对两个实际播放文件的 SHA-256 和修订摘要。
+
+**Reproduce locally** with Node 22 or 24, pnpm 10 and Google Chrome installed. The checked-in challenge needs no server. Tests decode both embedded MP4s, verify frame codes, presentation timestamps and audio, and compare the review decisions with HotClip's validator. The Chrome check exercises both languages and widths, offline and on loopback port 4331. The optional regeneration step replaces the embedded exports with fresh review IDs and hashes, so run it only when rebuilding the example.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm exec vitest run src/core/__tests__/review-challenge.test.ts
+pnpm test:challenge
+# Optional rebuild with a fresh synthetic source and real CLI + browser approvals
+pnpm demo:challenge
+```
+
+The [generator](../tools/build-review-challenge.mjs) creates an isolated directory under `release/review-challenge/`. Both MP4s come from portable reviews. A uses approved source pieces. A′ uses A’s actual cut receipt. Both approvals come from the offline `review.html` controls. The page embeds the same [feedback validator and revision material](../src/core/review-feedback.ts) as the CLI, computes SHA-256 over the bytes it plays, and accepts only an approval for A′. The separate recipe contains layout settings, never cut positions. Switching footage resets selections.

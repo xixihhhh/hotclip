@@ -310,7 +310,7 @@ describe("loudness normalization", () => {
     const args = buildJumpCutArgs("/v/in.mp4", "/v/out.mp4", 10, segs, { normalizeLoudness: true });
     const fc = args[args.indexOf("-filter_complex") + 1];
     expect(fc).toContain(":a=1[vout][araw]"); // concat audio → raw label
-    expect(fc).toContain(`[araw]${LOUDNORM_FILTER}[aout]`); // then normalize
+    expect(fc).toContain(`[araw]asettb=1/sr,${LOUDNORM_FILTER}[aout]`);
     expect(args[args.indexOf("-map") + 1]).toBe("[vout]");
     expect(args).toContain("[aout]"); // final audio map unchanged
     expect(args[args.indexOf("-ar") + 1]).toBe(LOUDNORM_OUT_RATE); // cap the 192kHz output
@@ -351,7 +351,7 @@ describe("denoise (基础降噪)", () => {
     const args = buildJumpCutArgs("/v/in.mp4", "/v/out.mp4", 10, segs, { denoise: true, normalizeLoudness: true });
     const fc = args[args.indexOf("-filter_complex") + 1];
     expect(fc).toContain(":a=1[vout][araw]");
-    expect(fc).toContain(`[araw]${DENOISE_FILTER},${LOUDNORM_FILTER}[aout]`);
+    expect(fc).toContain(`[araw]${DENOISE_FILTER},asettb=1/sr,${LOUDNORM_FILTER}[aout]`);
   });
 
   it("跳剪:仅降噪也走 [araw] 链,不带 loudnorm/-ar", () => {

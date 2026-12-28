@@ -6,13 +6,13 @@
 
 ## 一、定位（一句话，全网统一复读）
 
-> **你的视频不出你的电脑——开源免费的本地 AI 切片工作台：AI 提爆点、你 10 秒定稿、一键出片直发全网。**
+> **HotClip 是开源的本地优先切片工作台。用已有字幕和本地素材选段导出，锁定剪点校字幕，逐版核对审片意见。**
 >
 > 英文版（GEO 共识信号，所有渠道统一措辞）：
-> **HotClip — free, open-source, local-first Opus Clip alternative. Desktop app, no uploads, no credits, no watermark.**
+> **HotClip is a free, open-source video clipper for local edits, cut-locked caption fixes and version-specific review.**
 
 三个支点：
-1. **信任反面**：CapCut 2025.6 霸王条款事件 + SaaS「积分月清零/退订删项目」的敌意设计，让「本地、不上传、真免费」有真实情绪土壤。
+1. **数据边界**　纯本地模式下项目数据不外发。可选云端转写发送音频，云端视觉分析发送抽帧 JPEG 拼图，云端文本模型接收文字稿和简要元数据。详见[隐私政策](../PRIVACY.md)。
 2. **场景卡位**：长视频/直播回放（2–8 小时）恰是按源分钟计费最疼的场景。
 3. **形态独占**：开源阵营全是 CLI/Gradio/自部署，**没有第二个开箱即用的桌面应用**；且无人同时具备「取景+卡拉OK字幕+跳剪+口头禅+响度+回执」这条完整制作链。
 
@@ -127,8 +127,8 @@ GitHub Trending 看 **star 加速度**而非总量 → 把流量脉冲压进同�
 
 ### 5.6 目标关键词（承载页对应）
 
-- 英文核心：`opus clip alternative free` `open source opus clip alternative`（官网 alternatives 页+topic）、`ai clip generator free no watermark`（官网首页）、`long video to shorts ai`（README H1 已占）、`local video transcription no upload`（**蓝海**：local/privacy/no-upload 角度无竞品占位）
-- 中文核心：「AI切片工具 免费」「直播切片工具」（知乎/B站）、「OpusClip 免费替代」（知乎+官网）、「长视频转短视频 AI」（B站标题）、「本地 AI 剪辑 不上传」（V2EX/少数派）、「切片带货 工具 免费」（小红书）
+- 英文核心：`opus clip alternative free` `open source opus clip alternative`（官网 alternatives 页+topic）、`ai clip generator free no watermark`（官网首页）、`long video to shorts ai`（README H1 已占）、`offline video clipping with SRT`（明确区分离线导出与可选云端功能）
+- 中文核心：「AI切片工具 免费」「直播切片工具」（知乎/B站）、「OpusClip 免费替代」（知乎+官网）、「长视频转短视频 AI」（B站标题）、「本地素材 离线剪辑」（V2EX/少数派）、「切片带货 工具 免费」（小红书）
 
 ## 六、节奏与 KPI
 

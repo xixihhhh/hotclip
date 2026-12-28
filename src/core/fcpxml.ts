@@ -3,7 +3,7 @@
  *
  * Pure TypeScript, zero external dependencies. Generates valid FCPXML v1.10
  * timelines (`<!DOCTYPE fcpxml><fcpxml version="1.10">`) interoperable with
- * DaVinci Resolve, Final Cut Pro, and Adobe Premiere Pro:
+ * DaVinci Resolve and Final Cut Pro:
  * - Frame-accurate rational time math (`1001/30000s`, `1001/24000s`, `1/30s`, ...)
  * - Single-span clips AND non-contiguous multi-segment stitches / jump cuts
  * - `<adjust-transform>` keyframed pan/scale & `<adjust-crop>` derived from `CropPlan`

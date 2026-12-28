@@ -5,17 +5,17 @@
 
 **Open AI Video Suite**：[Hub](https://xixihhhh.github.io/) · **HotClip (切片)** · [Dramake (短剧导演)](https://github.com/xixihhhh/ai-short-drama-skill) · [ClipForge (带货工厂)](https://github.com/xixihhhh/clipforge)
 
-<a href="https://github.com/xixihhhh/hotclip/releases/latest">
-  <img src="docs/readme-hero.png" alt="HotClip 爆款切片 — 本地 AI · 一键切片：长视频、直播回放一键切成爆款竖屏短视频" width="100%">
+<a href="https://xixihhhh.github.io/hotclip/review-challenge.html">
+  <img src="docs/media/review-zh.jpg" alt="实测旧批准不能用于校字后的新版" width="100%">
 </a>
 
-# HotClip 爆款切片 — 免费开源的 AI 直播切片 / 视频剪辑工具
+# HotClip · 本地视频切片与锁剪点审片
 
-**长视频、直播回放与播客一键切成爆款竖屏短视频 — 本地优先、无水印、无积分制**
+**[15 秒免安装审片挑战](https://xixihhhh.github.io/hotclip/review-challenge.html)** · [本地 CLI 与源码构建](install.md) · [桌面包与签名说明](#下载安装)
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md)
 
-[官网](https://xixihhhh.github.io/hotclip/) | [下载](https://github.com/xixihhhh/hotclip/releases/latest) | [Agent 安装](install.md) | [隐私边界](PRIVACY.md) | [安全政策](SECURITY.md) | [社区讨论](https://github.com/xixihhhh/hotclip/discussions)
+[官网](https://xixihhhh.github.io/hotclip/) | [Agent 安装](install.md) | [隐私边界](PRIVACY.md) | [安全政策](SECURITY.md) | [社区讨论](https://github.com/xixihhhh/hotclip/discussions)
 
 <p>
   <a href="https://github.com/xixihhhh/hotclip/releases/latest"><img src="https://img.shields.io/github/v/release/xixihhhh/hotclip?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=ff5722" alt="最新版本"></a>
@@ -28,11 +28,11 @@
 
 **十路证据链找爆点 · 12 套动效字幕模板 · FCPXML v1.10 与离线审片 · 多机位播客自动切镜 · 零克隆 14 工具 MCP**
 
-100% 本地处理 · 无水印 · 无积分制 · 不限时长 · 无需注册
+本地优先 · 无水印 · 无积分制 · 不限时长 · 无需注册
 
 <p>
   <a href="docs/media/clip-1.mp4">
-    <img src="docs/media/clip-1-preview.gif" width="260" alt="HotClip 自动生成的 9:16 竖屏爆款切片与动态逐字字幕预览（点击观看原片 MP4）">
+    <img src="docs/media/clip-1-preview.gif" width="260" alt="HotClip 自动生成的 9:16 竖屏切片与动态逐字字幕预览（点击观看原片 MP4）">
   </a>
 </p>
 <sub><b>真实 9:16 成片直出预览</b> —— 自动竖屏取景 + 关键词高亮动态字幕 · <a href="docs/media/clip-1.mp4">▶ 点击观看原 MP4</a></sub>
@@ -44,7 +44,7 @@
 | 维度 | **HotClip（AGPL-3.0）** | OpusClip / Klap / Vizard | 剪映 / CapCut 智能切片 | 其他开源（`autoclip` / `FunClip`） |
 |---|---|---|---|---|
 | **价格与限制** | **永久免费开源** · 无水印 · 无积分 · 不限时长 | $15–29+/月，按源分钟扣积分，[OpusClip Pro 未用额度可结转两个月](https://www.opus.pro/pricing)，免费档带水印 | 核心智能切片与字幕进会员 | 免费开源 |
-| **隐私边界** | **素材 100% 本地处理**（Ollama 全离线或仅发文本 BYOK）— 见 [隐私边界](PRIVACY.md) | 必须上传云端 | 云端处理为主 | 本地 / 自部署 |
+| **隐私边界** | [可离线剪辑，云端功能按需启用](PRIVACY.md) | 必须上传云端 | 云端处理为主 | 本地 / 自部署 |
 | **多模态与拼接** | **十路证据链**（ASR + 全球聊天 + B站/抖音显式弹幕导入与偏移 + YouTube 回放热区）+ **跨时段多片段拼接** | 黑盒打分，以连续区间为主 | 仅连续区间 | 主要依赖文本逐字稿 |
 | **后期与 Agent 接力** | **剪映草稿 · FCPXML v1.10 · CMX3600 EDL · 离线 `review.html` · `shot-manifest.json` v1.0 · 14 工具 MCP** | 付费档有限 XML | 封闭生态 | 仅 MP4 / SRT |
 
@@ -63,11 +63,11 @@
 
 > **[Hub](https://xixihhhh.github.io/)** · **HotClip (切片)** · **[Dramake (短剧导演)](https://github.com/xixihhhh/ai-short-drama-skill)** · **[ClipForge (带货工厂)](https://github.com/xixihhhh/clipforge)** —— 全部通过标准 `shot-manifest.json` v1.0（`tracks[].kind`）无缝互通。
 
-## ✨ v0.41.1 更新亮点
+## ✨ v0.41.2 更新亮点
 
-禁用 npm 安装脚本时，CLI 和 MCP 会自动查找系统中可执行的 FFmpeg 和 ffprobe。可用 `--doctor` 查看实际工具来源。
+打开[15 秒免安装审片挑战](https://xixihhhh.github.io/hotclip/review-challenge.html)，把旧批准交给只改了一个数字的新片。两段真实 MP4、脱敏配方和校验 JSON 都在同一页，下载后可离线复验。桌面 60 秒示例现在可直接导入自己的视频。本版也修复了部分 FFmpeg 版本在拼接后做响度归一时缩短音轨的问题。
 
-从[每周回顾、双人播客、游戏分屏和课程横竖双版](docs/recipes/README.md)中选择配方。分享前用 `inspect-recipe` 检查，再用 `sanitize-recipe` 生成脱敏 JSON。改错字时打开「仅校字幕，锁定剪点」，或运行 `clip --captions-only`，保留原剪点与停顿，自动生成新的审片包。[审片与回导](docs/review.md) · [发布说明](docs/releases/v0.41.1.md)
+从[每周回顾、双人播客、游戏分屏和课程横竖双版](docs/recipes/README.md)中选择配方。分享前用 `inspect-recipe` 检查，再用 `sanitize-recipe` 生成脱敏 JSON。改错字时打开「仅校字幕，锁定剪点」，或运行 `clip --captions-only`，保留原剪点与停顿，自动生成新的审片包。[审片与回导](docs/review.md) · [发布说明](docs/releases/v0.41.2.md)
 
 ### v0.39.0
 
@@ -97,7 +97,7 @@
 ## 为什么选 HotClip
 
 - **真免费，不是试用**：开源 AGPL-3.0，无水印、无积分制、不限时长、无需注册——本地剪辑无需购买处理分钟数。
-- **素材不出你的电脑**：转写、多模态信号分析、构图、字幕、合规检查与导出全程本地；未发布素材和客户内容绝不上传云端。
+- **可离线剪辑**。本地素材、现成 SRT 和手动或配方选段足以导出 MP4。云端转写、视觉分析和文本处理各自发送的数据不同，见[隐私说明](PRIVACY.md)。
 - **AI 每一刀都有理由**：爆款分 + 开场钩子 + 推荐理由 + 四维盲评，切点反向对齐到逐字时间轴；字幕时间来源与需复核区间透明可查，AI 不猜时间戳。
 - **自动切点先听人声**：不到 1MB 的本地语音活动检测（VAD）给逐字时间加一道独立证据，词间轻声与尾音不被误删，异常证据自动回退原切点。
 - **弹幕与直播聊天直接进爆点判断**：自动识别并转换 Twitch、YouTube、Kick、B站录播姬（`.xml`）与抖音录制（`.jsonl`）聊天记录——礼物/SC/点赞高权重计分、单人刷屏封顶。
@@ -107,11 +107,7 @@
 
 ## 直播切片怎么做？三步出片
 
-<p align="center">
-  <img src="docs/readme-story.png" alt="一条长视频变成多个爆款短片：AI 智能识别高光时刻，一键生成竖版爆款短视频" width="100%">
-</p>
-
-1. **导入**：拖入本地播客、直播回放、课程或 Vlog（`MP4 / MKV / MOV / FLV / TS` 及纯音频），或直接粘贴 **YouTube / Twitch / Kick / B站 / 抖音 / 播客 RSS** 地址（也可直接打开**免 Key 60 秒示例工程**即刻体验）；源素材落盘本地后进入同一套端侧流程。
+1. **导入**：拖入本地播客、直播回放、课程或 Vlog（`MP4 / MKV / MOV / FLV / TS` 及纯音频），或直接粘贴 **YouTube / Twitch / Kick / B站 / 抖音 / 播客 RSS** 地址。**60 秒工作台示例**只演示界面，没有视频流。要在本机导出，点「导入自己的素材」。
 2. **AI 找爆点**：本地逐字转写（或直接导入已有 SRT / WebVTT）+ 十路多模态证据 → AI 选出连续段或**跨时段多片段拼接**的高光候选，每条附**爆款分、开场钩子和推荐理由**，切点精确到词（支持文本划删剪辑），并带完整撤销/重做审阅。
 3. **一键出片**：导出竖屏 9:16（及可选横屏）成片——舒适取景、竖屏直播直通或多机位播客自动切镜、动态逐字或 12 套硬件加速动效字幕、HDR 安全转 SDR BT.709、-14 LUFS 响度归一、智能封面、发布文案、离线手机框 `review.html`、平台发布包，以及可选的剪映草稿 / FCPXML v1.10 / EDL / `shot-manifest.json`。
 
@@ -124,7 +120,7 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/01-import.png" alt="导入长视频与链接"><br/><sub>① <b>导入</b> 本地视频、全球平台链接、直播回放或播客 RSS —— 全程本地处理，素材不上传</sub></td>
+    <td width="50%"><img src="docs/screenshots/01-import.png" alt="导入长视频与链接"><br/><sub>① <b>导入</b> 本地视频、全球平台链接、直播回放或播客 RSS。链接和 RSS 导入需要联网</sub></td>
     <td width="50%"><img src="docs/screenshots/02-engines.png" alt="选择转写引擎"><br/><sub>② <b>选转写引擎</b> —— 三档 CPU 友好本地引擎（SenseVoice / Paraformer / FireRedASR2）+ 可选 Qwen3-ASR 或自带 Key 云端档</sub></td>
   </tr>
   <tr>
@@ -135,18 +131,20 @@
 
 > 以上均为真实运行界面截图。**觉得好用就点个 ⭐——每颗星都是让更多人告别按分钟扣积分的一票，Star + Watch 第一时间收到新版本通知。**
 
-## ⬇️ 下载安装
+## 下载安装
 
-**[去 Releases 页下载最新版 »](https://github.com/xixihhhh/hotclip/releases/latest)**
+[15 秒免安装审片挑战](https://xixihhhh.github.io/hotclip/review-challenge.html) · [本地 CLI 与源码构建](install.md)
+
+**[桌面包下载](https://github.com/xixihhhh/hotclip/releases/latest)**。如系统拦截，请停止安装，保留系统安全保护，改用上面的浏览器示例或本地构建。
 
 | 平台 | 文件 | 说明 |
 |---|---|---|
-| Windows 安装版 | `HotClip-x.y.z-win-x64.exe` | 双击安装即用 |
-| Windows 绿色版 | `HotClip-x.y.z-win-x64.zip` | 免安装，解压即用 |
-| macOS（Apple 芯片） | `HotClip-x.y.z-mac-arm64.dmg` | 需 macOS 13 (Ventura) 及以上；拖进「应用程序」 |
-| Linux（实验性） | `HotClip-x.y.z-linux-x64.AppImage` | `chmod +x` 后运行；若报 sandbox 错误请加 `--no-sandbox` |
+| Windows 安装版 | `HotClip-x.y.z-win-x64.exe` | 未做 Authenticode 签名，SmartScreen 可能拦截 |
+| Windows 便携版 | `HotClip-x.y.z-win-x64.zip` | 内含的应用未做 Authenticode 签名 |
+| macOS 13+ | `HotClip-x.y.z-mac-arm64.dmg` | 仅 Apple Silicon arm64，临时签名，未做 Apple 公证。[校验说明](docs/macos-install.md) |
+| Linux 实验版 | `HotClip-x.y.z-linux-x86_64.AppImage` | Ubuntu CI 构建和测试、解包检查，未验证 Linux 桌面首启。请保留沙箱 |
 
-### 包管理器一键安装（Homebrew / Scoop）
+### 包管理器（Homebrew / Scoop）
 
 ```bash
 # macOS（Homebrew）
@@ -156,9 +154,7 @@ brew install --cask xixihhhh/tap/hotclip
 scoop bucket add xixihhhh https://github.com/xixihhhh/scoop-bucket && scoop install hotclip
 ```
 
-> ⚠️ **首次启动说明**：Windows 安装包未做商业代码签名，SmartScreen 弹窗请选择「更多信息 → 仍要运行」；macOS 安装包自 v0.32.1 起采用本地临时签名（未经过 Apple 公证），首次启动请在「系统设置 → 隐私与安全性」点击「仍要打开」；如遇「应用已损坏」提示，请查看 [macOS 安装指南](docs/macos-install.md)。
->
-> 桌面用户无需 Python、无需 Docker、无需命令行，双击即用。
+> 包管理器不会改变签名或公证状态。首次使用本地转写需下载模型，已有字幕可以直接导入。
 
 ## 🤖 AI Agent 快速接入（零克隆 MCP）
 
@@ -166,13 +162,13 @@ scoop bucket add xixihhhh https://github.com/xixihhhh/scoop-bucket && scoop inst
 
 ```bash
 # Claude Code 一行注册（直接拉取 GitHub Release 压缩包）
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.1/hotclip-mcp-0.41.1.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz
 
 # OpenAI Codex CLI 一行注册
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.1/hotclip-mcp-0.41.1.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz
 
 # 或直接通过 stdio 启动
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.1/hotclip-mcp-0.41.1.tgz
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz
 ```
 
 也可直接写入 MCP 客户端配置（`claude_desktop_config.json` / `.mcp.json` 等）：
@@ -182,7 +178,7 @@ npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.1/hotclip-mcp
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.41.1/hotclip-mcp-0.41.1.tgz"],
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz"],
       "env": {
         "HOTCLIP_LLM_BASE_URL": "http://localhost:11434/v1",
         "HOTCLIP_LLM_MODEL": "qwen3:8b"
@@ -203,10 +199,10 @@ npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.1/hotclip-mcp
 |---|---|---|---|---|
 | **价格与限制** | **免费开源（AGPL-3.0）** · 无积分、无水印、不限时长 | $15–29+/月，按源分钟扣积分，结转期限取决于套餐，免费档有水印 | 核心智能切片与自动字幕进会员 / Pro | 免费开源 |
 | **产品形态** | **桌面端（Win/macOS/Linux）** + CLI + 零克隆 14 工具 MCP | 网页 SaaS | 桌面 / 移动 / 网页 | `autoclip`：Tauri 桌面端；`FunClip`：CLI / Gradio |
-| **素材隐私** | **100% 本地处理**（可选自带 Key 或全离线 Ollama） | 必须上传云端 | 云端处理为主 | 本地 / 自部署 |
+| **素材隐私** | [可离线剪辑，云端功能按需启用](PRIVACY.md) | 必须上传云端 | 云端处理为主 | 本地 / 自部署 |
 | **1. 非连续多片段拼接** | **支持** — 把相隔十几分钟的铺垫与反转/痛点→实测→价格拼成一条 | 极少 / 连续区间为主 | 仅支持连续区间 | 仅支持连续区间 |
 | **2. 十路多模态证据链** | **支持** — ASR + 全球弹幕/聊天 + YouTube 最多重播热力图 + 响度 + TransNetV2 镜头 + 表情 + VLM + OCR + 审阅偏好与平台表现记忆 | 黑盒打分 | 黑盒打分 | 主要依赖文本逐字稿 |
-| **3. 专业后期与工作流接力** | **可编辑剪映/CapCut 草稿 + FCPXML v1.10（DaVinci/FCP/Premiere）+ CMX3600 EDL + 离线 `review.html` + `shot-manifest.json`** | 付费档有限 XML/Premiere | 仅限剪映/CapCut 内部 | MP4 / SRT 导出 |
+| **3. 专业后期与工作流接力** | **可编辑剪映/CapCut 草稿 + FCPXML v1.10（Final Cut Pro / DaVinci Resolve）+ CMX3600 EDL + 离线 `review.html` + `shot-manifest.json`** | 付费档有限 XML | 仅限剪映/CapCut 内部 | MP4 / SRT 导出 |
 | **4. 防搬运与发布合规内建** | **变形度评分（低于 40 黄牌提醒）+ 120+ 违禁词扫描 + AIGC 标识 + 分发留证包** | 无 | 基础平台校验 | 无 |
 | **5. 真实数据闭环反哺记忆** | **支持** — 导入真实平台 CSV/JSON 数据，跑本地 A/B 实验并反哺下一轮选段 | 无 | 无 | 无 |
 | **全球回放与播客自动化** | **YouTube / Twitch / Kick / B站 / 抖音 + 播客 RSS**、多机位 S1/S2 自动切镜、AI 风格克隆（`.hotclip.json`） | YouTube / Twitch 链接 | 有限 | B站 / YouTube 链接 |
@@ -217,18 +213,18 @@ npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.1/hotclip-mcp
 
 1. **跨时段多片段拼接**：真正的爆款经常是 `00:12:04` 的立 Flag 拼上 `00:28:40` 的现场打脸，或是带货的痛点→演示→价格机制。HotClip 帧精确拼接、自动重映射字幕时间轴并配转场音效。
 2. **十路多模态证据链**：逐字稿 + 弹幕/直播聊天热度 + YouTube 最多重播热力图与章节 + 响度 + TransNetV2 镜头边界 + YuNet/FER+ 表情峰值 + 可选 VLM 视觉扫描 + 屏显 OCR + 本地审阅偏好 + 平台真实表现记忆。
-3. **专业软件与多 Agent 无缝接力**：不止吐 MP4——同步导出带可编辑标题/字幕轨的剪映草稿、供 DaVinci / Final Cut Pro / Premiere 精修的 **FCPXML v1.10** 与 CMX3600 EDL、离线手机框 `review.html`，以及给下游 AI 视频流水线消费的 `shot-manifest.json`。
+3. **后期交接**。Final Cut Pro 和 DaVinci Resolve 可原生导入 HotClip 导出的 **FCPXML 1.10**。Premiere Pro 需先用 [CutBridge](https://github.com/xixihhhh/cutbridge) 转为 **FCP7 XML（`xmeml`）**，或将转换后的 OTIO 交给兼容的导入器。请核对降级与返工标记。另可导出剪映草稿、CMX3600 EDL、离线 `review.html` 和 `shot-manifest.json`。
 4. **内建变形度与发布合规护栏**：出片前实时给出**变形度评分**防范像素级搬运判定，自带 **120+ 平台违禁词本地扫描**、AIGC 显隐式标识与分发留证包。
 5. **真实表现闭环记忆**：把各平台导出的播放、完播、互动 CSV/JSON 喂回 HotClip，本地沉淀高/低表现题材、钩子与时长规律，越剪越懂你的观众。
 
 ## ⚡ 本机速度与成本基准参考
 
-以一条 **1 小时（1080p / 30fps）直播回放或播客** 导出 **6 条 9:16 竖屏带动态字幕成片** 为例（素材全程不出本机）：
+以一条 **1 小时（1080p / 30fps）直播回放或播客** 导出 **6 条 9:16 竖屏带动态字幕成片** 为例，数据发送范围随模式变化：
 
 | 运行方案 | 参考硬件 | 1 小时转写耗时 | 爆点检测耗时 | 6 条竖屏导出耗时 | 总耗时 | 边际成本（1 小时 / 10 小时） |
 |---|---|---|---|---|---|---|
 | **HotClip 100% 全离线**（`SenseVoice` int8 + Ollama `qwen3:8b` + VideoToolbox） | Apple Silicon（M2/M3/M4，16GB+） | 约 1.5–2.5 分钟 | 约 1–2 分钟（本机） | 约 40–90 秒（硬件加速） | **约 4–6 分钟** | **¥0 / ¥0** |
-| **HotClip 混合自带 Key**（`Paraformer` / `FireRedASR2` + 云端 LLM，仅传文本） | Apple Silicon 或 8 核 x86 CPU | 约 2–5 分钟（CPU） | 约 20–45 秒（仅文本） | 约 1–3 分钟（NVENC/QSV/x264） | **约 4–9 分钟** | **约 ¥0.15–0.60 / ¥1.5–6** |
+| **HotClip 混合自带 Key**（`Paraformer` / `FireRedASR2` + 云端 LLM，发送文字稿和简要元数据） | Apple Silicon 或 8 核 x86 CPU | 约 2–5 分钟（CPU） | 约 20–45 秒（云端文本模型） | 约 1–3 分钟（NVENC/QSV/x264） | **约 4–9 分钟** | **约 ¥0.15–0.60 / ¥1.5–6** |
 | **云端切片 SaaS**（OpusClip / Klap / Vizard） | 云端排队 | 上传 + 排队（常 10–30+ 分钟） | 云端黑盒 | 云端渲染 + 下载 | **约 15–40+ 分钟** | **$15–29+/月**（按源分钟扣 60–120+ 积分，结转期限见各套餐） |
 
 > **说明**：实际耗时随编码格式、码率、是否开启 VLM 全场视觉扫描、Chromium 气泡字幕与 48k 智能人声增强而变化；同一素材二次操作会命中本地转写缓存、多模态证据索引与基础渲染缓存，速度大幅提升。
@@ -257,7 +253,7 @@ HotClip 与另外两个同作者开源项目通过统一的 **`shot-manifest.jso
 | **[ClipForge](https://github.com/xixihhhh/clipforge)** | **生成 · 克隆 · 批量出片** — 一张商品图或一句话主题批量生成带货 / UGC 短视频 | 消费 `shot-manifest.json` 与 `.hotclip.json` 配方，按统一品牌风格批量扩产变体 |
 
 **配套开源工具（HotClip 出片后的自然下一棒）：**
-- 🎞️ **[CutBridge](https://github.com/xixihhhh/cutbridge)**（[官网](https://xixihhhh.github.io/cutbridge/)）—— 无损双向剪辑工程转换器：打通 **FCPXML v1.10（达芬奇 DaVinci Resolve）/ 剪映与 CapCut / Premiere Pro / OTIO / `shot-manifest.json`**，附带时间轴可视化 `git diff` 与 8 条交付前预审（[命令行用法](https://github.com/xixihhhh/cutbridge#readme)）。
+- 🎞️ **[CutBridge](https://github.com/xixihhhh/cutbridge)** 提供附带降级与返工标记的时间线转换。Premiere Pro 可使用转换后的 FCP7 XML（`xmeml`），或搭配兼容的 OTIO 导入器。跨软件交接前请复核字幕、特效和媒体链接。
 - 🖼️ **[ThumbLab 封测实验室](https://github.com/xixihhhh/thumblab)**（[离线 PWA 在线用](https://xixihhhh.github.io/thumblab/)）—— 切片导出后的封面优化神器：**6 大平台真实信息流模拟器**（YouTube / B站 / 小红书 / 抖音 / TikTok·Reels / 公众号）+ **确定性点击率视觉审计**（安全区遮挡 %、120px 手机眯眼测试、暗黑模式融边预警）+ 视频清晰度峰值抽帧多画幅封面编辑器（[CLI](https://github.com/xixihhhh/thumblab#readme) · `thumblab mcp`）。
 
 ## 适用人群
@@ -266,7 +262,7 @@ HotClip 与另外两个同作者开源项目通过统一的 **`shot-manifest.jso
 - **播客主 / 访谈节目**：支持直接订阅 **播客 RSS** 或导入多人对谈视频——**多机位播客自动切镜**按 `S1`/`S2` 发言人自动切竖屏或双人分屏，纯音频自动合成波形 **Audiogram** 视频。
 - **带货与多账号矩阵团队（已授权）**：商品转化逻辑选段、**120+ 违禁词扫描**、**变形度评分**、一片多版差异化包装与分平台发布包一次齐套。
 - **知识区 UP 主 / 口播创作者**：自动去气口剪口头禅、逐句稿即点即改与热词词表、完整 SRT 导出，以及 **AI 风格克隆**保持系列栏目统一调性。
-- **AI Agent 与自动化管线**：一行接入 `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.1/hotclip-mcp-0.41.1.tgz`，让 Claude Code、Codex 或自动化工作流全本地完成拉片、选段、克隆风格、导出 FCPXML / `review.html` 与出片。
+- **AI Agent 与自动化管线**：一行接入 `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz`，让 Claude Code、Codex 或自动化工作流全本地完成拉片、选段、克隆风格、导出 FCPXML / `review.html` 与出片。
 
 ## 功能一览
 
@@ -345,7 +341,7 @@ LLM 只负责决定「选哪段」并引用原文，时间戳由逐字稿**反�
 
 - **项目工作区与重启恢复**：多工程管理、离线素材安全重连、60 步持久撤销/重做、专业快捷键（`Space/K`、`J/L`、`I/O`、`[/]`）与波形逐词微调。
 - **便携栏目配方**。先预览画幅、字幕、配色和分段，再确认导入。分享文件用空的素材槽代替音乐和水印文件名。[下载示例](docs/recipes/weekly-recap.hotclip.json) · [两期复跑](docs/recipes/README.md)
-- **可编辑剪映草稿、FCPXML v1.10、CMX3600 EDL 与离线 `review.html`**：每条切片输出带独立可编辑标题/字幕轨的剪映草稿、兼容 DaVinci Resolve / Final Cut Pro / Premiere Pro 的 **FCPXML v1.10** 与 CMX3600 EDL（含 29.97 NDF），以及包含相对路径视频的[便携审片目录](docs/review.md)。
+- **时间线与审片**。可导出可编辑剪映草稿、供 Final Cut Pro 和 DaVinci Resolve 原生导入的 FCPXML 1.10、CMX3600 EDL，以及[便携审片目录](docs/review.md)。
 - **平台发布包、主题系列与一片多版**：分平台文件夹（硬链接视频、按平台画幅重裁封面、按字数上限裁文案）、同主题自动分集、一键双画幅（9:16 + 16:9）、流复制精华合集（带章节）、以及 2–3 版真差异包装变体。
 - **变形度评分与留证包**：出片前实时预估变形度（低于 40 黄牌提醒）、逐字敏感词音频静音、源片区间 CSV 台账与可选 ±3 分钟留证存档。
 - **本地 A/B 实验中心与发布台账**：稳定内容 ID 关联导入的真实平台数据，在同平台、72 小时内、单版 ≥500 播放门槛下给出谨慎方向判断。
@@ -372,13 +368,14 @@ pnpm cli doctor --download                                                      
 pnpm quality:eval                                                                 # 本地黄金集 CER/WER 与 recall@K
 ```
 
-- **零克隆 MCP**：`npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.1/hotclip-mcp-0.41.1.tgz`（附 `.agents/plugins`、`.claude-plugin` 与 `.clawhub`）。
+- **零克隆 MCP**：`npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz`（附 `.agents/plugins`、`.claude-plugin` 与 `.clawhub`）。
 - **本机视觉模型对比**：`HOTCLIP_VISION_MODELS=qwen3-vl:4b,qwen3.5:4b pnpm quality:eval:vision` 在同一组接触表上横向评测本机 Ollama 视觉模型。
 - **自带模型更自由**：默认免费本地模型，也可一键接 [Atlas Cloud](https://www.atlascloud.ai)、DeepSeek、百炼、GLM、Kimi、硅基流动、OpenRouter、OpenAI、fal.ai 或本机 Ollama 全离线运行。
 </details>
 
 ## 最近更新
 
+- **[v0.41.2](docs/releases/v0.41.2.md)** (2026-12-28) 离线审片挑战、示例转真实素材、拼接音轨时间修复。
 - **[v0.41.1](docs/releases/v0.41.1.md)** (2026-12-27) 禁用安装脚本时，CLI 和 MCP 会自动使用系统可执行的 FFmpeg 与 ffprobe。
 - **[v0.41.0](docs/releases/v0.41.0.md)** (2026-12-27) 四套官方配方、配方检查和脱敏、锁剪点校字幕与独立审片包。
 - **[v0.40.0](docs/releases/v0.40.0.md)** (2026-12-27) 同名换片撤销旧审批、便携审片包与意见核验、桌面和命令行通用配方、校字保留停顿及精确帧率交接。
@@ -408,10 +405,17 @@ pnpm quality:eval                                                               
 ## 常见问题
 
 **有什么免费无水印的 AI 切片 / 剪辑软件？**
-HotClip —— 免费开源（AGPL-3.0）、本地运行，支持 Windows / macOS / Linux（实验），无水印、无积分、不限时长。接本机 Ollama 可 100% 离线免费运行，也可自带云端大模型 Key（仅发文本）。
+HotClip 免费开源，无水印、无积分制。可选云服务按提供方的规则计费。
 
 **会把我的视频上传到云端吗？**
-不会。转写、多模态分析、取景、字幕、合规扫描与导出全部在本地完成；只有 AI 找爆点默认调用云端 LLM（仅传逐字稿），改用本机 Ollama 后 100% 离线。
+| 使用模式 | 发往设备外的数据 |
+|---|---|
+| 默认纯本地剪辑 | 本地素材 + 现成 SRT + 手工或配方选段，离线导出时项目数据外发 **0 字节** |
+| 可选云端转写，如 ElevenLabs | 提取的音频 |
+| 可选云端视觉高光分析 | 从视频抽帧拼成的 JPEG 拼图 |
+| 可选云端文本模型 | 文字稿和简要元数据 |
+
+网址导入、模型下载和更新检查另需联网。选择云端封面或配乐时会发送提示词。详见[隐私政策](PRIVACY.md)。
 
 **和 `autoclip`、`FunClip` 这类开源切片工具有什么区别？**
 像 `autoclip` 这样的新一代开源项目如今也提供了本地桌面端，这对开源社区是好事。HotClip 重点深耕五条差异化能力：**跨时段多片段拼接**、**十路多模态证据链**（含全球弹幕/聊天、YouTube 最多重播热力图、TransNetV2、表情、VLM、OCR 与表现记忆）、**可编辑剪映/CapCut 草稿 + FCPXML v1.10 + CMX3600 EDL + `shot-manifest.json`**、**变形度评分与 120+ 违禁词合规护栏**，以及**平台真实 CSV/JSON 数据闭环反哺**。
@@ -423,7 +427,7 @@ HotClip —— 免费开源（AGPL-3.0）、本地运行，支持 Windows / macO
 不需要。本地 `sherpa-onnx` int8 语音模型纯 CPU 即可流畅运行；导出阶段会自动探测 VideoToolbox / NVENC / QSV 硬件加速，不可用时透明回退 x264。
 
 **macOS 提示「应用已损坏，无法打开」怎么办？**
-请按 [docs/macos-install.md](docs/macos-install.md) 校验签名并仅对 HotClip 解除隔离属性。
+遇到系统警告请停止安装并保留安全保护。可按 [macOS 安装指南](docs/macos-install.md) 检查签名，或使用[15 秒免安装审片挑战](https://xixihhhh.github.io/hotclip/review-challenge.html)。
 
 ## 开发者与贡献
 

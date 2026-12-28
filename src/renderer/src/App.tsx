@@ -500,8 +500,8 @@ export default function App(): React.JSX.Element {
           <>
             <div className="h-4.5 w-px shrink-0 bg-line" />
             <div className="flex min-w-0 items-center gap-2">
-              <span className="truncate text-[12.5px] font-semibold" title={file.path}>
-                {activeProject?.name ?? displayName(file.path)}
+              <span className="truncate text-[12.5px] font-semibold" title={file.path.startsWith("sample://") ? undefined : file.path}>
+                {file.path.startsWith("sample://") ? t("sampleName") : activeProject?.name ?? displayName(file.path)}
               </span>
               <span className="shrink-0 font-mono text-[10.5px] text-mut tabular-nums">{formatDuration(file.durationSec)}</span>
               <button

@@ -13,7 +13,7 @@
 
 ## 检查后分享
 
-安装 [v0.41.1 的 CLI](../../install.md) 后可直接使用 `hotclip`。源码目录中也可用 `pnpm cli` 代替。
+安装 [v0.41.2 的 CLI](../../install.md) 后可直接使用 `hotclip`。源码目录中也可用 `pnpm cli` 代替。
 
 ```sh
 hotclip list-recipes
@@ -69,7 +69,7 @@ hotclip clip episode.mp4 --captions-only --clips first/clips.json \
 
 ## 无需模型的本地复跑
 
-从 HotClip v0.41.1 源码根目录运行。首次安装需要网络，演示使用随依赖安装的 FFmpeg 和 ffprobe。
+从 HotClip v0.41.2 源码根目录运行。首次安装需要网络，演示使用随依赖安装的 FFmpeg 和 ffprobe。
 
 ```sh
 corepack pnpm@10.34.9 install --frozen-lockfile

@@ -582,7 +582,7 @@ export interface ExportOptions {
   subtitleFile?: boolean;
   /** 输出目录落 timeline.edl——AI 切点交给 DaVinci/Premiere 重链源片精修。 */
   timeline?: boolean;
-  /** 输出目录落 timeline.fcpxml(FCPXML v1.10)——导入 DaVinci Resolve / Final Cut Pro / Premiere 精修。 */
+  /** 输出目录落 timeline.fcpxml(FCPXML v1.10)——导入 DaVinci Resolve / Final Cut Pro 精修。 */
   fcpxml?: boolean;
   /** 输出目录落离线手机壳审阅页 review.html(安全区叠层、变形度评分、一键批注反馈)。 */
   reviewPage?: boolean;

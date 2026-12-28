@@ -19,7 +19,7 @@ import { Timeline } from "./workbench/Timeline";
 import { CandidateTable } from "./workbench/CandidateTable";
 import { TranscriptPanel } from "./workbench/TranscriptPanel";
 import { Inspector } from "./workbench/Inspector";
-import { ExportBar } from "./workbench/ExportBar";
+import { ExportBar, SampleImportBar } from "./workbench/ExportBar";
 import { ExportPanel } from "./workbench/ExportPanel";
 import { TranscribeView } from "./TranscribeView";
 import { ExportView } from "./ExportView";
@@ -132,11 +132,12 @@ function LeftRail({
         {file && (
           <div className="source-media-entry">
             <div className="flex items-center gap-2">
-              {file.hasVideo ? <LuFileVideo className="h-4 w-4 shrink-0 text-ember" /> : <LuAudioLines className="h-4 w-4 shrink-0 text-ember" />}
+              {isSample ? <LuSparkles className="h-4 w-4 shrink-0 text-ember" />
+                : file.hasVideo ? <LuFileVideo className="h-4 w-4 shrink-0 text-ember" /> : <LuAudioLines className="h-4 w-4 shrink-0 text-ember" />}
               <span className="font-mono text-[10px] text-mut tabular-nums">{formatDuration(file.durationSec)}</span>
             </div>
-            <p className="text-[11.5px] leading-snug font-semibold break-all" title={file.path}>
-              {displayName(file.path)}
+            <p className="text-[11.5px] leading-snug font-semibold break-all" title={isSample ? undefined : file.path}>
+              {isSample ? t("sampleName") : displayName(file.path)}
             </p>
             <dl className="source-specs">
               {file.hasVideo && <><dt>{t("deskFrame")}</dt><dd>{file.width} × {file.height}</dd>
@@ -284,6 +285,11 @@ export function Workbench({ onCloseProject, onNext }: { onCloseProject: () => vo
   const durationSec = transcript?.durationSec || file?.durationSec || 0;
 
   const seek = useCallback((sec: number): void => {
+    if (useSession.getState().file?.path.startsWith("sample://")) {
+      currentSecRef.current = sec;
+      setCurrentSec(sec);
+      return;
+    }
     // 每次都换一个极小抖动的值,同一时刻连点两次也能触发 effect
     setSeekSec(sec + Math.random() * 1e-6);
   }, []);
@@ -303,7 +309,7 @@ export function Workbench({ onCloseProject, onNext }: { onCloseProject: () => vo
   // 托管:候选落地即按当前偏好把「建议发」全部出片
   const autoExported = useRef(false);
   useEffect(() => {
-    if (!auto || autoExported.current || !candidates) return;
+    if (!auto || autoExported.current || !candidates || file?.path.startsWith("sample://")) return;
     const publishable = candidates.filter((c) => c.recommended && (c.gate === undefined || c.gate === "publish"));
     if (publishable.length === 0) return;
     autoExported.current = true;
@@ -312,7 +318,7 @@ export function Workbench({ onCloseProject, onNext }: { onCloseProject: () => vo
       options: buildRenderToggles({ prefs, config, brandState, diarize: session.diarize, transcript, atlasReady }),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auto, candidates]);
+  }, [auto, candidates, file]);
 
   // 聚焦候选切换:预览跳到它的起点
   const focusCandidate = useCallback(
@@ -406,7 +412,7 @@ export function Workbench({ onCloseProject, onNext }: { onCloseProject: () => vo
   const startExport = useCallback((): void => {
     const s = useSession.getState();
     const picked = (s.candidates ?? []).filter((c) => s.selected.has(c.id));
-    if (picked.length === 0 || !s.transcript) return;
+    if (picked.length === 0 || !s.transcript || s.file?.path.startsWith("sample://")) return;
     // 审阅反馈回流:本场的采用/否决落本地偏好档(尽力而为,失败不挡导出)
     const summarize = (list: HighlightCandidate[]): ReviewedCandidate[] =>
       list.map((c) => ({ title: c.title, hook: c.hook, score: c.score, durationSec: Math.round(clipDurationSec(c)), keywords: c.keywords.slice(0, 5) }));
@@ -449,6 +455,7 @@ export function Workbench({ onCloseProject, onNext }: { onCloseProject: () => vo
           ) : (
             <>
               <PreviewPane
+                sampleTitle={file.path.startsWith("sample://") ? candidates?.find(c => c.id === focusedId)?.title : undefined}
                 hasVideo={file.hasVideo}
                 filePath={file.path}
                 durationSec={durationSec}
@@ -599,7 +606,7 @@ export function Workbench({ onCloseProject, onNext }: { onCloseProject: () => vo
         {transcript && tab !== "transcript" && <Inspector transcript={transcript} onRedetect={() => void run()} onOpenReview={setReviewId} />}
       </div>
 
-      {transcript && candidates && candidates.length > 0 && (
+      {file.path.startsWith("sample://") ? <SampleImportBar onImport={onNext} /> : transcript && candidates && candidates.length > 0 && (
         <ExportBar defaultOutDir={defaultOutDir} onExport={startExport} onOpenPanel={() => setShowExportPanel(true)} />
       )}
 

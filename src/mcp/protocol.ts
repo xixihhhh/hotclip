@@ -18,7 +18,7 @@ import { SAFE_ZONE_PLATFORMS } from "../shared/safe-zones";
 export const MCP_PROTOCOL_VERSION = "2024-11-05";
 
 /** HotClip MCP Server 版本号。 */
-export const MCP_SERVER_VERSION = "0.41.1";
+export const MCP_SERVER_VERSION = "0.41.2";
 
 export interface JsonRpcMessage {
   jsonrpc?: string;
@@ -415,7 +415,7 @@ export const MCP_TOOLS: McpToolDef[] = [
   {
     name: "export_fcpxml",
     description:
-      "Export single-span or multi-segment stitched/jump-cut clips (with optional markers for hook/virality score/reason, CropPlan reframe transforms, and connected editable caption titles) into a Final Cut Pro XML v1.10 (.fcpxml) timeline compatible with DaVinci Resolve, Final Cut Pro, and Premiere Pro.",
+      "Export single-span or multi-segment stitched/jump-cut clips (with optional markers for hook/virality score/reason, CropPlan reframe transforms, and connected editable caption titles) into a Final Cut Pro XML v1.10 (.fcpxml) timeline for Final Cut Pro and DaVinci Resolve. For Premiere Pro, convert with CutBridge to FCP7 XML (xmeml) or use OTIO with a compatible importer. Check fallback and rework markers.",
     inputSchema: {
       type: "object",
       properties: {

@@ -447,7 +447,9 @@ export function buildJumpCutArgs(
   // concatenated stream, not each segment) — concat → [araw] → chain → [aout].
   const audioChain = [
     ...(options.denoise ? [DENOISE_FILTER] : []),
-    ...(options.normalizeLoudness ? [LOUDNORM_FILTER] : []),
+    // concat uses microseconds. FFmpeg 6 loudnorm flushes its tail in sample
+    // ticks, causing overlapping AAC timestamps unless its input uses that clock.
+    ...(options.normalizeLoudness ? ["asettb=1/sr", LOUDNORM_FILTER] : []),
     ...muteRangeFilters(options.muteRanges),
   ];
   const audioOut = !hasAudio ? "" : audioChain.length > 0 ? "[araw]" : "[aout]";

@@ -2,6 +2,7 @@
  * 底部出片栏:已选统计 + 变形度预估 + 方案切换 + 导出目录 + 出片按钮。
  * 33 个开关不再铺屏——常用的走方案一键切,全量选项在「全部选项」面板里。
  */
+import { useState } from "react";
 import { LuFolderOpen, LuScissors, LuSlidersHorizontal } from "react-icons/lu";
 import { useT } from "../../i18n/store";
 import { getApi, isElectron } from "../../api/provider";
@@ -11,6 +12,37 @@ import { useSchemes, BUILTIN_SCHEMES, matchesScheme } from "../../stores/scheme-
 import { useBrandStore, activeBrandStyle } from "../../stores/brand-store";
 import { transformScore } from "../../../../shared/transform-score";
 import { clipDurationSec } from "../../../../shared/pieces";
+
+/** The demo contains transcript data and example selections, but no media stream. */
+export function SampleImportBar({ onImport }: { onImport: () => Promise<boolean> }): React.JSX.Element {
+  const t = useT("workbench");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const importMedia = async (): Promise<void> => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await onImport();
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="export-dock">
+      <p className="min-w-0 flex-1 text-[13px] text-fg" role="status">
+        {t("sampleExportHint")}
+        {failed && <strong className="block text-amber-400">{t("sampleImportFailed")}</strong>}
+      </p>
+      <button type="button" disabled={busy} onClick={() => void importMedia()}
+        className="btn-flame flex h-8.5 shrink-0 items-center gap-1.5 rounded-lg px-5 text-[13px] font-extrabold text-white disabled:opacity-60">
+        <LuFolderOpen className="h-4 w-4" />
+        {t("sampleImport")}
+      </button>
+    </div>
+  );
+}
 
 export function ExportBar({
   defaultOutDir,
@@ -26,8 +58,7 @@ export function ExportBar({
   const { prefs, setPref } = useRenderPrefs();
   const { userSchemes } = useSchemes();
   const brandState = useBrandStore();
-  const { file, candidates, selected, captionsOnly, cutLocks } = useSession();
-  const isSample = Boolean(file?.path.startsWith("sample://"));
+  const { candidates, selected, captionsOnly, cutLocks } = useSession();
   const picked = (candidates ?? []).filter((c) => selected.has(c.id));
   const totalSec = Math.round(picked.reduce((a, c) => {
     const lock = captionsOnly && cutLocks[c.id];
@@ -112,13 +143,12 @@ export function ExportBar({
       </span>
       <button
         type="button"
-        disabled={picked.length === 0 || isSample}
-        title={isSample ? t("sampleExportHint") : undefined}
+        disabled={picked.length === 0}
         onClick={onExport}
         className="btn-flame flex h-8.5 shrink-0 items-center gap-1.5 rounded-lg px-5 text-[13px] font-extrabold whitespace-nowrap text-white disabled:opacity-40"
       >
         <LuScissors className="h-4 w-4" />
-        {isSample ? t("sampleExportDisabled") : t(captionsOnly ? "startCaptionExport" : "startExport", { n: picked.length })}
+        {t(captionsOnly ? "startCaptionExport" : "startExport", { n: picked.length })}
       </button>
     </div>
   );

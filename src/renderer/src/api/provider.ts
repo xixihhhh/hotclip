@@ -218,9 +218,12 @@ const browserMock: HotClipApi = {
     const timeline = await this.timelineData("sample://hotclip-demo-60s.mp4", 60);
     return {
       id: "sample-demo-60s",
-      name: locale === "en" ? "Sample Project · 60s Zero-Key Demo" : "示例项目 · 60秒零门槛体验",
+      name: locale === "en" ? "60s workbench demo · No video" : "60 秒工作台示例 · 无视频",
       checkpoint: {
-        file: { ...MOCK_MEDIA, path: "sample://hotclip-demo-60s.mp4", durationSec: 60 },
+        file: {
+          path: "sample://hotclip-demo-60s.mp4", durationSec: 60, hasVideo: false, hasAudio: false,
+          width: 0, height: 0, fps: 0, bitRate: 0, videoCodec: "", audioCodec: "", videoStreamIndex: -1, audioStreamIndex: -1,
+        },
         transcript: { ...transcript, durationSec: 60 },
         candidates: res.candidates,
         selected: res.candidates.filter((c) => c.recommended).map((c) => c.id),

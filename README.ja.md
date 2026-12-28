@@ -5,17 +5,19 @@
 
 **Open AI Video Suite**: [Hub](https://xixihhhh.github.io/) · **HotClip（切り抜き）** · [Dramake（ショートドラマ監督）](https://github.com/xixihhhh/ai-short-drama-skill) · [ClipForge（EC 動画ファクトリー）](https://github.com/xixihhhh/clipforge)
 
-<a href="https://github.com/xixihhhh/hotclip/releases/latest">
-  <img src="docs/readme-hero-en.png" alt="HotClip — 長尺動画・配信アーカイブ・ポッドキャストをローカル AI で縦型ショート動画に一括切り抜き" width="100%">
+<a href="https://xixihhhh.github.io/hotclip/review-challenge.html?lang=en">
+  <img src="docs/media/review-en.jpg" alt="HotClip · ローカル動画編集とカットを固定した字幕レビュー" width="100%">
 </a>
 
-# HotClip — 無料・オープンソース AI 動画切り抜きツール：長尺動画 → バズる縦型ショート
+# HotClip · ローカル動画編集とカットを固定した字幕レビュー
 
-**Opus Clip に代わる完全ローカル優先のオープンソース切り抜きアプリ — クレジット不要・透かしなし・アップロードなし**
+**[15 秒のブラウザレビュー体験](https://xixihhhh.github.io/hotclip/review-challenge.html?lang=en)** · [ローカル CLI とソースビルド](install.md)
+
+クレジット不要・透かしなし。クラウド機能は任意です。
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md)
 
-[公式サイト](https://xixihhhh.github.io/hotclip/en.html) | [ダウンロード](https://github.com/xixihhhh/hotclip/releases/latest) | [Agent 導入](install.md) | [プライバシー](PRIVACY.md) | [セキュリティ](SECURITY.md) | [ディスカッション](https://github.com/xixihhhh/hotclip/discussions)
+[公式サイト](https://xixihhhh.github.io/hotclip/en.html) | [Agent 導入](install.md) | [プライバシー](PRIVACY.md) | [セキュリティ](SECURITY.md) | [ディスカッション](https://github.com/xixihhhh/hotclip/discussions)
 
 <p>
   <a href="https://github.com/xixihhhh/hotclip/releases/latest"><img src="https://img.shields.io/github/v/release/xixihhhh/hotclip?label=release&color=ff5722" alt="Latest release"></a>
@@ -28,7 +30,7 @@
 
 **10 系統マルチモーダル見どころ検出 · 12 種のモーション字幕テンプレート · FCPXML v1.10 & オフラインレビュー · 複数話者ポッドキャスト自動スイッチング · クローン不要 14 ツール MCP**
 
-100% ローカル処理 · 透かしなし · クレジット消費なし · 尺制限なし · アカウント不要
+ローカル編集 · 透かしなし · クレジット消費なし · 尺制限なし · アカウント不要
 
 <p>
   <a href="docs/media/clip-1.mp4">
@@ -44,7 +46,7 @@
 | 項目 | **HotClip（AGPL-3.0）** | OpusClip / Klap / Vizard（SaaS） | CapCut スマート切り抜き | 他の OSS（`autoclip` / `FunClip`） |
 |---|---|---|---|---|
 | **料金と制限** | **永久無料** · 透かし 0 · クレジット 0 · 尺無制限 | 月額 $15–29+、分数課金・[OpusClip Proは未使用分を2か月繰り越し](https://www.opus.pro/pricing)、無料版に透かし | 主要 AI 切り抜き・自動字幕は有料プラン | 無料オープンソース |
-| **プライバシー** | **動画は 100% ローカル処理**（Ollama 完全オフラインまたはテキストのみ BYOK）— [詳細](PRIVACY.md) | クラウドへの動画アップロード必須 | クラウド処理が中心 | ローカル / セルフホスト |
+| **プライバシー** | ローカル動画・SRT・手動またはレシピでの区間選択なら送信なし。クラウド文字起こしは音声、視覚分析は JPEG 一覧、テキストモデルは文字起こしとメタデータを送信します。 [PRIVACY.md](PRIVACY.md) | クラウドへの動画アップロード必須 | クラウド処理が中心 | ローカル / セルフホスト |
 | **マルチモーダル & 結合** | **10 系統シグナル**（ASR + ライブチャット/弾幕 + YouTube 最もリプレイされた部分など）+ **非連続マルチセグメント結合** | ブラックボックス評価・連続区間中心 | 連続区間のみ | 主に文字起こしテキスト |
 | **プロ編集 & Agent 連携** | **CapCut/剪映ドラフト · FCPXML v1.10 · CMX3600 EDL · オフライン `review.html` · `shot-manifest.json` v1.0 · 14 ツール MCP** | 上位プランで限定 XML | クローズド環境 | MP4 / SRT のみ |
 
@@ -60,10 +62,10 @@
 
 | プラットフォーム | ファイル | 備考 |
 |---|---|---|
-| Windows インストーラー | `HotClip-x.y.z-win-x64.exe` | ダブルクリックで導入 |
-| Windows ポータブル版 | `HotClip-x.y.z-win-x64.zip` | 解凍してそのまま実行 |
-| macOS（Apple Silicon） | `HotClip-x.y.z-mac-arm64.dmg` | macOS 13 (Ventura) 以降対応 |
-| Linux（実験的） | `HotClip-x.y.z-linux-x64.AppImage` | `chmod +x` で実行（必要に応じて `--no-sandbox`） |
+| Windows インストーラー | `HotClip-x.y.z-win-x64.exe` | Authenticode 署名なし |
+| Windows ポータブル版 | `HotClip-x.y.z-win-x64.zip` | Authenticode 署名なし |
+| macOS（Apple Silicon） | `HotClip-x.y.z-mac-arm64.dmg` | arm64 のみ。アドホック署名、Apple 公証なし |
+| Linux（実験的） | `HotClip-x.y.z-linux-x86_64.AppImage` | CI ビルド・テストと展開内容のみ確認。デスクトップ起動未検証 |
 
 ### パッケージマネージャーで簡単インストール（Homebrew / Scoop）
 
@@ -75,7 +77,7 @@ brew install --cask xixihhhh/tap/hotclip
 scoop bucket add xixihhhh https://github.com/xixihhhh/scoop-bucket && scoop install hotclip
 ```
 
-> ⚠️ **初回起動時の注意**：macOS ビルドはアドホック署名（Apple 公証なし）のため、初回は **システム設定 → プライバシーとセキュリティ** から許可してください。詳細は [macOS インストールガイド](docs/macos-install.md) を参照してください。
+> OS にブロックされた場合はインストールを中止し、保護を有効に保ってください。60 秒のサンプルは映像のない操作デモです。書き出すには自分の素材を読み込んでください。
 
 ## 🤖 AI エージェント向けクイックスタート（クローン不要 MCP）
 
@@ -83,10 +85,10 @@ Claude Code、Codex CLI、Cursor、Claude Desktop などから **14 ツール内
 
 ```bash
 # Claude Code
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.1/hotclip-mcp-0.41.1.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz
 
 # OpenAI Codex CLI
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.1/hotclip-mcp-0.41.1.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz
 ```
 
 - **14 ツール**：`ingest_url`, `transcribe_video`, `search_evidence`, `detect_highlights`, `clip_video`, `stitch_segments`, `export_jianying`, `export_shot_manifest`, `score_deformation`, `ingest_feedback`, `export_fcpxml`, `export_review_page`, `inspect_recipe`, `sanitize_recipe`

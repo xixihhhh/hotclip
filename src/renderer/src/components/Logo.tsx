@@ -62,7 +62,7 @@ export function LogoWordmark({ zh }: { zh?: boolean }): React.JSX.Element {
       <span className="text-[16px] font-extrabold tracking-tight">
         Hot<span className="flame-text">Clip</span>
       </span>
-      {zh && <span className="text-[11px] font-semibold text-mut">爆款切片</span>}
+      {zh && <span className="text-[11px] font-semibold text-mut">视频切片</span>}
     </span>
   );
 }

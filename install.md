@@ -1,23 +1,27 @@
 # Installing HotClip (For AI Agents & Developers)
 
-> **Version**: `v0.41.1` · **License**: `AGPL-3.0-only` · **Runtime**: Node.js `>=20` · **100% Local Media Processing**
+> **Version**: `v0.41.2` · **License**: `AGPL-3.0-only` · **Runtime**: Node.js `>=20` · **Local-first editing**
 
 This file is the canonical, machine-readable install guide for coding agents (Claude Code, OpenAI Codex, Cursor, Windsurf, OpenClaw, Antigravity) and automation pipelines.
 
+[Try the 15-second browser review](https://xixihhhh.github.io/hotclip/review-challenge.html?lang=en) · [Local CLI](#run-the-bundled-cli) · [Build from source](#source-build)
+
+Local footage, an existing SRT and manual or recipe-based cuts can be exported offline with zero project data sent. Optional cloud transcription sends audio, cloud vision sends JPEG contact sheets and cloud text models receive transcripts and compact metadata. See [privacy by mode](PRIVACY.md).
+
 ## 1. Zero-Clone MCP Server (Recommended)
 
-Install directly from the official GitHub Release tarball (verified available today — no repo clone required):
+Install directly from the official GitHub Release tarball:
 
 ### Claude Code
 
 ```bash
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.1/hotclip-mcp-0.41.1.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz
 ```
 
 ### OpenAI Codex CLI
 
 ```bash
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.1/hotclip-mcp-0.41.1.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz
 ```
 
 ### Cursor / Claude Desktop / Generic MCP JSON
@@ -31,7 +35,7 @@ Add to `~/.cursor/mcp.json`, `claude_desktop_config.json`, or `.mcp.json`:
       "command": "npx",
       "args": [
         "-y",
-        "https://github.com/xixihhhh/hotclip/releases/download/v0.41.1/hotclip-mcp-0.41.1.tgz"
+        "https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz"
       ],
       "env": {
         "HOTCLIP_LLM_BASE_URL": "http://localhost:11434/v1",
@@ -46,13 +50,13 @@ Add to `~/.cursor/mcp.json`, `claude_desktop_config.json`, or `.mcp.json`:
 
 ```bash
 # Check version
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.1/hotclip-mcp-0.41.1.tgz --version
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz --version
 
 # Run local environment diagnostics (Node, FFmpeg/FFprobe, MCP bundle, LLM env)
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.1/hotclip-mcp-0.41.1.tgz --doctor
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz --doctor
 
 # Print ready-to-paste client JSON config
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.1/hotclip-mcp-0.41.1.tgz --print-config
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz --print-config
 ```
 
 ### Run the bundled CLI
@@ -60,7 +64,7 @@ npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.1/hotclip-mcp
 The release tarball includes both `hotclip-mcp` and `hotclip`. The default command still starts the MCP server. To run the CLI from a clean working directory, use the package flag or install the tarball into a local project.
 
 ```sh
-pkg=https://github.com/xixihhhh/hotclip/releases/download/v0.41.1/hotclip-mcp-0.41.1.tgz
+pkg=https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz
 npx -y --package="$pkg" hotclip list-recipes
 npx -y --package="$pkg" hotclip inspect-recipe course-chapter-reel
 npx -y --package="$pkg" hotclip sanitize-recipe private.json --out public.hotclip.json
@@ -91,9 +95,29 @@ For a persistent command, install the same package with `npm install -g "$pkg"`.
 | skills.sh | `skills.sh.json` & `skills/hotclip/SKILL.md` |
 | MCP Registry metadata | `packages/hotclip-mcp/server.json` links to this manual installation guide. The versioned GitHub Release tarball is the supported distribution. |
 
-## 5. Desktop App & Source Checkout
+## 5. Source and desktop options
 
-- **Desktop installers (Windows / macOS arm64 / Linux AppImage)**: https://github.com/xixihhhh/hotclip/releases/latest
+### Source build
+
+```bash
+git clone https://github.com/xixihhhh/hotclip.git
+cd hotclip
+pnpm install --frozen-lockfile
+pnpm build
+pnpm mcp:bundle
+pnpm cli doctor
+```
+
+### Desktop packages
+
+[Current downloads](https://github.com/xixihhhh/hotclip/releases/latest) have these limits.
+
+- macOS 13+ supports Apple Silicon arm64 only. The application is ad-hoc signed, without Developer ID or Apple notarization. [Check integrity](docs/macos-install.md).
+- Windows x64 installer and portable application have no Authenticode signature. SmartScreen may block them.
+- Linux x86_64 AppImage is experimental. Coverage includes Ubuntu CI build and tests and unpacked contents. Linux desktop launch is unverified.
+
+If blocked, stop and keep system protections and sandboxing enabled. Use the browser challenge or build locally from reviewed source. The 60-second desktop sample is an interface demo without a video stream. Choose **Import my footage** for a real local export. Package managers do not change the signing status.
+
 - **Package managers (Homebrew / Scoop)**:
 
 ```bash
@@ -102,16 +126,6 @@ brew install --cask xixihhhh/tap/hotclip
 
 # Windows (Scoop)
 scoop bucket add xixihhhh https://github.com/xixihhhh/scoop-bucket && scoop install hotclip
-```
-
-- **From source**:
-
-```bash
-git clone https://github.com/xixihhhh/hotclip.git
-cd hotclip
-pnpm install
-pnpm mcp:bundle
-pnpm cli doctor
 ```
 
 ## 6. Cross-Repo Interop (`Open AI Video Suite`)

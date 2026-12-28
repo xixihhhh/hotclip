@@ -5,17 +5,19 @@
 
 **Open AI Video Suite**: [Hub](https://xixihhhh.github.io/) · **HotClip (쇼츠 클리핑)** · [Dramake (숏드라마 디렉터)](https://github.com/xixihhhh/ai-short-drama-skill) · [ClipForge (커머스 영상 팩토리)](https://github.com/xixihhhh/clipforge)
 
-<a href="https://github.com/xixihhhh/hotclip/releases/latest">
-  <img src="docs/readme-hero-en.png" alt="HotClip — 긴 영상·라이브 다시보기·팟캐스트를 로컬 AI로 바이럴 세로 쇼츠로 자동 편집" width="100%">
+<a href="https://xixihhhh.github.io/hotclip/review-challenge.html?lang=en">
+  <img src="docs/media/review-en.jpg" alt="HotClip · 로컬 영상 편집과 컷 고정 자막 검토" width="100%">
 </a>
 
-# HotClip — 무료 오픈소스 AI 영상 클리퍼: 긴 영상 → 바이럴 세로 쇼츠
+# HotClip · 로컬 영상 편집과 컷 고정 자막 검토
 
-**Opus Clip을 대체하는 100% 로컬 우선 오픈소스 클리핑 앱 — 크레딧 없음 · 워터마크 없음 · 영상 업로드 없음**
+**[브라우저에서 15초 검토 체험](https://xixihhhh.github.io/hotclip/review-challenge.html?lang=en)** · [로컬 CLI 및 소스 빌드](install.md)
+
+크레딧과 워터마크 없이 편집합니다. 클라우드 기능은 선택 사항입니다.
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md)
 
-[웹사이트](https://xixihhhh.github.io/hotclip/en.html) | [다운로드](https://github.com/xixihhhh/hotclip/releases/latest) | [Agent 설치](install.md) | [개인정보](PRIVACY.md) | [보안 정책](SECURITY.md) | [커뮤니티](https://github.com/xixihhhh/hotclip/discussions)
+[웹사이트](https://xixihhhh.github.io/hotclip/en.html) | [Agent 설치](install.md) | [개인정보](PRIVACY.md) | [보안 정책](SECURITY.md) | [커뮤니티](https://github.com/xixihhhh/hotclip/discussions)
 
 <p>
   <a href="https://github.com/xixihhhh/hotclip/releases/latest"><img src="https://img.shields.io/github/v/release/xixihhhh/hotclip?label=release&color=ff5722" alt="Latest release"></a>
@@ -28,7 +30,7 @@
 
 **10개 멀티모달 하이라이트 신호 · 12종 모션 자막 템플릿 · FCPXML v1.10 & 오프라인 리뷰 · 멀티캠 팟캐스트 자동 전환 · 클론 없는 14도구 MCP**
 
-100% 로컬 처리 · 워터마크 없음 · 크레딧 없음 · 길이 제한 없음 · 회원가입 불필요
+로컬 편집 · 워터마크 없음 · 크레딧 없음 · 길이 제한 없음 · 회원가입 불필요
 
 <p>
   <a href="docs/media/clip-1.mp4">
@@ -44,7 +46,7 @@
 | 항목 | **HotClip (AGPL-3.0)** | OpusClip / Klap / Vizard (SaaS) | CapCut 스마트 클리핑 | 기타 오픈소스 (`autoclip` / `FunClip`) |
 |---|---|---|---|---|
 | **비용 및 제한** | **영구 무료** · 워터마크 0 · 크레딧 0 · 길이 무제한 | 월 $15–29+, 분당 크레딧 차감·[OpusClip Pro 미사용분 2개월 이월](https://www.opus.pro/pricing), 무료판 워터마크 | 핵심 AI 클리핑·자동 자막 유료 구독 | 무료 오픈소스 |
-| **프라이버시** | **영상 100% 로컬 처리** (Ollama 완전 오프라인 또는 텍스트 전용 BYOK) — [상세](PRIVACY.md) | 클라우드 영상 업로드 필수 | 클라우드 처리 중심 | 로컬 / 셀프호스팅 |
+| **프라이버시** | 로컬 영상과 SRT를 수동 또는 레시피로 편집하면 데이터 전송이 없습니다. 클라우드 전사는 오디오, 시각 분석은 JPEG 모음, 텍스트 모델은 원고와 메타데이터를 전송합니다. [PRIVACY.md](PRIVACY.md) | 클라우드 영상 업로드 필수 | 클라우드 처리 중심 | 로컬 / 셀프호스팅 |
 | **멀티모달 & 이어붙이기** | **10개 신호** (ASR + 라이브 채팅/탄막 + YouTube 최다 리플레이 히트맵 등) + **비연속 멀티 세그먼트 이어붙이기** | 블랙박스 점수, 연속 구간 위주 | 연속 구간만 지원 | 주로 자막 텍스트 의존 |
 | **전문 편집 & Agent 연계** | **CapCut/Jianying 초안 · FCPXML v1.10 · CMX3600 EDL · 오프라인 `review.html` · `shot-manifest.json` v1.0 · 14도구 MCP** | 유료 플랜 일부 XML 지원 | 폐쇄형 생태계 | MP4 / SRT만 출력 |
 
@@ -60,10 +62,10 @@
 
 | 플랫폼 | 파일 | 참고 |
 |---|---|---|
-| Windows 설치 버전 | `HotClip-x.y.z-win-x64.exe` | 더블클릭으로 간편 설치 |
-| Windows 포터블 | `HotClip-x.y.z-win-x64.zip` | 압축 해제 후 즉시 실행 |
-| macOS (Apple Silicon) | `HotClip-x.y.z-mac-arm64.dmg` | macOS 13 (Ventura) 이상 |
-| Linux (실험적) | `HotClip-x.y.z-linux-x64.AppImage` | `chmod +x` 후 실행 (필요 시 `--no-sandbox`) |
+| Windows 설치 버전 | `HotClip-x.y.z-win-x64.exe` | Authenticode 서명 없음 |
+| Windows 포터블 | `HotClip-x.y.z-win-x64.zip` | Authenticode 서명 없음 |
+| macOS (Apple Silicon) | `HotClip-x.y.z-mac-arm64.dmg` | arm64 전용. 임시 서명, Apple 공증 없음 |
+| Linux (실험적) | `HotClip-x.y.z-linux-x86_64.AppImage` | CI 빌드와 테스트 및 압축 해제 후 내용 확인. 데스크톱 실행 미검증 |
 
 ### 패키지 매니저로 설치 (Homebrew / Scoop)
 
@@ -75,7 +77,7 @@ brew install --cask xixihhhh/tap/hotclip
 scoop bucket add xixihhhh https://github.com/xixihhhh/scoop-bucket && scoop install hotclip
 ```
 
-> ⚠️ **최초 실행 안내**: macOS 빌드는 애드혹 서명(Apple 공증 없음)이므로 첫 실행 시 **시스템 설정 → 개인정보 보호 및 보안**에서 실행을 허용해 주세요. 자세한 방법은 [macOS 설치 가이드](docs/macos-install.md)를 참고하세요.
+> 시스템에서 차단하면 설치를 중단하고 보호 기능을 유지하세요. 60초 샘플은 실제 영상 없는 화면 예시입니다. 내보내려면 자신의 영상을 불러오세요.
 
 ## 🤖 AI 에이전트 빠른 시작 (클론 없는 MCP)
 
@@ -83,10 +85,10 @@ scoop bucket add xixihhhh https://github.com/xixihhhh/scoop-bucket && scoop inst
 
 ```bash
 # Claude Code
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.1/hotclip-mcp-0.41.1.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz
 
 # OpenAI Codex CLI
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.1/hotclip-mcp-0.41.1.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz
 ```
 
 - **14개 MCP 도구**: `ingest_url`, `transcribe_video`, `search_evidence`, `detect_highlights`, `clip_video`, `stitch_segments`, `export_jianying`, `export_shot_manifest`, `score_deformation`, `ingest_feedback`, `export_fcpxml`, `export_review_page`, `inspect_recipe`, `sanitize_recipe`
