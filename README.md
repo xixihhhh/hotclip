@@ -254,7 +254,7 @@ HotClip is part of an open-source, local-first **AI Video Suite** wired together
 
 **Companion Open-Source Tools (Next Steps After HotClip):**
 - 🎞️ **[CutBridge](https://github.com/xixihhhh/cutbridge)** converts timelines with fallback and rework markers. For Premiere Pro use converted FCP7 XML (`xmeml`) or an OTIO-compatible importer. Check captions, effects and media links before delivery.
-- 🖼️ **[ThumbLab](https://github.com/xixihhhh/thumblab)** ([Live Offline PWA](https://xixihhhh.github.io/thumblab/)) — Natural next step right after exporting clips: **6-platform real feed thumbnail simulator** (YouTube, Bilibili, Xiaohongshu, Douyin, TikTok/Reels, WeChat) + **deterministic CTR visual auditor** (safe-zone occlusion %, 120px mobile squint test, dark-mode edge melt) + multi-ratio cover composer with video sharpness-peak frame grabber ([CLI](https://github.com/xixihhhh/thumblab#readme) · `thumblab mcp`).
+- 🖼️ **[ThumbLab](https://github.com/xixihhhh/thumblab)** previews thumbnails in eight simulated feeds. Check layout and safe zones in the [offline web app](https://xixihhhh.github.io/thumblab/). It does not predict click-through rates.
 
 ## Who It's For
 

@@ -254,7 +254,7 @@ HotClip 与另外两个同作者开源项目通过统一的 **`shot-manifest.jso
 
 **配套开源工具（HotClip 出片后的自然下一棒）：**
 - 🎞️ **[CutBridge](https://github.com/xixihhhh/cutbridge)** 提供附带降级与返工标记的时间线转换。Premiere Pro 可使用转换后的 FCP7 XML（`xmeml`），或搭配兼容的 OTIO 导入器。跨软件交接前请复核字幕、特效和媒体链接。
-- 🖼️ **[ThumbLab 封测实验室](https://github.com/xixihhhh/thumblab)**（[离线 PWA 在线用](https://xixihhhh.github.io/thumblab/)）—— 切片导出后的封面优化神器：**6 大平台真实信息流模拟器**（YouTube / B站 / 小红书 / 抖音 / TikTok·Reels / 公众号）+ **确定性点击率视觉审计**（安全区遮挡 %、120px 手机眯眼测试、暗黑模式融边预警）+ 视频清晰度峰值抽帧多画幅封面编辑器（[CLI](https://github.com/xixihhhh/thumblab#readme) · `thumblab mcp`）。
+- 🖼️ **[ThumbLab](https://github.com/xixihhhh/thumblab)** 可在[离线网页](https://xixihhhh.github.io/thumblab/)中用八种模拟信息流检查封面版式和安全区，不预测点击率。
 
 ## 适用人群
 
