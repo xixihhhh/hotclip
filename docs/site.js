@@ -1,7 +1,7 @@
 /* HotClip 落地页动效 v3(GSAP 3.13,本地 vendor)——中英文页共用
    结构:切片装置 hero + pin 三幕 scrollytelling + 卡拉OK活演示 + bento */
 (function () {
-  if (typeof gsap === "undefined") return; // 脚本加载失败时页面保持静态可用
+  if (typeof gsap === "undefined") { document.documentElement.classList.remove("js"); return; } // 脚本加载失败时页面保持静态可用
 
   gsap.registerPlugin(ScrollTrigger, ScrollToPlugin, SplitText);
   gsap.defaults({ duration: 0.6, ease: "power2.out" });
@@ -46,6 +46,7 @@
 
   mm.add(
     {
+      all: "all", // Narrow screens with normal motion also need the reveal triggers.
       reduceMotion: "(prefers-reduced-motion: reduce)",
       isDesktop: "(min-width: 900px)"
     },
@@ -309,27 +310,4 @@
 
   /* ---- 图片全部加载后重算触发位置 ---- */
   window.addEventListener("load", function () { ScrollTrigger.refresh(); });
-
-  /* ---- GitHub 星数/版本号(失败静默,保留静态兜底) ---- */
-  function fmtStars(n) {
-    return n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(n);
-  }
-  fetch("https://api.github.com/repos/xixihhhh/hotclip")
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (data) {
-      if (!data || typeof data.stargazers_count !== "number") return;
-      var el = document.getElementById("gh-stars");
-      if (el) el.textContent = "★ " + fmtStars(data.stargazers_count);
-      var navEl = document.getElementById("gh-stars-nav");
-      if (navEl) navEl.textContent = " ★" + fmtStars(data.stargazers_count);
-    })
-    .catch(function () {});
-  fetch("https://api.github.com/repos/xixihhhh/hotclip/releases/latest")
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (data) {
-      if (!data || !data.tag_name) return;
-      var el = document.getElementById("gh-version");
-      if (el) el.textContent = data.tag_name;
-    })
-    .catch(function () {});
 })();

@@ -11,7 +11,7 @@
 <link rel="alternate" hreflang="en" href="https://xixihhhh.github.io/hotclip/en.html">
 <link rel="icon" href="icon.png">
 <link rel="preload" as="image" href="screenshots/04-highlights.png">
-<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="site.css?v=0.41.2">
 <script>document.documentElement.classList.add("js")</script>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="HotClip">
@@ -137,7 +137,7 @@
   <a class="plain" href="#compare">对比</a>
   <a class="plain" href="#faq">FAQ</a>
   <a class="plain" href="en.html">English</a>
-  <a class="plain" href="https://github.com/xixihhhh/hotclip">GitHub<span id="gh-stars-nav"></span></a>
+  <a class="plain" href="https://github.com/xixihhhh/hotclip">GitHub</a>
   <a class="nav-cta" href="review-challenge.html">审片挑战</a>
 </nav>
 
@@ -152,8 +152,8 @@
   </div>
   <p class="note">挑战页可下载后断网使用。<a href="#desktop">桌面包与签名状态</a> · <a href="#privacy">按模式查看数据去向</a></p>
   <div class="meta-badges">
-    <span>最新版本 <b id="gh-version">v0.41.2</b></span>
-    <span>GitHub <b id="gh-stars">★</b></span>
+    <span>源码版本 <b id="gh-version">v0.41.2</b></span>
+    <span><a href="https://github.com/xixihhhh/hotclip">GitHub</a></span>
     <span>Windows · macOS · Linux</span>
   </div>
 
@@ -263,8 +263,8 @@
       <div class="stage stage-3">
         <div class="st-copy">
           <span class="st-k">STEP 03 · 一键出片</span>
-          <h3>出来就是能发的成片</h3>
-          <p>PQ/HLG 且色彩路径完整受支持时先安全转成 SDR BT.709;不支持或检查失败都会保留原路径并分别提示。再用<b>舒适优先构图</b>横转竖 9:16、烧入<b>动态逐词点亮字幕</b>,加上标题贴片、去气口与 -14 LUFS 响度归一。</p>
+          <h3>导出成片和审片包</h3>
+          <p>可选 9:16 竖屏构图、动态字幕、标题贴片和响度归一。开启<b>便携审片包</b>，让审片人在浏览器里核对成片并返回意见。</p>
           <div class="st-chips"><span>抖音</span><span>快手</span><span>B站</span><span>视频号</span><span>小红书</span><span>TikTok</span></div>
         </div>
         <div class="st-visual">
@@ -279,8 +279,8 @@
           <div class="export-list">
             <span class="export-item"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg> 封面图 JPG</span>
             <span class="export-item"><svg class="ic" aria-hidden="true"><use href="#i-bubble"/></svg> 12 套动效字幕 / SRT</span>
-            <span class="export-item"><svg class="ic" aria-hidden="true"><use href="#i-text"/></svg> FCPXML / 剪映草稿</span>
-            <span class="export-item"><svg class="ic" aria-hidden="true"><use href="#i-braces"/></svg> review.html / clips.json</span>
+            <span class="export-item"><svg class="ic" aria-hidden="true"><use href="#i-text"/></svg> FCPXML / 剪映</span>
+            <span class="export-item"><svg class="ic" aria-hidden="true"><use href="#i-braces"/></svg> review.html</span>
           </div>
         </div>
       </div>
@@ -300,7 +300,7 @@
     <div class="b-cell b-lg b-hotspot" data-reveal>
       <span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg></span>
       <h3>AI 找爆点 · 十路证据链直播高光切片</h3>
-      <p>十路证据链(文本/响度/镜头/运动/表情/视觉/弹幕/YouTube 最多重播热区/语气/笑声掌声)圈出高能时刻,支持显式导入 B站 .xml / 抖音 .jsonl 弹幕与时间偏移,多路信号同秒共振才可信;每条候选附<b>爆款分与四维评审</b>,弱片自动标「不建议发布」,还内置<b>免 Key 60 秒示例工程</b>开机即试。</p>
+      <p>十路证据链(文本/响度/镜头/运动/表情/视觉/弹幕/YouTube 最多重播热区/语气/笑声掌声)圈出高能时刻,支持显式导入 B站 .xml / 抖音 .jsonl 弹幕与时间偏移,多路信号同秒共振才可信;每条候选附<b>爆款分与四维评审</b>,弱片自动标「不建议发布」,另可打开<b>60 秒工作台示例</b>。示例只有交互界面，导出需先导入自己的素材。</p>
       <div class="mini-cand" aria-hidden="true">
         <div class="cc-top"><span><svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg> 金句时刻</span><span class="cc-score">92</span></div>
         <div class="cc-dims">
@@ -311,7 +311,7 @@
         </div>
       </div>
     </div>
-    <div id="privacy" class="b-cell b-lg b-privacy" data-reveal>
+    <div id="privacy" class="b-cell b-lg b-privacy">
       <span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span>
       <h3>不同模式会发出哪些数据？</h3>
       <p>默认纯本地模式下，本地素材、现成 SRT 搭配手工或配方选段，离线导出时项目数据外发 0 字节。可选云端转写（如 ElevenLabs）会发送提取的音频，云端视觉高光分析会发送抽帧 JPEG 拼图，云端文本模型会收到文字稿和简要元数据。 <a href="https://github.com/xixihhhh/hotclip/blob/main/PRIVACY.md">隐私说明</a></p>
@@ -437,7 +437,7 @@
   <details><summary>可以切别人的直播吗?直播切片如何申请授权?</summary><p>HotClip 面向<b>你自己的内容或已获授权的切片</b>。切别人的直播请先拿到授权(如各平台/公会的主播切片授权计划);未经授权的影视/直播搬运不受支持,也不欢迎。</p></details>
 </section>
 
-<div class="final-cta" id="desktop" data-reveal>
+<div class="final-cta" id="desktop">
   <h2>本地 CLI、源码与桌面包</h2>
   <p>macOS 仅 arm64，临时签名且未公证。Windows x64 安装包无 Authenticode 签名。Linux x86_64 AppImage 仅经 Ubuntu CI 构建、测试与解包核对，未验证桌面首启。遇到系统拦截请停止安装并保留安全保护。</p>
   <div class="cta">
@@ -470,6 +470,6 @@
 <script src="vendor/gsap/ScrollTrigger.min.js"></script>
 <script src="vendor/gsap/ScrollToPlugin.min.js"></script>
 <script src="vendor/gsap/SplitText.min.js"></script>
-<script src="site.js"></script>
+<script src="site.js?v=0.41.2"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@
 <link rel="alternate" hreflang="en" href="https://xixihhhh.github.io/hotclip/en.html">
 <link rel="icon" href="icon.png">
 <link rel="preload" as="image" href="screenshots/04-highlights.png">
-<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="site.css?v=0.41.2">
 <script>document.documentElement.classList.add("js")</script>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="HotClip">
@@ -134,14 +134,14 @@
   <a class="plain" href="#compare">Compare</a>
   <a class="plain" href="#faq">FAQ</a>
   <a class="plain" href="index.html">中文</a>
-  <a class="plain" href="https://github.com/xixihhhh/hotclip">GitHub<span id="gh-stars-nav"></span></a>
+  <a class="plain" href="https://github.com/xixihhhh/hotclip">GitHub</a>
   <a class="nav-cta" href="review-challenge.html?lang=en">Try review</a>
 </nav>
 
 <main>
 <header class="hero">
   <span class="eyebrow"><span class="dot"></span>Open source · Local-first · No sign-up</span>
-  <h1 id="hero-title">Clip long videos.<br><span class="hl">Fix captions. Keep cuts.</span></h1>
+  <h1 id="hero-title">Clip long videos.<br><span class="hl">Fix a typo. Keep cuts.</span></h1>
   <p class="sub">One train, two captions. <strong>Will the old approval still work?</strong><br>Compare both cuts and check the feedback in your browser.</p>
   <div class="cta">
     <a class="btn btn-primary" href="review-challenge.html?lang=en"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Try the 15s review challenge</a>
@@ -149,8 +149,8 @@
   </div>
   <p class="note">Save the page to try it offline. <a href="#desktop">Desktop packages and signatures</a> · <a href="#privacy">Data by mode</a></p>
   <div class="meta-badges">
-    <span>Latest <b id="gh-version">v0.41.2</b></span>
-    <span>GitHub <b id="gh-stars">★</b></span>
+    <span>Source <b id="gh-version">v0.41.2</b></span>
+    <span><a href="https://github.com/xixihhhh/hotclip">GitHub</a></span>
     <span>Windows · macOS · Linux</span>
   </div>
 
@@ -259,8 +259,8 @@
       <div class="stage stage-3">
         <div class="st-copy">
           <span class="st-k">STEP 03 · EXPORT</span>
-          <h3>What comes out is ready to post</h3>
-          <p><b>Comfort-first</b> 9:16 composition, <b>dynamic word-level captions</b>, title cards, silence cuts and -14 LUFS loudness. Complete, supported PQ/HLG metadata enables SDR BT.709 conversion; insufficient tags and inspection failures stay on the existing path with distinct flags.</p>
+          <h3>Export the cut for review</h3>
+          <p>Choose 9:16 framing, captions and audio normalization. Export a <b>portable review folder</b> so reviewers can check the cut in their browser and return feedback.</p>
           <div class="st-chips"><span>TikTok</span><span>Shorts</span><span>Reels</span><span>Douyin</span><span>Bilibili</span></div>
         </div>
         <div class="st-visual">
@@ -274,9 +274,9 @@
           </div>
           <div class="export-list">
             <span class="export-item"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg> Cover JPG</span>
-            <span class="export-item"><svg class="ic" aria-hidden="true"><use href="#i-bubble"/></svg> 12 motion templates / SRT</span>
-            <span class="export-item"><svg class="ic" aria-hidden="true"><use href="#i-text"/></svg> FCPXML v1.10 / Jianying</span>
-            <span class="export-item"><svg class="ic" aria-hidden="true"><use href="#i-braces"/></svg> review.html / clips.json</span>
+            <span class="export-item"><svg class="ic" aria-hidden="true"><use href="#i-bubble"/></svg> Captions / SRT</span>
+            <span class="export-item"><svg class="ic" aria-hidden="true"><use href="#i-text"/></svg> FCPXML / Jianying</span>
+            <span class="export-item"><svg class="ic" aria-hidden="true"><use href="#i-braces"/></svg> review.html</span>
           </div>
         </div>
       </div>
@@ -296,7 +296,7 @@
     <div class="b-cell b-lg b-hotspot" data-reveal>
       <span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg></span>
       <h3>10-signal AI highlights generator</h3>
-      <p>Ten evidence channels (transcript, loudness, shot density, motion, facial emotion, vision, live-chat heat with explicit .xml/.jsonl import &amp; offset, YouTube Most-Replayed heatmap &amp; chapters, vocal tone, laughter/applause) nominate peak moments — each with a <b>virality score and four-dimension review</b>, plus a built-in <b>Zero-Key 60s sample project</b> to explore instantly.</p>
+      <p>Ten evidence channels (transcript, loudness, shot density, motion, facial emotion, vision, live-chat heat with explicit .xml/.jsonl import &amp; offset, YouTube Most-Replayed heatmap &amp; chapters, vocal tone, laughter/applause) nominate peak moments — each with a <b>virality score and four-dimension review</b>. The <b>60-second interface demo</b> has no video. Import your own footage to export.</p>
       <div class="mini-cand" aria-hidden="true">
         <div class="cc-top"><span><svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg> Quotable moment</span><span class="cc-score">92</span></div>
         <div class="cc-dims">
@@ -307,7 +307,7 @@
         </div>
       </div>
     </div>
-    <div id="privacy" class="b-cell b-lg b-privacy" data-reveal>
+    <div id="privacy" class="b-cell b-lg b-privacy">
       <span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span>
       <h3>What leaves your device?</h3>
       <p>Default local mode uses local media, existing SRT and manual or recipe-based cuts. Offline export sends 0 bytes of project data. Optional cloud transcription such as ElevenLabs receives extracted audio, cloud vision receives JPEG contact sheets of sampled frames, and cloud text models receive transcripts and compact metadata. <a href="https://github.com/xixihhhh/hotclip/blob/main/PRIVACY.md">Privacy by mode</a></p>
@@ -431,7 +431,7 @@
   <details><summary>Can I clip other people's streams?</summary><p>HotClip is for your own content or clips you're authorized to make (e.g. streamer clipping programs). Unauthorized re-uploading is not supported and not welcome.</p></details>
 </section>
 
-<div class="final-cta" id="desktop" data-reveal>
+<div class="final-cta" id="desktop">
   <h2>Local CLI, source and desktop packages</h2>
   <p>macOS arm64 only, ad-hoc signed without Apple notarization. Windows x64 has no Authenticode signature. Linux x86_64 AppImage coverage is limited to Ubuntu CI builds, tests and unpacked file checks. Desktop launch on Linux is unverified. If blocked, stop and keep system protections enabled.</p>
   <div class="cta">
@@ -464,6 +464,6 @@
 <script src="vendor/gsap/ScrollTrigger.min.js"></script>
 <script src="vendor/gsap/ScrollToPlugin.min.js"></script>
 <script src="vendor/gsap/SplitText.min.js"></script>
-<script src="site.js"></script>
+<script src="site.js?v=0.41.2"></script>
 </body>
 </html>

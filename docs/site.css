@@ -71,9 +71,11 @@ a:hover { text-decoration: underline; }
   will-change: transform;
   z-index: -1;
 }
-.glow-a { width: 46rem; height: 30rem; background: rgba(255, 87, 34, 0.15); top: -10%; right: -14%; }
+.glow-a { width: 46rem; height: 30rem; background: rgba(255, 87, 34, 0.15); top: -10%; right: 0; }
 .glow-b { width: 34rem; height: 26rem; background: rgba(255, 179, 0, 0.08); top: 34%; left: -18%; }
-.glow-c { width: 40rem; height: 28rem; background: rgba(255, 87, 34, 0.10); bottom: -8%; right: -10%; }
+.glow-c { width: 40rem; height: 28rem; background: rgba(255, 87, 34, 0.10); bottom: -8%; right: 0; }
+.glow { max-width: 100%; }
+#privacy, #desktop { scroll-margin-top: 84px; }
 
 /* ===== Open AI Video Suite 矩阵顶条 ===== */
 .suite-bar {
@@ -107,6 +109,7 @@ nav .nav-cta {
 }
 nav .nav-cta:hover { text-decoration: none; filter: brightness(1.1); }
 @media (max-width: 720px) { nav a.plain { display: none; } }
+@media (max-width: 370px) { nav .name em { display: none; } }
 
 /* ===== Hero:文案 + 切片装置 ===== */
 .hero { padding: 64px 0 24px; text-align: center; position: relative; }
@@ -147,6 +150,13 @@ nav .nav-cta:hover { text-decoration: none; filter: brightness(1.1); }
   border: 1px solid var(--border); border-radius: 999px; background: var(--bg-card);
 }
 .hero .meta-badges b { color: var(--brand-2); font-weight: 700; }
+@media (max-width: 560px) {
+  .hero { padding-top: 30px; }
+  .hero h1 { font-size: clamp(28px, 7.6vw, 36px); text-wrap: balance; }
+  .hero .sub { font-size: 16px; margin-top: 18px; }
+  .hero .cta { gap: 10px; margin-top: 22px; }
+  .hero .btn { padding: 13px 16px; font-size: 16px; }
+}
 
 /* —— 切片装置(rig):胶片时间轴 + 切出的竖屏卡 —— */
 .rig { margin: 40px auto 0; max-width: 1080px; position: relative; height: 500px; }
@@ -313,7 +323,7 @@ section .lead { text-align: center; color: var(--fg-dim); max-width: 720px; marg
 }
 .stage .st-visual { position: relative; min-height: 300px; display: flex; align-items: center; justify-content: center; }
 @media (max-width: 860px) {
-  .stage { grid-template-columns: 1fr; padding: 28px; min-height: 0; }
+  .stage { grid-template-columns: minmax(0, 1fr); padding: 28px; min-height: 0; }
   .stage .st-visual { min-height: 240px; }
 }
 
@@ -405,7 +415,15 @@ section .lead { text-align: center; color: var(--fg-dim); max-width: 720px; marg
   background: var(--bg-card-hover); border: 1px solid var(--border);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
 }
-@media (max-width: 560px) { .export-list { position: static; margin-top: 14px; grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 560px) {
+  .stage { padding: 20px; gap: 22px; }
+  .stage .st-copy, .stage .st-visual { min-width: 0; overflow-wrap: anywhere; }
+  .stage-3 .st-visual { flex-direction: column; gap: 16px; }
+  .stage-3 .phone { width: min(180px, 80%); }
+  .export-list { position: static; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .export-item { gap: 6px; padding: 8px; font-size: 12px; line-height: 1.4; }
+}
+@media (max-width: 360px) { .export-list { grid-template-columns: minmax(0, 1fr); } }
 
 /* ===== 卡拉OK活演示 ===== */
 .karaoke-demo { text-align: center; padding: 90px 0 40px; }
