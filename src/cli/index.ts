@@ -14,7 +14,9 @@ import { localSpeechUrl } from "../core/transcribe/qwen-local";
  * 模型与转写缓存和桌面 App 共享——下载一次三边都能用。
  */
 import { join, basename, dirname, extname, resolve } from "path";
-import { readFile } from "fs/promises";
+import { readFile, writeFile } from "fs/promises";
+import { exportDemo } from "../core/demo-export";
+import { loadBrandStyle } from "../core/brand-file";
 import { transcribeCached, detectForPipeline, autoClip, analyzeReferenceVideo, renderRecipeSelection } from "../core/pipeline";
 import { formatRecipeInspection } from "../core/recipe-inspection";
 import { recipeLibrary } from "../core/recipe-library";
@@ -33,11 +35,19 @@ import { ALL_CAPTION_STYLE_CHOICES, isCaptionStyleChoice } from "../shared/capti
 import { writeFcpxml, type FcpxmlClipInput } from "../core/fcpxml";
 import { loadReviewPageInputFromDir, verifyReviewFeedback, writePortableReview, writeReviewPage } from "../core/review-page";
 import { probeMedia } from "../core/probe";
-import type { CaptionStyleChoice, DetectionOptions } from "../shared/api-types";
+import type { BrandStyle, CaptionStyleChoice, DetectionOptions } from "../shared/api-types";
 
-const USAGE = `HotClip CLI —— 本地 AI 切片,素材不出电脑
+const USAGE = `HotClip CLI —— 本地剪辑、字幕与审片
 
 用法:
+  pnpm cli demo-export [--out 空目录] [--full] [--brand-style 样式] [--json]
+      用随包 60 秒合成访谈离线导出 1080×1920 有声片段和审片包，--full 可导出完整一分钟
+      demo-export --captions-only --clips 初版/clips.json [--subtitles 原片时间.srt] [--out 新目录]
+      按原剪点改正 editting，或使用自己的修订字幕
+  pnpm cli brand-style <预设名或文件> [--out 标题.brand-style.json]
+      预设为 hook-banner、editorial-lower-third、podcast-speaker-tag、promo-highlight-pill
+      clip 和 demo-export 均可通过 --brand-style <预设名或文件> 套用品牌标题
+
   pnpm cli inspect-recipe <配方.json> [--json]
       逐项列出保留、移除和替换的字段，不显示私人内容
   pnpm cli sanitize-recipe <配方.json> [--out 分享版.hotclip.json]
@@ -88,8 +98,8 @@ const USAGE = `HotClip CLI —— 本地 AI 切片,素材不出电脑
       --clip-length <档位>   short=10-30s / standard=8-40s / long=40-90s / extended=60-120s
       --max-clips N          最多 1-12 条(默认 6);不足时保留实际候选,不凑数
 
-  pnpm cli doctor [--download]
-      环境自检:ffmpeg/模型安装状态/LLM 端点/磁盘/缓存,给出修复建议
+  pnpm cli doctor [--windows] [--json] [--out 输出目录] [--download]
+      自检媒体工具、字幕滤镜、示例完整性、目录写入和 1 秒编码。--windows 提供 Windows 排障步骤
       --download: 把默认管线要用的模型现在预下载好(断点续传,断网重跑接着下)
 
   pnpm cli feedback <平台导出的 CSV 或 JSON>
@@ -99,13 +109,17 @@ const USAGE = `HotClip CLI —— 本地 AI 切片,素材不出电脑
   pnpm cli feedback-report [--json]
       查看 HotClip 已学到的高/低表现样例;之后桌面/CLI/MCP/监听找爆点都会使用
 
-环境变量(highlights / clip 需要):
+内置示例与固定选段可离线导出。可选云端转写会发送音频，云端视觉分析会发送抽帧拼图，
+云端文字模型会收到文字稿和简要元数据。自动选段可通过以下环境变量配置模型。
   HOTCLIP_LLM_BASE_URL   OpenAI 兼容端点(本地 Ollama: http://localhost:11434/v1)
   HOTCLIP_LLM_MODEL      模型名(如 qwen3:8b)
   HOTCLIP_LLM_API_KEY    云端接口的 key(本地 Ollama 可省)`;
 
 /** 极简参数解析:布尔开关 + 带值选项,首个非选项参数是视频路径。 */
 export interface CliArgs extends DetectionOptions, RecipeOptions {
+  brandStyle?: string;
+  full?: boolean;
+  windows?: boolean;
   captionsOnly?: boolean;
   subtitleTime?: "source" | "clip";
   jumpCut?: boolean;
@@ -148,6 +162,13 @@ export function parseCliArgs(argv: string[]): CliArgs {
     if (a === "--no-vertical" || a === "--vertical") args.vertical = a === "--vertical";
     else if (a === "--title-card" || a === "--no-title-card") args.titleCard = a === "--title-card";
     else if (a === "--jump-cut" || a === "--no-jump-cut") args.jumpCut = a === "--jump-cut";
+    else if (a === "--brand-style") {
+      const design = rest[++i];
+      if (!design?.trim() || design.startsWith("--")) throw new Error("--brand-style 需要预设名或文件路径");
+      args.brandStyle = design;
+    }
+    else if (a === "--windows") args.windows = true;
+    else if (a === "--full") args.full = true;
     else if (a === "--captions-only") args.captionsOnly = true;
     else if (a === "--preview-recipe") args.previewRecipe = true;
     else if (a === "--recipe" || a === "--music" || a === "--logo") {
@@ -234,6 +255,19 @@ export function parseCliArgs(argv: string[]): CliArgs {
       args.videoPath = a;
     }
   }
+  if (args.windows && command !== "doctor") throw new Error("--windows 仅用于 doctor");
+  if (args.full && command !== "demo-export") throw new Error("--full 仅用于 demo-export");
+  if (args.brandStyle && !["clip", "demo-export"].includes(command)) throw new Error("--brand-style 仅用于 clip 或 demo-export");
+  if (command === "demo-export") {
+    if (args.videoPath || args.previewRecipe || args.referencePath || args.engineId || args.localServiceUrl ||
+        args.musicPath || args.logoPath || args.autoEnhance || args.denoiseMode || args.jumpCut !== undefined ||
+        !args.captions || args.captionStyle === "none" || args.titleCard === false || args.vertical === false ||
+        args.subtitleTime || args.portable || args.feedbackPath || args.maxClips || args.genre || args.clipLength ||
+        args.restart || args.download || args.fps || args.platform) throw new Error("示例仅使用内置素材，使用自己的视频请用 clip。");
+    if (args.captionsOnly && (!args.clipsPath || args.full)) throw new Error("仅校字幕请用 --clips 选择初版 clips.json，移除 --full。");
+    if (!args.captionsOnly && (args.clipsPath || args.subtitlePath)) throw new Error("校字请使用 --captions-only 和 --clips。");
+    return args;
+  }
   // doctor/feedback-report 不吃路径;feedback 的位置参数是指标文件路径
   if (args.captionsOnly) {
     if (command !== "clip" || !args.clipsPath || !args.subtitlePath || !args.captions ||
@@ -259,18 +293,27 @@ export function parseCliArgs(argv: string[]): CliArgs {
   if (args.captionStyle && args.command !== "clip") throw new Error("--caption-style 仅用于 clip");
   if ((args.portable || args.feedbackPath) && args.command !== "review") throw new Error("--portable / --feedback 仅用于 review");
   if (args.feedbackPath && (args.portable || args.outDir)) throw new Error("核对意见时无需指定输出位置或生成新交付");
-  if (args.command === "clip" && !args.captionsOnly && args.clipsPath && (!args.recipePath || !args.subtitlePath || args.referencePath)) {
-    throw new Error("固定选段需同时提供 --recipe 与 --subtitles，无需 --reference");
+  if (args.command === "clip" && !args.captionsOnly && args.clipsPath && ((!args.recipePath && !args.brandStyle) || !args.subtitlePath || args.referencePath)) {
+    throw new Error("固定选段需要 --subtitles 和 --recipe 或 --brand-style，无需 --reference");
   }
   if (args.command === "fcpxml" && !args.clipsPath) throw new Error("fcpxml 命令需要 --clips <clips.json>");
   return args;
 }
 
-export function cliRecipeOptions(args: CliArgs) {
-  return resolveClipRecipe(args, {
+export async function cliRecipeOptions(args: CliArgs) {
+  const result = await resolveClipRecipe(args, {
     vertical: args.vertical, maxClips: args.maxClips, clipLength: args.clipLength,
     captionStyle: args.captions ? args.captionStyle : "none", titleCard: args.titleCard, jumpCut: args.jumpCut,
   });
+  if (!args.brandStyle) return result;
+  const prior = "brand" in result.options ? result.options.brand as BrandStyle : undefined;
+  const brand = { ...prior, titleDesign: await loadBrandStyle(args.brandStyle) };
+  const titleCard = args.titleCard ?? true;
+  if (result.preview) {
+    result.preview.brand = { ...result.preview.brand, titleDesign: brand.titleDesign };
+    result.preview.settings.titleCard = titleCard;
+  }
+  return { options: { ...result.options, brand, titleCard }, preview: result.preview };
 }
 
 function fmtClock(sec: number): string {
@@ -285,6 +328,29 @@ async function main(signal?: AbortSignal): Promise<void> {
   const fontsDir = existsSync(fontPath) ? fontPath : undefined;
   const args = parseCliArgs(process.argv.slice(2));
 
+  if (args.command === "brand-style") {
+    const design = await loadBrandStyle(args.videoPath);
+    const text = JSON.stringify(design, null, 2) + "\n";
+    if (args.outDir) {
+      if (!args.outDir.endsWith(".brand-style.json")) throw new Error("请使用 .brand-style.json 文件后缀。");
+      await writeFile(resolve(args.outDir), text, { mode: 0o600, flag: "wx" })
+        .catch(() => { throw new Error("无法保存样式，请选择一个可写的新文件名。"); });
+    }
+    process.stdout.write(text);
+    return;
+  }
+  if (args.command === "demo-export") {
+    const { options } = await cliRecipeOptions(args);
+    const result = await exportDemo({
+      ...args, fontsDir, signal, brand: "brand" in options ? options.brand as BrandStyle : undefined,
+      captionStyle: options.captionStyle === "none" ? "keyword" : options.captionStyle,
+    });
+    process.stdout.write(args.json ? JSON.stringify(result, null, 2) + "\n"
+      : "已离线导出 " + result.clips[0].path + "\n仅分享审片目录 " + result.reviewDirectory + "\n" +
+      (args.captionsOnly ? "已沿用原剪点，请核对新版字幕。\n" :
+        "试试锁剪点校字  hotclip demo-export --captions-only --clips " + JSON.stringify(result.receipt) + "\n"));
+    return;
+  }
   if (args.command === "list-recipes") {
     process.stdout.write((args.json ? JSON.stringify(recipeLibrary, null, 2)
       : recipeLibrary.map(({ id, recipe }) => id.padEnd(24) + recipe.name).join("\n")) + "\n");
@@ -309,9 +375,14 @@ async function main(signal?: AbortSignal): Promise<void> {
     } catch {
       // 保持 null
     }
-    const report = await runDoctor({ modelsRoot: modelsRoot(), cacheDir: cacheDir(), renderCacheDir: renderCacheDir(), evidenceCacheDir: evidenceCacheDir(), llm });
+    const windows = args.windows || process.platform === "win32";
+    const diagnose = () => runDoctor({ modelsRoot: modelsRoot(), cacheDir: cacheDir(), renderCacheDir: renderCacheDir(),
+      evidenceCacheDir: evidenceCacheDir(), llm, windows, outDir: args.outDir });
+    let report = await diagnose();
     const icon = { ok: "✅", warn: "⚠️", fail: "❌" } as const;
-    for (const c of report.checks) {
+    if (!args.json && windows) process.stdout.write("Windows 排障模式 · 当前系统 " + process.platform +
+      "。如果找不到工具，请确认 ffmpeg.exe 和 ffprobe.exe 位于用户 Path。\n");
+    if (!args.json) for (const c of report.checks) {
       process.stdout.write(`${icon[c.status]} ${c.name}:${c.detail}\n`);
       if (c.fix) process.stdout.write(`   ↳ ${c.fix}\n`);
     }
@@ -325,11 +396,16 @@ async function main(signal?: AbortSignal): Promise<void> {
         });
         process.stderr.write(`\r✅ ${asset.id} 已就绪${" ".repeat(24)}\n`);
       }
-      process.stdout.write("默认管线模型全部就绪。\n");
-    } else if (report.missingCoreModels.length > 0) {
+      report = await diagnose();
+      if (!args.json) process.stdout.write("默认管线模型下载完成，已重新检查。\n");
+    } else if (!args.json && report.missingCoreModels.length > 0) {
       process.stdout.write(`有 ${report.missingCoreModels.length} 个默认管线模型未安装,可加 --download 现在下好。\n`);
     }
-    if (report.checks.some((c) => c.status === "fail")) process.exitCode = 1;
+    const ok = !report.checks.some((c) => c.status === "fail");
+    if (args.json) process.stdout.write(JSON.stringify({ ok, platform: process.platform, windows,
+      ignoreScripts: /^(1|true)$/i.test(process.env.npm_config_ignore_scripts ?? ""),
+      checks: report.checks, missingCoreModels: report.missingCoreModels.map(model => model.id) }, null, 2) + "\n");
+    if (!ok) process.exitCode = 1;
     return;
   }
 
@@ -627,10 +703,12 @@ async function main(signal?: AbortSignal): Promise<void> {
 if (require.main === module) {
   const abort = new AbortController();
   const cancel = (): void => abort.abort();
-  const speechCommand = ["transcribe", "highlights", "clip"].includes(process.argv[2]);
-  if (speechCommand) { process.once("SIGINT", cancel); process.once("SIGTERM", cancel); }
+  const cancellable = ["transcribe", "highlights", "clip", "demo-export"].includes(process.argv[2]);
+  if (cancellable) { process.once("SIGINT", cancel); process.once("SIGTERM", cancel); }
   main(abort.signal).catch((e) => {
-    process.stderr.write(abort.signal.aborted ? "Stopped. Completed local transcription windows can resume on the next run.\n" : `${describeSubtitleImportError(e)}\n`);
+    const stopped = process.argv[2] === "demo-export" ? "示例导出已停止。\n"
+      : "Stopped. Completed local transcription windows can resume on the next run.\n";
+    process.stderr.write(abort.signal.aborted ? stopped : `${describeSubtitleImportError(e)}\n`);
     process.exitCode = abort.signal.aborted ? 130 : 1;
   }).finally(() => { process.removeListener("SIGINT", cancel); process.removeListener("SIGTERM", cancel); });
 }

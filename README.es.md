@@ -77,7 +77,7 @@ brew install --cask xixihhhh/tap/hotclip
 scoop bucket add xixihhhh https://github.com/xixihhhh/scoop-bucket && scoop install hotclip
 ```
 
-> Si el sistema bloquea la aplicación, detén la instalación y mantén las protecciones activas. La muestra de 60 s simula la interfaz sin video. Para exportar importa tu propio material.
+> Si el sistema bloquea la aplicación, detén la instalación y mantén las protecciones activas. El [ejemplo de 60 s](docs/offline-demo.md) incluye voz sintética y subtítulos. Exporta un video vertical y una carpeta de revisión sin conexión. Para publicar, usa tu propio material.
 
 ## 🤖 Inicio rápido para Agentes IA (MCP sin clonar)
 
@@ -85,10 +85,10 @@ Conecta el **servidor MCP local de 14 herramientas** directamente en Claude Code
 
 ```bash
 # Claude Code
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz
 
 # OpenAI Codex CLI
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz
 ```
 
 - **14 herramientas MCP**: `ingest_url`, `transcribe_video`, `search_evidence`, `detect_highlights`, `clip_video`, `stitch_segments`, `export_jianying`, `export_shot_manifest`, `score_deformation`, `ingest_feedback`, `export_fcpxml`, `export_review_page`, `inspect_recipe`, `sanitize_recipe`.

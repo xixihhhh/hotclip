@@ -1,0 +1,40 @@
+{
+  "schema": "brand-style.v1",
+  "name": "Podcast Speaker Tag",
+  "preset": "podcast-speaker-tag",
+  "safeMargin": 60,
+  "title": {
+    "text": "HOST",
+    "align": "left",
+    "x": 0.06,
+    "y": 0.62,
+    "fontSize": 46,
+    "color": "#102B30",
+    "strokeWidth": 0,
+    "strokeColor": "#101820",
+    "shadow": 0,
+    "shadowColor": "#101820",
+    "backgroundColor": "#72E6D1",
+    "backgroundOpacity": 1,
+    "radius": 24,
+    "paddingX": 28,
+    "paddingY": 14
+  },
+  "subtitle": {
+    "text": "GUEST",
+    "align": "right",
+    "x": 0.94,
+    "y": 0.62,
+    "fontSize": 46,
+    "color": "#FFFFFF",
+    "strokeWidth": 1,
+    "strokeColor": "#101820",
+    "shadow": 2,
+    "shadowColor": "#101820",
+    "backgroundColor": "#673FC8",
+    "backgroundOpacity": 1,
+    "radius": 24,
+    "paddingX": 28,
+    "paddingY": 14
+  }
+}

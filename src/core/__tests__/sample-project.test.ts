@@ -22,13 +22,13 @@ describe("Zero-Key 60-second Sample Project (createSampleProjectSnapshot)", () =
     const normalized = normalizeSessionCheckpoint(snapshot.checkpoint);
     expect(normalized).not.toBeNull();
     expect(normalized!.file.durationSec).toBe(60);
-    expect(normalized!.file).toMatchObject({ hasVideo: false, hasAudio: false, videoStreamIndex: -1, audioStreamIndex: -1 });
+    expect(normalized!.file).toMatchObject({ hasVideo: true, hasAudio: true, videoStreamIndex: 0, audioStreamIndex: 1 });
     expect(normalized!.candidates).toHaveLength(3);
-    expect(normalized!.selected).toEqual([1, 2]);
+    expect(normalized!.selected).toEqual([1]);
     expect(normalized!.focusedId).toBe(1);
   });
 
-  it("includes word-level native timestamps across all transcript segments and multiple speakers", () => {
+  it("includes word-level estimated timestamps across all transcript segments and multiple speakers", () => {
     const { checkpoint, evidenceSummary } = createSampleProjectSnapshot({ locale: "en" });
     const tx = checkpoint.transcript!;
     expect(tx.durationSec).toBe(60);
@@ -46,7 +46,7 @@ describe("Zero-Key 60-second Sample Project (createSampleProjectSnapshot)", () =
       for (let i = 0; i < seg.words.length; i++) {
         const w = seg.words[i];
         totalWords++;
-        expect(w.timingSource).toBe("native");
+        expect(w.timingSource).toBe("estimated");
         expect(w.startSec).toBeGreaterThanOrEqual(seg.startSec - 0.001);
         expect(w.endSec).toBeLessThanOrEqual(seg.endSec + 0.001);
         expect(w.endSec).toBeGreaterThanOrEqual(w.startSec);
@@ -123,10 +123,10 @@ describe("Zero-Key 60-second Sample Project (createSampleProjectSnapshot)", () =
     const zh = createSampleProjectSnapshot({
       locale: "zh",
       savedAt: "2026-02-01T12:00:00.000Z",
-      sourcePath: "sample://custom-zh.mp4",
+      sourcePath: "/local/custom-zh.mp4",
     });
     expect(zh.locale).toBe("zh");
-    expect(zh.checkpoint.file.path).toBe("sample://custom-zh.mp4");
+    expect(zh.checkpoint.file.path).toBe("/local/custom-zh.mp4");
     expect(zh.checkpoint.transcript?.language).toBe("zh");
     expect(zh.checkpoint.candidates).toHaveLength(3);
     expect(zh.checkpoint.candidates?.some((c) => isStitched(c.pieces))).toBe(true);

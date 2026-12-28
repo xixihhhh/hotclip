@@ -59,10 +59,9 @@ const api: HotClipApi = {
   // 不看 query,多个 <video> 用 ?view=xxx 区分是无效的,仍会共享同一媒体缓冲而撞车。
   // 主进程按 pathname 第 2 段做资源区分,第 3 段才是真实文件路径。
   mediaUrl: (filePath, view = "main") =>
-    filePath.startsWith("sample://")
-      ? ""
-      : `hotclip-media://local/${encodeURIComponent(view)}/${encodeURIComponent(filePath)}`,
+    `hotclip-media://local/${encodeURIComponent(view)}/${encodeURIComponent(filePath)}`,
   selectImage: () => ipcRenderer.invoke("hotclip:select-image"),
+  saveBrandStyle: (style) => ipcRenderer.invoke("hotclip:brand-style-save", style),
   selectAudio: () => ipcRenderer.invoke("hotclip:select-audio"),
   generateBgm: (config, genreId) => ipcRenderer.invoke("hotclip:generate-bgm", config, genreId),
   getAudioPeaks: (filePath, startSec, endSec) =>

@@ -87,7 +87,6 @@ export function ClipReviewModal({
 }): React.JSX.Element {
   const t = useT("highlights");
   const tc = useT("common");
-  const tw = useT("workbench");
   const [startSec, setStartSec] = useState(clip.startSec);
   const [endSec, setEndSec] = useState(clip.endSec);
   // 多片段拼接:这条由相隔很远的几段拼成,审阅台要能看清「哪几段、中间跳了多少」
@@ -167,7 +166,7 @@ export function ClipReviewModal({
   // 拼接片跳过:跨度可能有几十分钟,画出来的波形绝大部分是根本不会进成片的
   // 内容,既误导又要白解码一遍音频
   useEffect(() => {
-    if (!filePath || filePath.startsWith("sample://") || stitched) return;
+    if (!filePath || stitched) return;
     let alive = true;
     getApi()
       .getAudioPeaks(filePath, win.winStartSec, win.winEndSec)
@@ -186,7 +185,7 @@ export function ClipReviewModal({
   // 只按打开时的切点取一次(拖动手柄不重拼——ffmpeg 不该被拖动打爆);失败静默不展示。
   // 拼接片跳过:3×9 均匀抽帧会抽出一堆被剪掉的画面,看着像成片其实不是
   useEffect(() => {
-    if (!filePath || filePath.startsWith("sample://") || stitched) return;
+    if (!filePath || stitched) return;
     let alive = true;
     getApi()
       .contactSheet(filePath, clip.startSec, clip.endSec)
@@ -440,7 +439,7 @@ export function ClipReviewModal({
               <LuFilm className="h-6 w-6 text-mut" />
               <p className="max-w-md text-[12.5px] leading-relaxed text-mut">
                 {src === ""
-                  ? filePath?.startsWith("sample://") ? tw("samplePreviewHint") : t("reviewBrowserStub")
+                  ? t("reviewBrowserStub")
                   : videoErrCode > 0
                     ? t("reviewNoVideoCode").replace("{code}", String(videoErrCode))
                     : t("reviewNoVideo")}

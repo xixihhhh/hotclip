@@ -10,6 +10,10 @@ import { getApi } from "../api/provider";
 import { useBrandStore, activeBrandStyle, SWATCHES } from "../stores/brand-store";
 import { FONT_SCALE_CHOICES, TITLE_STYLES, type BrandStyle, type BrandWatermark } from "../../../shared/api-types";
 import { resolveTitleStyle } from "../../../shared/brand-style";
+import { useSession } from "../stores/session-store";
+import { useRenderPrefs } from "../stores/render-prefs-store";
+import { clearTitleMargin } from "../../../shared/portable-brand";
+import { BrandTitleEditor, BrandTitlePreview } from "./BrandTitleEditor";
 import { ModalShell } from "./ui";
 
 /** Convert 1080-wide ASS script pixels to a percentage of the preview width. */
@@ -24,15 +28,20 @@ function fileBase(path: string): string {
 
 export function BrandStyleModal({ onClose }: { onClose: () => void }): React.JSX.Element {
   const t = useT("brand");
-  const { presets, activeId, setActive, updateActiveStyle, addPreset, removePreset } = useBrandStore();
+  const { presets, activeId, setActive, updateActiveStyle, activateSnapshot, addPreset, removePreset } = useBrandStore();
   const active = presets.find((p) => p.id === activeId) ?? presets[0];
   const style: BrandStyle = active.style;
+  const setPref = useRenderPrefs(state => state.setPref);
+  const previewTitle = useSession(state => state.candidates?.find(clip => clip.id === state.focusedId)?.title) || t("previewTitle");
   const [picking, setPicking] = useState(false);
 
   const highlight = style.highlightColor ?? "#FF6E0D";
   const fontScale = style.fontScale ?? 1;
   const position = style.captionPosition ?? "standard";
   const wm = style.watermark;
+  const captionTop = style.titleDesign ? (1 - (clearTitleMargin(style.titleDesign, previewTitle, 1080, 1920,
+    Math.round(1920 * (1 - parseFloat(PREVIEW_BASELINE[position]) / 100)), 78 * fontScale) + 39 * fontScale) / 1920) * 100 + "%"
+    : PREVIEW_BASELINE[position];
   const titleStyle = TITLE_STYLES.find((id) => id === style.titleStyle) ?? "plate";
   const title = resolveTitleStyle(titleStyle, highlight);
   const titleBorder = `${title.border}${(255 - parseInt(title.alpha, 16)).toString(16).padStart(2, "0")}`;
@@ -64,7 +73,7 @@ export function BrandStyleModal({ onClose }: { onClose: () => void }): React.JSX
   return (
     <ModalShell onClose={onClose}>
       <div
-        className="card rise-in flex max-h-[92vh] w-full max-w-3xl flex-col overflow-y-auto rounded-2xl p-5 shadow-2xl"
+        className="rise-in flex border border-line bg-panel max-h-[92vh] w-full max-w-3xl flex-col overflow-y-auto rounded-2xl p-5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 头部 */}
@@ -89,7 +98,7 @@ export function BrandStyleModal({ onClose }: { onClose: () => void }): React.JSX
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {presets.map((p) => (
             <button key={p.id} type="button" onClick={() => setActive(p.id)} className={chip(p.id === activeId)}>
-              {p.id === "default" ? t("defaultPreset") : p.name}
+              {p.id === "default" ? t("defaultPreset") : p.name === "我的样式" ? t("myStyle") : p.name}
             </button>
           ))}
           <button
@@ -115,6 +124,12 @@ export function BrandStyleModal({ onClose }: { onClose: () => void }): React.JSX
         <div className="mt-4 flex gap-5">
           {/* 左:参数 */}
           <div className="min-w-0 flex-1 space-y-4">
+            <BrandTitleEditor design={style.titleDesign} onChange={(titleDesign, imported) => {
+              // Keep the current preset intact when opening a file from another project.
+              if (imported) activateSnapshot(titleDesign.name, { ...style, titleStyle: undefined, titleDesign });
+              else updateActiveStyle({ titleDesign, titleStyle: undefined });
+              if (!useRenderPrefs.getState().prefs.titleCard) setPref({ titleCard: true });
+            }} />
             {/* 高亮色 */}
             <section>
               <h3 className="text-[12px] font-bold text-mut">{t("highlight")}</h3>
@@ -156,11 +171,11 @@ export function BrandStyleModal({ onClose }: { onClose: () => void }): React.JSX
                   <button
                     key={id}
                     type="button"
-                    aria-pressed={id === titleStyle}
+                    aria-pressed={!style.titleDesign && id === titleStyle}
                     onClick={() => {
-                      if (id !== titleStyle) updateActiveStyle({ titleStyle: id === "plate" ? undefined : id });
+                      updateActiveStyle({ titleDesign: undefined, titleStyle: id });
                     }}
-                    className={chip(id === titleStyle)}
+                    className={chip(!style.titleDesign && id === titleStyle)}
                   >
                     {t(id)}
                   </button>
@@ -272,10 +287,9 @@ export function BrandStyleModal({ onClose }: { onClose: () => void }): React.JSX
           </div>
 
           {/* 右:9:16 迷你预览 */}
-          <div className="w-36 shrink-0">
+          <div className="sticky top-0 w-44 shrink-0 self-start">
             <div className="@container relative aspect-9/16 overflow-hidden rounded-xl border border-line bg-gradient-to-b from-panel-2 to-black/70">
-              {/* 标题贴片示意 */}
-              <div
+              {style.titleDesign ? <BrandTitlePreview design={style.titleDesign} fallback={previewTitle} /> : <div
                 className="absolute top-[10%] left-1/2 w-max max-w-[88%] -translate-x-1/2 text-center font-bold leading-tight"
                 style={{
                   fontSize: previewWidth(78 * 0.82 * fontScale),
@@ -287,11 +301,11 @@ export function BrandStyleModal({ onClose }: { onClose: () => void }): React.JSX
                 }}
               >
                 {t("previewTitle")}
-              </div>
+              </div>}
               {/* 字幕行:位置随档位,字号随缩放,高亮色实时生效 */}
               <div
                 className="absolute left-1/2 w-[92%] -translate-x-1/2 -translate-y-1/2 text-center font-extrabold whitespace-nowrap"
-                style={{ top: PREVIEW_BASELINE[position], fontSize: `${9 * fontScale}px` }}
+                style={{ top: captionTop, fontSize: `${9 * fontScale}px` }}
               >
                 <span className="text-white">{t("previewSaid")}</span>
                 <span style={{ color: highlight }}>{t("previewHighlight")}</span>

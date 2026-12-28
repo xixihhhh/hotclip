@@ -233,7 +233,7 @@ export function validateDetectionOptions(value: unknown = {}): DetectionOptions 
   };
 }
 
-type ClipRenderConfig = RecipeSettings & { captionsOnly?: boolean; subtitleTime?: "source" | "clip" } & Pick<AutoClipConfig, "bgmPath" | "brand" | "captions" |
+type ClipRenderConfig = RecipeSettings & { reviewPage?: boolean; captionsOnly?: boolean; subtitleTime?: "source" | "clip" } & Pick<AutoClipConfig, "bgmPath" | "brand" | "captions" |
   "fontsDir" | "autoEnhance" | "denoiseMode" | "signal" | "outDir">;
 
 function headlessRenderOptions(cfg: ClipRenderConfig): ExportRenderOptions {
@@ -314,7 +314,7 @@ export async function renderRecipeSelection(videoPath: string, clipsPath: string
   });
   const outDir = cfg.outDir ?? join(dirname(videoPath), sanitizeFilename(basename(videoPath, extname(videoPath)), "video") +
     (locked ? "-hotclip-captions" : "-hotclip"));
-  const exported = await exportClips(videoPath, clips, outDir, { ...options, captionsOnly: cfg.captionsOnly, subtitleFile: true }, undefined, cfg.signal);
+  const exported = await exportClips(videoPath, clips, outDir, { ...options, reviewPage: cfg.reviewPage, captionsOnly: cfg.captionsOnly, subtitleFile: true }, undefined, cfg.signal);
   const deliveryId = exported[0]?.deliveryId;
   return {
     outDir,

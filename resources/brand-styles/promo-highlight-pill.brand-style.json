@@ -1,0 +1,40 @@
+{
+  "schema": "brand-style.v1",
+  "name": "Promo Highlight Pill",
+  "preset": "promo-highlight-pill",
+  "safeMargin": 68,
+  "title": {
+    "text": "",
+    "align": "center",
+    "x": 0.5,
+    "y": 0.145,
+    "fontSize": 72,
+    "color": "#FFFFFF",
+    "strokeWidth": 1,
+    "strokeColor": "#101820",
+    "shadow": 3,
+    "shadowColor": "#101820",
+    "backgroundColor": "#CC254D",
+    "backgroundOpacity": 1,
+    "radius": 90,
+    "paddingX": 48,
+    "paddingY": 20
+  },
+  "subtitle": {
+    "text": "QUICK TIP",
+    "align": "center",
+    "x": 0.5,
+    "y": 0.22,
+    "fontSize": 40,
+    "color": "#FFFFFF",
+    "strokeWidth": 0,
+    "strokeColor": "#101820",
+    "shadow": 0,
+    "shadowColor": "#101820",
+    "backgroundColor": "#161625",
+    "backgroundOpacity": 0.9,
+    "radius": 62,
+    "paddingX": 26,
+    "paddingY": 12
+  }
+}

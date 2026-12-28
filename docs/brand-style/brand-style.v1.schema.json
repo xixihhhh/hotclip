@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://xixihhhh.github.io/hotclip/brand-style/brand-style.v1.schema.json",
+  "title": "HotClip and ClipForge portable titles",
+  "description": "Save as UTF-8 .brand-style.json. Integer lengths are pixels at 1080 width. Fractional x and y refer to the output frame.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "name",
+    "preset",
+    "safeMargin",
+    "title",
+    "subtitle"
+  ],
+  "properties": {
+    "schema": {
+      "const": "brand-style.v1"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]*$",
+      "allOf": [
+        {
+          "pattern": "\\S"
+        }
+      ]
+    },
+    "preset": {
+      "enum": [
+        "hook-banner",
+        "editorial-lower-third",
+        "podcast-speaker-tag",
+        "promo-highlight-pill"
+      ]
+    },
+    "safeMargin": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 200
+    },
+    "title": {
+      "$ref": "#/$defs/line"
+    },
+    "subtitle": {
+      "$ref": "#/$defs/line"
+    }
+  },
+  "$defs": {
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$"
+    },
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "align",
+        "x",
+        "y",
+        "fontSize",
+        "color",
+        "strokeWidth",
+        "strokeColor",
+        "shadow",
+        "shadowColor",
+        "backgroundColor",
+        "backgroundOpacity",
+        "radius",
+        "paddingX",
+        "paddingY"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]*$"
+        },
+        "align": {
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "fontSize": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 160
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "strokeWidth": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12
+        },
+        "strokeColor": {
+          "$ref": "#/$defs/color"
+        },
+        "shadow": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16
+        },
+        "shadowColor": {
+          "$ref": "#/$defs/color"
+        },
+        "backgroundColor": {
+          "$ref": "#/$defs/color"
+        },
+        "backgroundOpacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "radius": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "paddingX": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 80
+        },
+        "paddingY": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 80
+        }
+      }
+    }
+  }
+}

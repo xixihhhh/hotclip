@@ -10,6 +10,7 @@ import { execFile } from "child_process";
 import { promisify } from "util";
 import { createHash } from "crypto";
 import type { LlmConfig } from "../shared/api-types";
+import { checkMediaExport } from "./doctor-media";
 import { resolveFfmpegPath, resolveFfprobePath } from "./binaries";
 import {
   resolveInstalledModelDir,
@@ -94,7 +95,7 @@ export async function dirSize(dir: string): Promise<number> {
 
 /** 真实的版本探测:跑 `bin -version` 取首行。 */
 async function probeVersionReal(bin: string): Promise<string> {
-  const { stdout } = await execFileAsync(bin, ["-version"], { maxBuffer: 1024 * 1024 });
+  const { stdout } = await execFileAsync(bin, ["-version"], { maxBuffer: 1024 * 1024, timeout: 10_000, windowsHide: true });
   return stdout;
 }
 
@@ -109,13 +110,14 @@ async function checkBinary(
     const bin = resolve();
     const stdout = await probe(bin);
     const firstLine = stdout.split("\n")[0]?.trim() ?? "";
+    if (probe === probeVersionReal && !firstLine.startsWith(name + " version ")) throw new Error();
     return { id: `binary:${name}`, name, status: "ok", detail: firstLine || "可用" };
-  } catch (e) {
+  } catch {
     return {
       id: `binary:${name}`,
       name,
       status: "fail",
-      detail: e instanceof Error ? e.message : String(e),
+      detail: zh ? `找不到可执行的 ${name}，或启动失败` : `${name} is missing or could not be started`,
       fix: zh ? "请安装可在终端运行的 FFmpeg 和 ffprobe，或重新安装应用" : "Install FFmpeg and ffprobe on PATH or reinstall the app",
     };
   }
@@ -166,7 +168,7 @@ async function checkLlm(llm: LlmConfig | null, zh: boolean): Promise<DoctorCheck
       id: "llm",
       name: zh ? "LLM 配置" : "LLM configuration",
       status: "warn",
-      detail: zh ? "未配置(转写不需要;找爆点/出片需要)" : "Not configured (transcription works without it; highlights need it)",
+      detail: zh ? "未配置，离线示例、固定选段和校字均可使用" : "Not configured (transcription works without it; highlights need it)",
       fix: zh ? "在 AI 模型设置中选择供应商并填写模型;CLI 可设置 HOTCLIP_LLM_BASE_URL 与 HOTCLIP_LLM_MODEL" : "Choose a provider and model in AI model settings; CLI users can set HOTCLIP_LLM_BASE_URL and HOTCLIP_LLM_MODEL",
     };
   }
@@ -199,13 +201,13 @@ async function checkLlm(llm: LlmConfig | null, zh: boolean): Promise<DoctorCheck
     } finally {
       clearTimeout(timer);
     }
-    return { id: "llm", name: zh ? "LLM 端点" : "LLM endpoint", status: "ok", detail: zh ? `${llm.model} @ ${llm.baseUrl} 可达` : `${llm.model} @ ${llm.baseUrl} is reachable` };
+    return { id: "llm", name: zh ? "LLM 端点" : "LLM endpoint", status: "ok", detail: zh ? "已连接模型服务" : "Model service reachable" };
   } catch {
     return {
       id: "llm",
       name: zh ? "LLM 端点" : "LLM endpoint",
       status: "warn",
-      detail: zh ? `${llm.baseUrl} 连不上` : `Cannot reach ${llm.baseUrl}`,
+      detail: zh ? "连不上模型服务" : "Model service is unreachable",
       fix: zh ? "确认服务已启动且地址端口正确" : "Confirm the service is running and the address and port are correct",
     };
   }
@@ -261,6 +263,8 @@ async function checkDownloader(toolsDir: string, zh: boolean): Promise<DoctorChe
 export async function runDoctor(opts: {
   modelsRoot: string;
   cacheDir: string;
+  outDir?: string;
+  windows?: boolean;
   /** Optional bounded base-render cache; desktop passes it for size/control visibility. */
   renderCacheDir?: string;
   /** Optional bounded source-analysis evidence index. */
@@ -284,8 +288,28 @@ export async function runDoctor(opts: {
   const bins = opts.resolveBinaries ?? { ffmpeg: resolveFfmpegPath, ffprobe: resolveFfprobePath };
   const probe = opts.probeBinaryVersion ?? probeVersionReal;
   const zh = opts.zh !== false;
-  checks.push(await checkBinary("ffmpeg", bins.ffmpeg, probe, zh));
-  checks.push(await checkBinary("ffprobe", bins.ffprobe, probe, zh));
+  const windows = opts.windows ?? process.platform === "win32";
+  const resolved: { ffmpeg?: string; ffprobe?: string } = {};
+  for (const name of ["ffmpeg", "ffprobe"] as const) {
+    const check = await checkBinary(name, () => {
+      const path = bins[name]();
+      resolved[name] = path;
+      return path;
+    }, probe, zh);
+    if (check.status === "fail") {
+      delete resolved[name];
+      if (windows) check.fix = zh ? "请重新安装应用，或将 ffmpeg.exe 和 ffprobe.exe 所在的 bin 目录加入用户 Path，再打开新终端。"
+        : "Reinstall the app or put the bin folder containing ffmpeg.exe and ffprobe.exe on your user Path, then open a new terminal.";
+    }
+    if (/^(true|1)$/i.test(process.env.npm_config_ignore_scripts ?? "") && check.status === "fail") {
+      check.fix = (zh ? "安装脚本已禁用，可以保留这一设置。" : "Install scripts can stay disabled. ") + check.fix;
+    }
+    checks.push(check);
+  }
+  // Unit tests can inject a fake version probe with virtual non-executable paths.
+  if (!opts.probeBinaryVersion) {
+    checks.push(...await checkMediaExport({ ...resolved, outDir: opts.outDir ?? process.cwd(), zh, windows }));
+  }
   if (opts.toolsDir) checks.push(await checkDownloader(opts.toolsDir, zh));
 
   for (const row of MODEL_ROWS) {

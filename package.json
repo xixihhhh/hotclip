@@ -1,6 +1,6 @@
 {
   "name": "hotclip",
-  "version": "0.41.2",
+  "version": "0.42.0",
   "description": "Local-first video clipping, cut-locked caption corrections and offline review. 本地视频切片、锁剪点校字幕与离线审片。",
   "main": "./out/main/index.js",
   "author": "xixihhhh",
@@ -17,6 +17,10 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "lint": "oxlint src tools packages/hotclip-mcp/bin packages/hotclip-mcp/build.mjs",
     "test": "vitest run",
+    "demo:build": "node --import tsx tools/build-demo.mjs",
+    "test:offline-demo": "node tools/smoke-offline-demo.mjs",
+    "test:desktop-demo": "node tools/smoke-desktop-demo.mjs",
+    "test:demo": "vitest run src/core/__tests__/demo.integration.test.ts src/core/__tests__/portable-brand.test.ts src/core/__tests__/brand-frames.integration.test.ts",
     "demo:challenge": "node --import tsx tools/build-review-challenge.mjs",
     "test:challenge": "node --import tsx tools/smoke-review-challenge.mjs",
     "test:review-chrome": "node --import tsx tools/smoke-review.mjs",

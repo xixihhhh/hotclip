@@ -77,7 +77,7 @@ brew install --cask xixihhhh/tap/hotclip
 scoop bucket add xixihhhh https://github.com/xixihhhh/scoop-bucket && scoop install hotclip
 ```
 
-> 시스템에서 차단하면 설치를 중단하고 보호 기능을 유지하세요. 60초 샘플은 실제 영상 없는 화면 예시입니다. 내보내려면 자신의 영상을 불러오세요.
+> 시스템에서 차단하면 설치를 중단하고 보호 기능을 유지하세요. [60초 샘플](docs/offline-demo.md)에는 합성 음성과 자막이 포함되어 있습니다. 오프라인에서 세로 영상과 검토 폴더를 내보낼 수 있습니다. 실제 작업에는 본인의 영상을 사용하세요.
 
 ## 🤖 AI 에이전트 빠른 시작 (클론 없는 MCP)
 
@@ -85,10 +85,10 @@ scoop bucket add xixihhhh https://github.com/xixihhhh/scoop-bucket && scoop inst
 
 ```bash
 # Claude Code
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz
 
 # OpenAI Codex CLI
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz
 ```
 
 - **14개 MCP 도구**: `ingest_url`, `transcribe_video`, `search_evidence`, `detect_highlights`, `clip_video`, `stitch_segments`, `export_jianying`, `export_shot_manifest`, `score_deformation`, `ingest_feedback`, `export_fcpxml`, `export_review_page`, `inspect_recipe`, `sanitize_recipe`

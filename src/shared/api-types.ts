@@ -481,6 +481,8 @@ export interface BrandStyle {
   fontScale?: number;
   /** Top title overlay; older presets use the translucent dark plate. */
   titleStyle?: TitleStyle;
+  /** Self-contained HotClip / ClipForge title, independent of caption styling. */
+  titleDesign?: import("./portable-brand").PortableBrand;
   /** 字幕高低位置(安全区内三档)。 */
   captionPosition?: "low" | "standard" | "high";
   /** logo 水印;不设则不烧。 */
@@ -1068,6 +1070,7 @@ export interface HotClipApi {
   mediaUrl: (filePath: string, view?: string) => string;
   /** 选择一张图片(水印 logo 用);取消返回 null。 */
   selectImage: () => Promise<string | null>;
+  saveBrandStyle?: (style: import("./portable-brand").PortableBrand) => Promise<boolean>;
   /** 选择一个音频文件(BGM 用);取消返回 null。 */
   selectAudio: () => Promise<string | null>;
   /** AI 生成一段版权安全 BGM(按品类风格,需 Atlas 档 Key);返回保存路径。 */

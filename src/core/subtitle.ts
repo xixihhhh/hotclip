@@ -4,6 +4,8 @@
  * filter (libass). Everything here is a pure string builder — unit-testable
  * without ffmpeg; only the caller touches the filesystem.
  */
+import { brandTitleEvents } from "./brand-title-ass";
+import { clearTitleMargin, type PortableBrand } from "../shared/portable-brand";
 import type { TitleStyle, Transcript, TranscriptWord } from "../shared/api-types";
 import { hexToAssColor, hexToAssInline, isValidHex } from "./brand";
 import { resolveTitleStyle } from "../shared/brand-style";
@@ -394,7 +396,7 @@ export interface CaptionOptions extends CaptionReadabilityOptions {
   /** Timeline positions that must start a new line/chunk (jump-cut splices). */
   forcedBreaks?: number[];
   /** Burn the clip title into the top safe zone for the whole clip. */
-  titleCard?: { text: string; durationSec: number; style?: TitleStyle };
+  titleCard?: { text: string; durationSec: number; style?: TitleStyle; design?: PortableBrand };
   /**
    * Opening hook: the AI teaser (悬念句) burned big in the upper third for the
    * clip's first seconds — the 黄金3秒 text hook the teaser was written for.
@@ -436,7 +438,7 @@ export function transMarginV(layout: AssLayout): number {
   return Math.max(14, layout.marginV - Math.round(transFontSize(layout) * 1.7));
 }
 
-function assHeader(style: CaptionStyle, layout: AssLayout, fontName: string, highlightHex?: string, titleStyle?: TitleStyle): string[] {
+function assHeader(style: CaptionStyle, layout: AssLayout, fontName: string, highlightHex?: string, titleStyle?: TitleStyle, card?: CaptionOptions["titleCard"], translated = false): string[] {
   // 品牌高亮色覆盖默认火焰橙(卡拉OK点亮色 + 开场钩子文字色同源)
   const highlight = (highlightHex && hexToAssColor(highlightHex)) || EMBER_COLOR;
   // karaoke/hormozi: Primary = sung color, Secondary = not-yet-sung; others: plain white
@@ -454,7 +456,9 @@ function assHeader(style: CaptionStyle, layout: AssLayout, fontName: string, hig
     : style === "minimal" ? Math.max(2, layout.outline - 2)
     : layout.outline;
   const shadow = style === "hormozi" ? 3 : style === "minimal" ? 1 : 0;
-  const captionMarginV = style === "hormozi" ? Math.round(layout.playResY * 0.4) : layout.marginV;
+  const baseMargin = style === "hormozi" ? Math.round(layout.playResY * 0.4) : layout.marginV;
+  const captionMarginV = card?.design ? clearTitleMargin(card.design, card.text, layout.playResX, layout.playResY, baseMargin, fontSize, translated) : baseMargin;
+  const translationLayout = card?.design ? { ...layout, marginV: captionMarginV } : layout;
   const titleSize = Math.round(layout.fontSize * 0.82);
   const title = resolveTitleStyle(titleStyle, highlightHex);
   const titleBorder = hexToAssColor(title.border, title.alpha);
@@ -474,7 +478,7 @@ function assHeader(style: CaptionStyle, layout: AssLayout, fontName: string, hig
     // opening hook: ember text on a dark plate, big, upper-third (Alignment 8 + high MarginV)
     `Style: Hook,${fontName},${hookSize},${highlight},${WHITE_COLOR},&H73000000,&H73000000,-1,0,0,0,100,100,0,0,3,14,0,8,${layout.marginH},${layout.marginH},${hookMarginV(layout)},1`,
     // 双语译文轨:小号白字,主字幕块正下方(整句级,不参与卡拉OK)
-    `Style: Trans,${fontName},${transFontSize(layout)},${WHITE_COLOR},${WHITE_COLOR},${OUTLINE_COLOR},&H7F000000,-1,0,0,0,100,100,0,0,1,${Math.max(2, layout.outline - 1)},0,2,${layout.marginH},${layout.marginH},${transMarginV(layout)},1`,
+    `Style: Trans,${fontName},${transFontSize(layout)},${WHITE_COLOR},${WHITE_COLOR},${OUTLINE_COLOR},&H7F000000,-1,0,0,0,100,100,0,0,1,${Math.max(2, layout.outline - 1)},0,2,${layout.marginH},${layout.marginH},${transMarginV(translationLayout)},1`,
     // AIGC 显式标识:左上角半透明小字(Alignment 7;避开右上角默认水印位)
     `Style: Aigc,${fontName},${Math.round(layout.fontSize * 0.42)},&H55FFFFFF,${WHITE_COLOR},&H55000000,&H7F000000,0,0,0,0,100,100,0,0,1,2,0,7,${Math.round(layout.marginH * 0.7)},${layout.marginH},${Math.round(layout.playResY * 0.035)},1`,
     "",
@@ -668,7 +672,10 @@ export function buildCaptionAss(
   const highlightHex = isValidHex(options.highlightHex) ? options.highlightHex : undefined;
   const events: string[] = [];
 
-  if (options.titleCard && options.titleCard.text.trim()) {
+  if (options.titleCard?.design) {
+    const tc = options.titleCard;
+    events.push(...brandTitleEvents(options.titleCard.design, tc.text, layout.playResX, layout.playResY, toAssTime(tc.durationSec)));
+  } else if (options.titleCard && options.titleCard.text.trim()) {
     const tc = options.titleCard;
     events.push(
       `Dialogue: 1,${toAssTime(0)},${toAssTime(tc.durationSec)},Title,,0,0,0,,${wrapTitle(tc.text)}`
@@ -750,7 +757,14 @@ export function buildCaptionAss(
     }
   }
 
-  return [...assHeader(style, layout, fontName, highlightHex, options.titleCard?.style), ...events, ""].join("\n");
+  const header = assHeader(style, layout, fontName, highlightHex, options.titleCard?.design ? "outline" : options.titleCard?.style,
+    options.titleCard, Boolean(options.translation?.length));
+  if (options.titleCard?.design) {
+    // Keep vector paths out of editable NLE text tracks.
+    header.splice(header.indexOf("[Events]") - 1, 0,
+      `Style: BrandPlate,${fontName},12,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1`);
+  }
+  return [...header, ...events, ""].join("\n");
 }
 
 /** Back-compat wrapper (karaoke style). */

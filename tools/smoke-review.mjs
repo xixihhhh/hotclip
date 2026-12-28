@@ -53,13 +53,13 @@ try {
   await writeReviewPage(html, delivery);
   assert(!String(await readFile(html)).includes("PRIVATE"));
   const pack = await writePortableReview(delivery);
-  await new Promise((resolve, reject) => server.once("error", reject).listen(4311, "127.0.0.1", resolve));
-  browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-mock-keychain", "--disable-background-networking"] });
+  await new Promise((resolve, reject) => server.once("error", reject).listen(4352, "127.0.0.1", resolve));
+  browser = await chromium.launch({ channel: "chrome", headless: true, chromiumSandbox: true, args: ["--use-mock-keychain", "--disable-background-networking"] });
   console.log("Chrome", browser.version(), "equal size:", size, "bytes");
   for (const mode of ["file", "http"]) {
     const local = mode === "file";
     const context = await browser.newContext({ offline: local, viewport: { width: 1440, height: 1024 } });
-    const url = local ? pathToFileURL(html).href : "http://127.0.0.1:4311/review.html";
+    const url = local ? pathToFileURL(html).href : "http://127.0.0.1:4352/review.html";
     const feedbackPath = join(root, mode + ".json");
     async function visit(target, file, state) {
       const page = await context.newPage();

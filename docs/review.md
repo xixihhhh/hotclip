@@ -55,7 +55,7 @@ Run `pnpm test:review-chrome` with Google Chrome installed to replay equal-size,
 - **A → B** 更换片源并导入脱敏配方。版式沿用，剪点重置。请为新片源重新选段并审批。页面只有 A 和 A′ 两条片。
 - **测量方式**　片源由程序绘制，FFmpeg 编码并生成滤波噪声。画面左上为源时间码，右上八个方格从高到低记录源帧号。逐帧解码两份审片视频，校验源帧号 8–39、72–103 和所有显示时间戳。`frameOffset` 是对应源帧号差的最大绝对值。`pcmDiff` 是同一解码器输出的 48 kHz 单声道 s16le 不同样本数。不同版本的解码器对 AAC 尾部填充的处理可能不同。页面展示导出时的实测值，每次打开还会重新核对两个实际播放文件的 SHA-256 和修订摘要。
 
-**Reproduce locally** with Node 22 or 24, pnpm 10 and Google Chrome installed. The checked-in challenge needs no server. Tests decode both embedded MP4s, verify frame codes, presentation timestamps and audio, and compare the review decisions with HotClip's validator. The Chrome check exercises both languages and widths, offline and on loopback port 4331. The optional regeneration step replaces the embedded exports with fresh review IDs and hashes, so run it only when rebuilding the example.
+**Reproduce locally** with Node 22 or 24, pnpm 10 and Google Chrome installed. The checked-in challenge needs no server. Tests decode both embedded MP4s, verify frame codes, presentation timestamps and audio, and compare the review decisions with HotClip's validator. The Chrome check exercises both languages and widths, offline and on loopback port 4352. The optional regeneration step replaces the embedded exports with fresh review IDs and hashes, so run it only when rebuilding the example.
 
 ```sh
 pnpm install --frozen-lockfile

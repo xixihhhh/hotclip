@@ -1,3 +1,4 @@
+import { brandPreset, readBrandStyle } from "./portable-brand";
 import { TITLE_STYLES, type BrandStyle, type TitleStyle } from "./api-types";
 
 /** 默认高亮色:火焰橙(与既有硬编码一致,未配置时输出不变)。 */
@@ -51,6 +52,10 @@ export function sanitizeBrand(raw: unknown): BrandStyle | undefined {
   }
   const titleStyle = TITLE_STYLES.find((id) => id === b.titleStyle);
   if (titleStyle) out.titleStyle = titleStyle;
+  if (b.titleDesign !== undefined) {
+    try { out.titleDesign = typeof b.titleDesign === "string" ? brandPreset(b.titleDesign) : readBrandStyle(b.titleDesign); }
+    catch { /* Untrusted desktop storage cannot inject ASS fields. Recipes reject invalid input below. */ }
+  }
   const wm = b.watermark as Record<string, unknown> | undefined;
   if (wm && typeof wm === "object" && typeof wm.path === "string" && wm.path.trim()) {
     const corner =

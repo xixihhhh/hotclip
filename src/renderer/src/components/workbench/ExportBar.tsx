@@ -3,6 +3,7 @@
  * 33 个开关不再铺屏——常用的走方案一键切,全量选项在「全部选项」面板里。
  */
 import { useState } from "react";
+import { editSegmentText } from "../../../../shared/edit-transcript";
 import { LuFolderOpen, LuScissors, LuSlidersHorizontal } from "react-icons/lu";
 import { useT } from "../../i18n/store";
 import { getApi, isElectron } from "../../api/provider";
@@ -13,11 +14,24 @@ import { useBrandStore, activeBrandStyle } from "../../stores/brand-store";
 import { transformScore } from "../../../../shared/transform-score";
 import { clipDurationSec } from "../../../../shared/pieces";
 
-/** The demo contains transcript data and example selections, but no media stream. */
-export function SampleImportBar({ onImport }: { onImport: () => Promise<boolean> }): React.JSX.Element {
+export function SampleExportBar({ onImport, onExport, onBrand }: {
+  onImport: () => Promise<boolean>; onExport: () => void; onBrand: () => void;
+}): React.JSX.Element {
   const t = useT("workbench");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const { transcript, selected, cutLocks, editTranscript, setCaptionsOnly, captionsOnly } = useSession();
+  const cue = transcript?.segments.find(seg => seg.id === 4);
+  const corrected = cue?.text.replace("editting", "editing").replace("剪集", "剪辑");
+  const locked = selected.size > 0 && [...selected].every(id => cutLocks[id]);
+  const canFix = locked && corrected !== cue?.text && [...selected].some(id =>
+    cutLocks[id].segments.some(span => cue && span.startSec < cue.endSec && span.endSec > cue.startSec));
+  const fixAndExport = (): void => {
+    if (!transcript || !cue || !corrected || !canFix) return;
+    editTranscript(editSegmentText(transcript, cue.id, corrected));
+    setCaptionsOnly(true);
+    onExport();
+  };
   const importMedia = async (): Promise<void> => {
     setBusy(true);
     setFailed(false);
@@ -32,14 +46,21 @@ export function SampleImportBar({ onImport }: { onImport: () => Promise<boolean>
   return (
     <div className="export-dock">
       <p className="min-w-0 flex-1 text-[13px] text-fg" role="status">
-        {t("sampleExportHint")}
+        {t(!isElectron() ? "samplePreviewOnly" : captionsOnly && locked ? "sampleCorrected" : "sampleExportHint")}
         {failed && <strong className="block text-amber-400">{t("sampleImportFailed")}</strong>}
       </p>
-      <button type="button" disabled={busy} onClick={() => void importMedia()}
-        className="btn-flame flex h-8.5 shrink-0 items-center gap-1.5 rounded-lg px-5 text-[13px] font-extrabold text-white disabled:opacity-60">
-        <LuFolderOpen className="h-4 w-4" />
-        {t("sampleImport")}
+      <button type="button" disabled={busy} onClick={() => void importMedia()} className="desk-quiet">
+        <LuFolderOpen className="h-4 w-4" />{t("sampleImport")}
       </button>
+      <button type="button" onClick={onBrand} className="desk-secondary">{t("sampleBrand")}</button>
+      {isElectron() && canFix &&
+        <button type="button" onClick={fixAndExport} className="desk-secondary">{t("sampleFix")}</button>}
+      {isElectron() && <button type="button" disabled={!selected.size}
+        onClick={() => { if (!locked) setCaptionsOnly(false); onExport(); }}
+        className="btn-flame flex h-8.5 shrink-0 items-center gap-1.5 rounded-lg px-4 text-[13px] font-extrabold text-white disabled:opacity-50">
+        <LuScissors className="h-4 w-4" />
+        {t(captionsOnly && locked ? "startCaptionExport" : "sampleExport", { n: selected.size })}
+      </button>}
     </div>
   );
 }

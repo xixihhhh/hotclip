@@ -15,6 +15,8 @@ asarUnpack:
 extraResources:
   - from: tools/qwen-speech-server.py
     to: speech/qwen-speech-server.py
+  - from: resources/demo
+    to: demo
   - from: resources/fonts
     to: fonts
   # web-caption overlay templates (rendered by the offscreen BrowserWindow)

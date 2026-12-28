@@ -1,0 +1,2 @@
+resources/demo/*.srt text eol=lf
+resources/demo/*.json text eol=lf

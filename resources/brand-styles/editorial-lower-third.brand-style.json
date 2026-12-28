@@ -1,0 +1,40 @@
+{
+  "schema": "brand-style.v1",
+  "name": "Editorial Lower-Third",
+  "preset": "editorial-lower-third",
+  "safeMargin": 72,
+  "title": {
+    "text": "",
+    "align": "left",
+    "x": 0.07,
+    "y": 0.613,
+    "fontSize": 62,
+    "color": "#FFFFFF",
+    "strokeWidth": 0,
+    "strokeColor": "#101820",
+    "shadow": 2,
+    "shadowColor": "#101820",
+    "backgroundColor": "#172435",
+    "backgroundOpacity": 0.94,
+    "radius": 5,
+    "paddingX": 26,
+    "paddingY": 14
+  },
+  "subtitle": {
+    "text": "IN THE STUDIO",
+    "align": "left",
+    "x": 0.07,
+    "y": 0.671,
+    "fontSize": 34,
+    "color": "#172435",
+    "strokeWidth": 0,
+    "strokeColor": "#101820",
+    "shadow": 0,
+    "shadowColor": "#101820",
+    "backgroundColor": "#F2EEE6",
+    "backgroundOpacity": 1,
+    "radius": 4,
+    "paddingX": 22,
+    "paddingY": 9
+  }
+}

@@ -20,6 +20,7 @@ function previewRows(recipe: SavedRecipe["recipe"], t: Labels, settings: Labels,
       return [label, settings(isWebCaptionStyle(style) ? getWebCaptionTemplate(style).i18nKey
         : "caption" + style[0].toUpperCase() + style.slice(1))];
     }
+    if (key === "titleDesign" && recipe.brand.titleDesign) return [label, recipe.brand.titleDesign.name];
     if (key === "titleStyle") return [label, brand(String(value))];
     if (key === "captionPosition") return [label, brand("pos" + String(value)[0].toUpperCase() + String(value).slice(1))];
     if (key === "clipLength" && recipe.settings.clipLength) {

@@ -1,0 +1,40 @@
+{
+  "schema": "brand-style.v1",
+  "name": "Hook Banner",
+  "preset": "hook-banner",
+  "safeMargin": 64,
+  "title": {
+    "text": "今夜播客 · EP09",
+    "align": "center",
+    "x": 0.58,
+    "y": 0.34,
+    "fontSize": 70,
+    "color": "#101820",
+    "strokeWidth": 4,
+    "strokeColor": "#101820",
+    "shadow": 0,
+    "shadowColor": "#101820",
+    "backgroundColor": "#20AA66",
+    "backgroundOpacity": 0.91,
+    "radius": 41,
+    "paddingX": 36,
+    "paddingY": 18
+  },
+  "subtitle": {
+    "text": "FIELD NOTES",
+    "align": "center",
+    "x": 0.5,
+    "y": 0.199,
+    "fontSize": 42,
+    "color": "#FFFFFF",
+    "strokeWidth": 1,
+    "strokeColor": "#101820",
+    "shadow": 2,
+    "shadowColor": "#101820",
+    "backgroundColor": "#101820",
+    "backgroundOpacity": 0.92,
+    "radius": 10,
+    "paddingX": 22,
+    "paddingY": 10
+  }
+}

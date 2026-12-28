@@ -41,7 +41,10 @@ import { FolderWatcher, isVideoFile, isSeen, type SeenMap, type WatchedFile } fr
 import { startWebhookServer, type WebhookServerHandle } from "@core/webhook";
 import { collectDanmakuSignal, readDanmakuItems, danmakuHeatCurve, type DanmakuSourceOverride } from "@core/danmaku";
 import { loudnessCurve, motionCurve, youtubeHeatmapCurve, youtubeHeatmapPeaks, blendAudienceHeatCurves } from "@core/signals";
-import { createSampleProjectSnapshot, SAMPLE_SOURCE_PATH } from "@core/sample-project";
+import { createSampleProjectSnapshot } from "@core/sample-project";
+import { demoSourcePath, readDemoMedia } from "@core/demo-media";
+import { readBrandStyle } from "../shared/portable-brand";
+import { demoExportOptions } from "../shared/demo-options";
 import { extractFilmstrip } from "@core/filmstrip";
 import { collectVoiceEmotionSignal } from "@core/voice-emotion";
 import { checkForUpdate } from "@core/update-check";
@@ -385,6 +388,7 @@ async function desktopDiagnostics(llm: LlmConfig | null, zh = true) {
     renderCacheDir: baseRenderCacheDir(),
     evidenceCacheDir: baseEvidenceCacheDir(),
     toolsDir: join(app.getPath("userData"), "tools", "yt-dlp"),
+    outDir: app.getPath("videos"),
     llm,
     zh,
   });
@@ -414,6 +418,7 @@ ipcMain.handle("hotclip:diagnostics-prepare-models", async (event, llm: unknown,
     renderCacheDir: baseRenderCacheDir(),
     evidenceCacheDir: baseEvidenceCacheDir(),
     toolsDir: join(app.getPath("userData"), "tools", "yt-dlp"),
+    outDir: app.getPath("videos"),
     llm: config,
     zh: locale !== "en",
   });
@@ -528,8 +533,28 @@ ipcMain.handle("hotclip:audio-peaks", async (_event, filePath: unknown, startSec
 
 // ---- IPC: 60 秒零 Key 示例工程 & 显式弹幕导入 ----
 
-ipcMain.handle("hotclip:sample-project-open", (_event, locale: unknown) => {
-  const snapshot = createSampleProjectSnapshot({ locale: locale === "en" ? "en" : "zh" });
+ipcMain.handle("hotclip:brand-style-save", async (event, raw: unknown) => {
+  const window = BrowserWindow.fromWebContents(event.sender);
+  if (!window) throw new Error("请在桌面主窗口保存样式。");
+  const design = readBrandStyle(raw);
+  const result = await dialog.showSaveDialog(window, {
+    defaultPath: join(app.getPath("documents"), design.preset + ".brand-style.json"),
+    filters: [{ name: "Brand style", extensions: ["json"] }],
+  });
+  if (result.canceled || !result.filePath) return false;
+  if (!result.filePath.toLowerCase().endsWith(".json")) throw new Error("请保存为 JSON 文件。");
+  await withAtomicOutput(result.filePath, path => writeFile(path, JSON.stringify(design, null, 2) + "\n", { mode: 0o600 }));
+  return true;
+});
+
+ipcMain.handle("hotclip:sample-project-open", async (_event, locale: unknown) => {
+  const sourcePath = demoSourcePath();
+  await readDemoMedia();
+  const media = await probeMedia(sourcePath);
+  if (!media.hasVideo || !media.hasAudio) throw new Error("示例素材无法播放，请重新安装当前版本。");
+  const snapshot = createSampleProjectSnapshot({ locale: locale === "en" ? "en" : "zh", sourcePath });
+  snapshot.checkpoint.file = { ...media, path: sourcePath };
+  allowedMedia.add(sourcePath);
   return {
     id: snapshot.id,
     name: snapshot.name,
@@ -585,7 +610,7 @@ const timelineCache = new Map<string, Promise<import("../shared/api-types").Time
 
 ipcMain.handle("hotclip:timeline-data", async (_event, filePath: unknown, durationSec: unknown) => {
   if (typeof filePath !== "string" || !filePath.trim()) throw new Error("timeline-data requires a file path");
-  if (filePath === SAMPLE_SOURCE_PATH) {
+  if (filePath === demoSourcePath()) {
     return createSampleProjectSnapshot().timeline;
   }
   const dur = typeof durationSec === "number" && Number.isFinite(durationSec) && durationSec > 0 ? durationSec : 0;
@@ -1077,7 +1102,10 @@ ipcMain.handle("hotclip:export-clips", async (event, filePath: unknown, clips: u
   if (typeof filePath !== "string" || !filePath.trim()) throw new Error("export requires a file path");
   const list = clips as HighlightCandidate[];
   if (!Array.isArray(list) || list.length === 0) throw new Error("no clips selected");
-  const opts = safeCaptionExport((options ?? {}) as ExportOptions);
+  const sample = filePath === demoSourcePath();
+  const input = (options ?? {}) as ExportOptions;
+  const opts = safeCaptionExport(sample ? demoExportOptions(input) : input);
+  if (sample) await readDemoMedia();
   if (opts.captionsOnly && !opts.transcript?.segments.length) throw new Error("仅校字幕需要原片字幕，请先导入字幕或词表");
   const preparing = (preparation: "translation" | "publish" | "variants" | "media"): void => {
     abortSignal.throwIfAborted();
@@ -1095,7 +1123,8 @@ ipcMain.handle("hotclip:export-clips", async (event, filePath: unknown, clips: u
   const needWords = Boolean(opts.transcript) && exportNeedsTranscript({ ...opts, captionStyle: style ?? "none", muteTerms });
   const sourceName = sanitizeFilename(basename(filePath, extname(filePath)), "video");
   const outputRoot = clipOutDir(opts.outDir, app.getPath("videos"), sourceName);
-  const outDir = opts.captionsOnly ? join(outputRoot, "captions-" + randomUUID().slice(0, 8)) : outputRoot;
+  const outDir = opts.captionsOnly ? join(outputRoot, "captions-" + randomUUID().slice(0, 8))
+    : sample ? join(outputRoot, "demo-" + randomUUID().slice(0, 8)) : outputRoot;
   // bundled caption font: packaged → resources/fonts, dev → repo resources/fonts
   const fontsDir = app.isPackaged
     ? join(process.resourcesPath, "fonts")
@@ -1241,7 +1270,7 @@ ipcMain.handle("hotclip:export-clips", async (event, filePath: unknown, clips: u
       // 精准切点(v0.12):Paraformer 二遍对齐修正词级时间戳
       alignWords,
       faceTrack: !opts.centerCrop,
-      snapToShots: true,
+      snapToShots: !sample,
       brand: sanitizeBrand(opts.brand),
       // 画质档只影响 CRF;不认的值回落 high,保持历史默认画质
       crf: QUALITY_CRF[opts.quality && opts.quality in QUALITY_CRF ? opts.quality : "high"],
@@ -1263,7 +1292,7 @@ ipcMain.handle("hotclip:export-clips", async (event, filePath: unknown, clips: u
       // 平台发布包:未知平台 id 直接过滤(不猜),空清单等于没开
       publishPack: Array.isArray(opts.publishPack) ? validPlatformIds(opts.publishPack.filter((p): p is string => typeof p === "string")) : undefined,
       seriesPack: Boolean(opts.seriesPack),
-      modelsRoot: modelsRoot(),
+      modelsRoot: sample ? undefined : modelsRoot(),
       fontsDir,
       renderOverlay: renderCaptionOverlay,
       renderCacheDir: baseRenderCacheDir(),
@@ -1274,6 +1303,7 @@ ipcMain.handle("hotclip:export-clips", async (event, filePath: unknown, clips: u
     },
     abortSignal
   );
+  if (sample) return exported; // Keep practice exports out of the publishing and learning history.
   const platforms = Array.isArray(opts.publishPack)
     ? validPlatformIds(opts.publishPack.filter((p): p is string => typeof p === "string"))
     : [];

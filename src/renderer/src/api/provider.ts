@@ -212,38 +212,9 @@ const browserMock: HotClipApi = {
     return "/demo/我的直播回放-2026-07-04.mp4";
   },
   async openSampleProject(locale = "zh") {
-    const tr = mockTranscript();
-    const res = await this.detectHighlights(tr, { baseUrl: "", apiKey: "", model: "" }, "sample://hotclip-demo-60s.mp4", true);
-    const transcript = res.transcript ?? tr;
-    const timeline = await this.timelineData("sample://hotclip-demo-60s.mp4", 60);
-    return {
-      id: "sample-demo-60s",
-      name: locale === "en" ? "60s workbench demo · No video" : "60 秒工作台示例 · 无视频",
-      checkpoint: {
-        file: {
-          path: "sample://hotclip-demo-60s.mp4", durationSec: 60, hasVideo: false, hasAudio: false,
-          width: 0, height: 0, fps: 0, bitRate: 0, videoCodec: "", audioCodec: "", videoStreamIndex: -1, audioStreamIndex: -1,
-        },
-        transcript: { ...transcript, durationSec: 60 },
-        candidates: res.candidates,
-        selected: res.candidates.filter((c) => c.recommended).map((c) => c.id),
-        focusedId: res.candidates[0]?.id ?? null,
-        stats: {
-          funnel: null,
-          vision: null,
-          emotion: res.emotion ?? null,
-          danmaku: res.danmaku ?? null,
-          voice: res.voice ?? null,
-          reference: null,
-          referenceError: null,
-        },
-        diarize: true,
-        referencePath: null,
-        paramsDirty: false,
-        savedAt: new Date().toISOString(),
-      },
-      timeline,
-    };
+    const response = await fetch("/__hotclip-demo-" + locale + ".json");
+    if (!response.ok) throw new Error("Demo is unavailable");
+    return response.json();
   },
   async importDanmaku(_filePath, _durationSec, offsetSec = 0) {
     await sleep(180);
@@ -502,7 +473,7 @@ const browserMock: HotClipApi = {
     /* browser mock: nothing to reveal */
   },
   // 浏览器预览拿不到本地文件——审阅台的视频区退化为提示,时间轴仍可用
-  mediaUrl: () => "",
+  mediaUrl: path => path === "/hotclip-demo-60s.mp4" ? path : "",
   async selectImage() {
     await sleep(300);
     return "/demo/brand-logo.png"; // 浏览器预览:返回假路径让 UI 流程可走通

@@ -12,6 +12,7 @@ import { useLlmStore, isLlmReady } from "../stores/llm-store";
 import { useRenderPrefs } from "../stores/render-prefs-store";
 import { useBrandStore } from "../stores/brand-store";
 import { useDetection } from "./workbench/useDetection";
+import { demoExportOptions } from "../../../shared/demo-options";
 import { safeCaptionExport } from "../../../shared/export-transcript";
 import { buildRenderToggles } from "./workbench/export-options";
 import { PreviewPane, type PreviewTransportCommand } from "./workbench/PreviewPane";
@@ -19,7 +20,7 @@ import { Timeline } from "./workbench/Timeline";
 import { CandidateTable } from "./workbench/CandidateTable";
 import { TranscriptPanel } from "./workbench/TranscriptPanel";
 import { Inspector } from "./workbench/Inspector";
-import { ExportBar, SampleImportBar } from "./workbench/ExportBar";
+import { ExportBar, SampleExportBar } from "./workbench/ExportBar";
 import { ExportPanel } from "./workbench/ExportPanel";
 import { TranscribeView } from "./TranscribeView";
 import { ExportView } from "./ExportView";
@@ -77,7 +78,7 @@ function LeftRail({
   const [danmakuOffset, setDanmakuOffset] = useState(0);
   const [danmakuBusy, setDanmakuBusy] = useState(false);
   const [danmakuNotice, setDanmakuNotice] = useState<string | null>(null);
-  const isSample = Boolean(file?.path.startsWith("sample://"));
+  const isSample = transcript?.engine === "sample-demo";
 
   useEffect(() => {
     setDanmakuFile("");
@@ -145,8 +146,8 @@ function LeftRail({
               {file.audioCodec && <><dt>{t("groupAudio")}</dt><dd>{file.audioCodec.toUpperCase()}</dd></>}
             </dl>
             <div className="source-status">
-              {transcript && <span>{t("cachedTranscript")}</span>}
-              {stats.danmaku && (
+              {transcript && <span>{t(isSample ? "sampleSignals" : "cachedTranscript")}</span>}
+              {!isSample && stats.danmaku && (
                 <span className="rounded-full border border-pink-400/40 px-1.5 py-0.5 text-[9px] text-pink-400">
                   {t("danmakuFound", { n: stats.danmaku.count })}
                 </span>
@@ -285,11 +286,6 @@ export function Workbench({ onCloseProject, onNext }: { onCloseProject: () => vo
   const durationSec = transcript?.durationSec || file?.durationSec || 0;
 
   const seek = useCallback((sec: number): void => {
-    if (useSession.getState().file?.path.startsWith("sample://")) {
-      currentSecRef.current = sec;
-      setCurrentSec(sec);
-      return;
-    }
     // 每次都换一个极小抖动的值,同一时刻连点两次也能触发 effect
     setSeekSec(sec + Math.random() * 1e-6);
   }, []);
@@ -309,7 +305,7 @@ export function Workbench({ onCloseProject, onNext }: { onCloseProject: () => vo
   // 托管:候选落地即按当前偏好把「建议发」全部出片
   const autoExported = useRef(false);
   useEffect(() => {
-    if (!auto || autoExported.current || !candidates || file?.path.startsWith("sample://")) return;
+    if (!auto || autoExported.current || !candidates || transcript?.engine === "sample-demo") return;
     const publishable = candidates.filter((c) => c.recommended && (c.gate === undefined || c.gate === "publish"));
     if (publishable.length === 0) return;
     autoExported.current = true;
@@ -412,7 +408,13 @@ export function Workbench({ onCloseProject, onNext }: { onCloseProject: () => vo
   const startExport = useCallback((): void => {
     const s = useSession.getState();
     const picked = (s.candidates ?? []).filter((c) => s.selected.has(c.id));
-    if (picked.length === 0 || !s.transcript || s.file?.path.startsWith("sample://")) return;
+    if (picked.length === 0 || !s.transcript) return;
+    if (s.transcript.engine === "sample-demo") {
+      if (!isElectron()) return;
+      const { brand, outDir } = buildRenderToggles({ prefs, config, brandState, diarize: s.diarize, transcript: s.transcript, atlasReady });
+      s.setExporting({ clips: picked, options: demoExportOptions({ brand, outDir, captionsOnly: s.captionsOnly, cutLocks: s.cutLocks }) });
+      return;
+    }
     // 审阅反馈回流:本场的采用/否决落本地偏好档(尽力而为,失败不挡导出)
     const summarize = (list: HighlightCandidate[]): ReviewedCandidate[] =>
       list.map((c) => ({ title: c.title, hook: c.hook, score: c.score, durationSec: Math.round(clipDurationSec(c)), keywords: c.keywords.slice(0, 5) }));
@@ -455,7 +457,6 @@ export function Workbench({ onCloseProject, onNext }: { onCloseProject: () => vo
           ) : (
             <>
               <PreviewPane
-                sampleTitle={file.path.startsWith("sample://") ? candidates?.find(c => c.id === focusedId)?.title : undefined}
                 hasVideo={file.hasVideo}
                 filePath={file.path}
                 durationSec={durationSec}
@@ -606,7 +607,9 @@ export function Workbench({ onCloseProject, onNext }: { onCloseProject: () => vo
         {transcript && tab !== "transcript" && <Inspector transcript={transcript} onRedetect={() => void run()} onOpenReview={setReviewId} />}
       </div>
 
-      {file.path.startsWith("sample://") ? <SampleImportBar onImport={onNext} /> : transcript && candidates && candidates.length > 0 && (
+      {transcript?.engine === "sample-demo"
+        ? <SampleExportBar onImport={onNext} onExport={startExport} onBrand={() => setShowBrand(true)} />
+        : transcript && candidates && candidates.length > 0 && (
         <ExportBar defaultOutDir={defaultOutDir} onExport={startExport} onOpenPanel={() => setShowExportPanel(true)} />
       )}
 

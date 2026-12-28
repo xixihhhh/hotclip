@@ -29,7 +29,7 @@ import type { CreatorProfile } from "./creator-profile";
 
 export const SAMPLE_PROJECT_ID = "sample-demo-60s";
 export const SAMPLE_PROJECT_DURATION_SEC = 60;
-export const SAMPLE_SOURCE_PATH = "sample://hotclip-demo-60s.mp4";
+export const SAMPLE_SOURCE_PATH = "hotclip-demo-60s.mp4";
 
 export interface SampleEvidenceSummary {
   durationSec: number;
@@ -99,7 +99,7 @@ const EN_DEMO_SEGMENTS: RawDemoSegment[] = [
     startSec: 16.4,
     endSec: 22.8,
     speaker: 1,
-    text: "Everyone thinks editing takes six hours, but 90% of retention is decided in the first three seconds.",
+    text: "Everyone thinks editting takes six hours, but 90% of retention is decided in the first three seconds.",
   },
   {
     id: 5,
@@ -151,7 +151,7 @@ const ZH_DEMO_SEGMENTS: RawDemoSegment[] = [
     startSec: 0.4,
     endSec: 4.8,
     speaker: 0,
-    text: "欢迎回到独立开发者访谈，今天请到林夏聊她一个人怎么做短视频增长。",
+    text: "欢迎回到独立开发者访谈，今天请到玛雅聊她一个人怎么做短视频增长。",
   },
   {
     id: 2,
@@ -172,7 +172,7 @@ const ZH_DEMO_SEGMENTS: RawDemoSegment[] = [
     startSec: 16.4,
     endSec: 22.8,
     speaker: 1,
-    text: "很多人以为剪辑要花六小时，其实90%的完播率在前三秒就已经决定了。",
+    text: "很多人以为剪集要花六小时，其实90%的完播率在前三秒就已经决定了。",
   },
   {
     id: 5,
@@ -207,7 +207,7 @@ const ZH_DEMO_SEGMENTS: RawDemoSegment[] = [
     startSec: 45.6,
     endSec: 52.8,
     speaker: 1,
-    text: "好吧我坦白，上线当天只有十二个播放，我慌得立刻充了两百块投流。",
+    text: "好吧我坦白，上线当天只有十二个播放，我慌得立刻充了四十美元投流。",
   },
   {
     id: 10,
@@ -241,7 +241,7 @@ function buildWordTimings(seg: RawDemoSegment): TranscriptWord[] {
       startSec,
       endSec: Math.min(seg.endSec, endSec),
       speaker: seg.speaker,
-      timingSource: "native",
+      timingSource: "estimated",
     };
   });
 }
@@ -347,7 +347,7 @@ function buildDemoCandidates(segments: TranscriptSegment[], zh: boolean): Highli
           { startSec: s9.startSec, endSec: s9.endSec },
         ],
         text: `${s2.text} …… ${s9.text}`,
-        title: "前脚立誓绝不投流，转头被弹幕扒出充了200块",
+        title: "前脚立誓绝不投流，转头被弹幕扒出花了40美元",
         hook: s2.text,
         score: 93,
         reason: "非连续两段拼接（5s 立誓 → 45s 现场打脸坦白），强烈反差喜剧效果 + 全场最高弹幕与回放峰值",
@@ -481,7 +481,7 @@ function buildDemoCreatorProfile(zh: boolean, savedAt: string): CreatorProfile {
         channelId: "demo-builder-uncut-zh",
         channelName: "独立开发者访谈",
         entities: [
-          { name: "林夏", role: "guest", aliases: ["Maya"] },
+          { name: "玛雅", role: "guest", aliases: ["Maya"] },
           { name: "HotClip", role: "product" },
         ],
         catchphrases: ["先把话放这儿", "这段剪下来"],
@@ -577,36 +577,31 @@ export function createSampleProjectSnapshot(options: SampleProjectOptions = {}):
   const file: MediaInfo & { path: string } = {
     path: sourcePath,
     durationSec: SAMPLE_PROJECT_DURATION_SEC,
-    // Only the illustrative transcript and timeline exist. No decodable media.
-    hasVideo: false,
-    hasAudio: false,
-    width: 0,
-    height: 0,
-    fps: 0,
+    hasVideo: true,
+    hasAudio: true,
+    width: 540,
+    height: 960,
+    fps: 24,
     bitRate: 0,
-    videoCodec: "",
-    videoStreamIndex: -1,
-    audioCodec: "",
-    audioStreamIndex: -1,
+    videoCodec: "h264",
+    videoStreamIndex: 0,
+    audioCodec: "aac",
+    audioStreamIndex: 1,
   };
 
   const checkpoint: SessionCheckpoint = {
     file,
     transcript,
     candidates,
-    selected: candidates.filter((c) => c.recommended).map((c) => c.id),
+    selected: [candidates[0].id],
     focusedId: candidates[0].id,
     stats: {
       funnel: null,
       vision: null,
-      emotion: { framesTotal: 60, facesScored: 54, peakCount: signals.emotionPeaks?.length ?? 0 },
-      danmaku: { count: 148, peakCount: signals.danmakuPeaks?.length ?? 0 },
-      voice: {
-        windowsPlanned: 10,
-        windowsScored: 10,
-        emotionPeakCount: signals.voiceEmotionPeaks?.length ?? 0,
-        eventPeakCount: signals.audioEventPeaks?.length ?? 0,
-      },
+      // Only the example curves and selections are simulated. Do not report scans that never ran.
+      emotion: null,
+      danmaku: null,
+      voice: null,
       reference: null,
       referenceError: null,
     },
@@ -644,20 +639,20 @@ export function createSampleProjectSnapshot(options: SampleProjectOptions = {}):
     requiresApiKey: false,
     highlights: zh
       ? [
-          `零 API Key 体验 60 秒工作台界面，示例不含视频（${segments.length} 句 / ${wordCount} 词级时间戳）`,
-          `融合 YouTube 回放热区（${heatmapPeaks.length} 个峰值）+ 弹幕峰值（${signals.danmakuPeaks?.length ?? 0} 个）+ ${chapters.length} 个章节边界`,
+          `零 API Key 导出 60 秒合成访谈选段，词级时间为估算（${segments.length} 句 / ${wordCount} 词级时间戳）`,
+          `模拟 YouTube 回放热区（${heatmapPeaks.length} 个峰值）+ 弹幕峰值（${signals.danmakuPeaks?.length ?? 0} 个）+ ${chapters.length} 个章节边界`,
           `含 3 条预评分切片：2 条模拟通过（含 1 条 ${stitchedDur} 秒非连续前后打脸拼接示例）+ 1 条质量门 review 示例`,
         ]
       : [
-          `60s workbench demo without a video stream or API key (${segments.length} segments, ${wordCount} word-level timestamps)`,
-          `Combines YouTube Most-Replayed heatmap (${heatmapPeaks.length} peaks) + live-chat spikes (${signals.danmakuPeaks?.length ?? 0}) + ${chapters.length} chapters`,
+          `Export a synthetic 60s interview without an API key (${segments.length} segments, ${wordCount} estimated word-level timestamps)`,
+          `Simulates YouTube Most-Replayed heatmap (${heatmapPeaks.length} peaks) + live-chat spikes (${signals.danmakuPeaks?.length ?? 0}) + ${chapters.length} chapters`,
           `Includes 3 pre-scored clips: 2 mock approvals (including a ${stitchedDur}s non-contiguous promise-vs-confession stitch) + 1 quality-gate review example`,
         ],
   };
 
   return {
     id: SAMPLE_PROJECT_ID,
-    name: zh ? "60 秒工作台示例 · 无视频" : "60s workbench demo · No video",
+    name: zh ? "60 秒合成访谈" : "60s synthetic interview",
     isSample: true,
     locale,
     checkpoint,

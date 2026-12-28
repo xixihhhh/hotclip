@@ -1,6 +1,6 @@
 import { createRequire } from "module";
 import { existsSync, statSync } from "fs";
-import { chmod, mkdir } from "fs/promises";
+import { chmod, mkdir, copyFile } from "fs/promises";
 import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
 
@@ -54,9 +54,14 @@ async function main() {
       "electron",
     ],
     banner: {
-      js: "#!/usr/bin/env node\n/* HotClip v0.41.2 — standalone bundle */",
+      js: "#!/usr/bin/env node\n/* HotClip v0.42.0 — standalone bundle */",
     },
   });
+  const demo = join(outDir, "demo");
+  await mkdir(demo, { recursive: true });
+  for (const file of ["hotclip-demo-60s.mp4", "source.srt", "sha256.json"]) {
+    await copyFile(join(repoRoot, "resources", "demo", file), join(demo, file));
+  }
   await chmod(join(outDir, "cli.cjs"), 0o755);
   for (const file of ["server.cjs", "cli.cjs"]) {
     const outFile = join(outDir, file);

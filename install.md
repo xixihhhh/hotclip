@@ -1,6 +1,6 @@
 # Installing HotClip (For AI Agents & Developers)
 
-> **Version**: `v0.41.2` · **License**: `AGPL-3.0-only` · **Runtime**: Node.js `>=20` · **Local-first editing**
+> **Version**: `v0.42.0` · **License**: `AGPL-3.0-only` · **Runtime**: Node.js `>=20` · **Local-first editing**
 
 This file is the canonical, machine-readable install guide for coding agents (Claude Code, OpenAI Codex, Cursor, Windsurf, OpenClaw, Antigravity) and automation pipelines.
 
@@ -15,13 +15,13 @@ Install directly from the official GitHub Release tarball:
 ### Claude Code
 
 ```bash
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz
 ```
 
 ### OpenAI Codex CLI
 
 ```bash
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz
 ```
 
 ### Cursor / Claude Desktop / Generic MCP JSON
@@ -35,7 +35,7 @@ Add to `~/.cursor/mcp.json`, `claude_desktop_config.json`, or `.mcp.json`:
       "command": "npx",
       "args": [
         "-y",
-        "https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz"
+        "https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz"
       ],
       "env": {
         "HOTCLIP_LLM_BASE_URL": "http://localhost:11434/v1",
@@ -50,13 +50,13 @@ Add to `~/.cursor/mcp.json`, `claude_desktop_config.json`, or `.mcp.json`:
 
 ```bash
 # Check version
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz --version
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz --version
 
 # Run local environment diagnostics (Node, FFmpeg/FFprobe, MCP bundle, LLM env)
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz --doctor
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz --doctor
 
 # Print ready-to-paste client JSON config
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz --print-config
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz --print-config
 ```
 
 ### Run the bundled CLI
@@ -64,14 +64,18 @@ npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp
 The release tarball includes both `hotclip-mcp` and `hotclip`. The default command still starts the MCP server. To run the CLI from a clean working directory, use the package flag or install the tarball into a local project.
 
 ```sh
-pkg=https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz
+pkg=https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz
+npx -y --package="$pkg" hotclip doctor --windows --json
+npx -y --package="$pkg" hotclip demo-export --out first
+npx -y --package="$pkg" hotclip demo-export --captions-only --clips first/clips.json --out revised
+npx -y --package="$pkg" hotclip brand-style hook-banner --out studio.brand-style.json
 npx -y --package="$pkg" hotclip list-recipes
 npx -y --package="$pkg" hotclip inspect-recipe course-chapter-reel
 npx -y --package="$pkg" hotclip sanitize-recipe private.json --out public.hotclip.json
 npx -y --package="$pkg" hotclip clip episode.mp4 --captions-only --clips previous/clips.json --subtitles revised.srt --out revised
 ```
 
-For a persistent command, install the same package with `npm install -g "$pkg"`. The renderer prefers executable bundled tools. When installation scripts are disabled, keep that setting and install FFmpeg with subtitle support and ffprobe on the system PATH. The CLI and MCP check each tool independently. Use `--doctor` to see which binaries run. The [four recipes and caption examples](docs/recipes/README.md) work with local files and no model credentials.
+For a persistent command, install the same package with `npm install -g "$pkg"`. The renderer prefers executable bundled tools. When installation scripts are disabled, keep that setting and install FFmpeg with subtitle support and ffprobe on the system PATH. The CLI and MCP check each tool independently. Use `hotclip-mcp --doctor` for the MCP launcher check. Run `hotclip doctor --out exports --json` for an actual one-second video, audio and subtitle test. Add `--windows` for Windows-specific fixes. On Windows, open a new terminal after adding the folder containing ffmpeg.exe and ffprobe.exe to Path. The [four recipes and caption examples](docs/recipes/README.md) work with local files and no model credentials.
 
 ## 3. Optional Environment Variables
 
@@ -116,7 +120,7 @@ pnpm cli doctor
 - Windows x64 installer and portable application have no Authenticode signature. SmartScreen may block them.
 - Linux x86_64 AppImage is experimental. Coverage includes Ubuntu CI build and tests and unpacked contents. Linux desktop launch is unverified.
 
-If blocked, stop and keep system protections and sandboxing enabled. Use the browser challenge or build locally from reviewed source. The 60-second desktop sample is an interface demo without a video stream. Choose **Import my footage** for a real local export. Package managers do not change the signing status.
+If blocked, stop and keep system protections and sandboxing enabled. Use the browser challenge or build locally from reviewed source. The [60-second desktop and CLI sample](docs/offline-demo.md) exports a captioned vertical video with synthetic speech and a verifiable review folder without credentials. Try a [portable brand title](docs/brand-style/README.md) and choose **Import my footage** for production. Package managers do not change the signing status.
 
 - **Package managers (Homebrew / Scoop)**:
 

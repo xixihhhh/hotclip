@@ -77,7 +77,7 @@ brew install --cask xixihhhh/tap/hotclip
 scoop bucket add xixihhhh https://github.com/xixihhhh/scoop-bucket && scoop install hotclip
 ```
 
-> OS にブロックされた場合はインストールを中止し、保護を有効に保ってください。60 秒のサンプルは映像のない操作デモです。書き出すには自分の素材を読み込んでください。
+> OS にブロックされた場合はインストールを中止し、保護を有効に保ってください。[60 秒のサンプル](docs/offline-demo.md)には合成音声と字幕があり、オフラインで縦動画とレビュー用フォルダーを書き出せます。本番では自分の素材を使ってください。
 
 ## 🤖 AI エージェント向けクイックスタート（クローン不要 MCP）
 
@@ -85,10 +85,10 @@ Claude Code、Codex CLI、Cursor、Claude Desktop などから **14 ツール内
 
 ```bash
 # Claude Code
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz
 
 # OpenAI Codex CLI
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz
 ```
 
 - **14 ツール**：`ingest_url`, `transcribe_video`, `search_evidence`, `detect_highlights`, `clip_video`, `stitch_segments`, `export_jianying`, `export_shot_manifest`, `score_deformation`, `ingest_feedback`, `export_fcpxml`, `export_review_page`, `inspect_recipe`, `sanitize_recipe`

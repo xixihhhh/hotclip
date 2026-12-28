@@ -24,10 +24,10 @@ const server = createServer((req, res) => {
 });
 let browser;
 try {
-  if (!remote) await new Promise((ok, fail) => server.once("error", fail).listen(4331, "127.0.0.1", ok));
-  browser = await chromium.launch({ channel:"chrome", args:["--use-mock-keychain","--disable-background-networking"] });
+  if (!remote) await new Promise((ok, fail) => server.once("error", fail).listen(4352, "127.0.0.1", ok));
+  browser = await chromium.launch({ channel:"chrome", chromiumSandbox:true, args:["--use-mock-keychain","--disable-background-networking"] });
   console.log("Google Chrome", browser.version(), "HTML SHA-256", sha(html));
-  const urls = remote ? [remote] : [pathToFileURL(file).href, "http://127.0.0.1:4331/review-challenge.html"];
+  const urls = remote ? [remote] : [pathToFileURL(file).href, "http://127.0.0.1:4352/review-challenge.html"];
   for (const url of urls) for (const width of [1440,390]) for (const lang of ["zh","en"]) {
     const mode = remote ? "pages" : url.startsWith("file:") ? "offline" : "http";
     const prefix = join(dir, [mode, width, lang].join("-"));
@@ -140,8 +140,8 @@ try {
     for (const bad of [html.replace(/("movies"[^>]*>\[")A/, "$1B"), html.replace('"text":"Platform 04"', '"text":"Platform 07"')]) {
       assert.notEqual(bad,html);
       const page = await browser.newPage();
-      await page.route("http://127.0.0.1:4331/corrupt", r => r.fulfill({ contentType:"text/html",body:bad }));
-      await page.goto("http://127.0.0.1:4331/corrupt");
+      await page.route("http://127.0.0.1:4352/corrupt", r => r.fulfill({ contentType:"text/html",body:bad }));
+      await page.goto("http://127.0.0.1:4352/corrupt");
       await page.waitForSelector('#result[data-state="error"]');
       assert(await page.locator("#fresh").isDisabled());
       await page.close();

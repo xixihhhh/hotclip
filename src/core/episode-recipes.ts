@@ -1,6 +1,7 @@
 /** The portable contract is deliberately independent of desktop storage,
  * filesystem access, model configuration and billing preferences. */
 import type { BrandStyle, CaptionStyleChoice, ClipLength } from "../shared/api-types";
+import { brandPreset } from "../shared/portable-brand";
 import { sanitizeBrand } from "../shared/brand-style";
 import { isCaptionStyleChoice } from "../shared/caption-templates";
 import { isClipLength } from "../shared/detection-options";
@@ -70,11 +71,12 @@ function portable(value: unknown): Recipe {
   const settings = settingsOf(value.settings);
   const brand = sanitizeBrand({
     highlightColor: value.brand.highlightColor, fontScale: value.brand.fontScale,
-    captionPosition: value.brand.captionPosition, titleStyle: value.brand.titleStyle,
+    captionPosition: value.brand.captionPosition, titleStyle: value.brand.titleStyle, titleDesign: value.brand.titleDesign,
   }) ?? {};
-  for (const key of ["highlightColor", "fontScale", "captionPosition", "titleStyle"] as const) {
+  for (const key of ["highlightColor", "fontScale", "captionPosition", "titleStyle", "titleDesign"] as const) {
     if (value.brand[key] !== undefined && brand[key] === undefined) invalid();
   }
+  if (brand.titleDesign) settings.titleCard ??= true;
   // Legacy v1 asset names are requirements only. Never resolve a filename supplied
   // by the recipe, even when an identically named file exists on this machine.
   const assets: Recipe["assets"] = {};
@@ -105,12 +107,22 @@ export function parseRecipe(raw: string): Recipe {
 /** Rebuild even previously saved objects at the sharing boundary. Never export
  * the creator's private name, local bindings, source reference or extra keys. */
 export function shareRecipe(recipe: Recipe): Recipe {
-  return portable({ ...recipe, name: "HotClip style" });
+  const shared = portable({ ...recipe, name: "HotClip style" });
+  const design = shared.brand.titleDesign;
+  if (design) {
+    // Custom names, people and copy belong only in an explicitly shared .brand-style.json.
+    const preset = brandPreset(design.preset);
+    design.name = preset.name;
+    for (const key of ["title", "subtitle"] as const) {
+      if (design[key].text !== preset[key].text) design[key].text = "";
+    }
+  }
+  return shared;
 }
 
 export function createRecipe(settings: RecipeSettings, brand?: BrandStyle, needsMusic = false): Recipe {
   const watermark = sanitizeBrand(brand)?.watermark;
-  return shareRecipe({
+  return portable({
     format: "hotclip-episode", version: 1, name: "HotClip style", settings, brand: brand ?? {},
     assets: {
       ...(needsMusic ? { music: true } : {}),

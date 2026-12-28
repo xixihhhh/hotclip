@@ -929,7 +929,7 @@ async function exportBatch(
             endSec: captionShift + clipDuration,
             keywords: clip.keywords,
             forcedBreaks: captionBreaks,
-            titleCard: options.titleCard ? { text: clip.title, durationSec: clipDuration, style: options.brand?.titleStyle } : undefined,
+            titleCard: options.titleCard ? { text: clip.title, durationSec: clipDuration, style: options.brand?.titleStyle, design: options.brand?.titleDesign } : undefined,
             openingHook,
             highlightHex: options.brand?.highlightColor,
             translation: transLines.length > 0 && !webHandlesTranslation ? transLines : undefined,
@@ -1288,7 +1288,7 @@ async function exportBatch(
               const miniAss = buildCaptionAss(miniWords, coPlan.startSec, layout, assStyle, {
                 ...(lock ? { readability: true, endSec: coPlan.endSec, forcedBreaks: captionPauseBreaks(miniWords) } : {}),
                 keywords: clip.keywords,
-                titleCard: options.titleCard ? { text: clip.title, durationSec: miniDur, style: options.brand?.titleStyle } : undefined,
+                titleCard: options.titleCard ? { text: clip.title, durationSec: miniDur, style: options.brand?.titleStyle, design: options.brand?.titleDesign } : undefined,
                 openingHook: openingHook ? { text: openingHook.text, durationSec: Math.min(OPENING_HOOK_SEC, miniDur) } : undefined,
                 highlightHex: options.brand?.highlightColor,
                 aigcBadge: options.aigcLabel ? { durationSec: miniDur } : undefined,
@@ -1942,6 +1942,7 @@ async function exportBatch(
           ? {
               highlightColor: options.brand.highlightColor ?? null,
               fontScale: options.brand.fontScale ?? 1,
+              ...(options.brand.titleDesign ? { titleDesign: options.brand.titleDesign } : {}),
               ...(options.brand.titleStyle ? { titleStyle: options.brand.titleStyle } : {}),
               captionPosition: options.brand.captionPosition ?? "standard",
               watermark: options.brand.watermark
@@ -2018,7 +2019,9 @@ async function exportBatch(
         }
       }
       const portable = await writePortableReview(review, undefined, signal);
-      if (deliveryId) results.forEach((clip, index) => {
+      results.forEach((clip, index) => {
+        clip.deliveryId = portable.deliveryId;
+        clip.mediaDigest = review.clips[index].mediaDigest ?? undefined;
         clip.reviewDirectory = portable.directory;
         clip.reviewMediaDigest = portable.mediaDigests[index];
       });

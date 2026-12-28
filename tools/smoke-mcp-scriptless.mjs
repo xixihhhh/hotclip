@@ -45,6 +45,19 @@ try {
   env.PATH = system;
   const doctor = invoke(process.execPath, [server, "--doctor"]);
   assert.equal(doctor.match(/system PATH/g)?.length, 2);
+  const check = JSON.parse(invoke(process.execPath, [cli, "doctor", "--windows", "--json", "--out", join(work, "sample exports")]));
+  assert.equal(check.ok, true);
+  assert.equal(check.ignoreScripts, true);
+  assert.equal(check.platform, process.platform);
+  for (const id of ["binary:ffmpeg", "binary:ffprobe", "text-filters", "output", "sample", "mini-encode"]) {
+    assert.equal(check.checks.find(row => row.id === id)?.status, "ok", id);
+  }
+  const demo = JSON.parse(invoke(process.execPath, [cli, "demo-export", "--out", join(work, "sample exports"), "--json"], { timeout: 300_000 }));
+  assert.equal(demo.clips.length, 1);
+  assert.ok(demo.clips[0].cutLock.frameCount >= 580);
+  assert.ok(existsSync(join(demo.reviewDirectory, "review.json")));
+  assert.match(readFileSync(demo.clips[0].path.replace(/\.mp4$/, ".srt"), "utf8"), /editting/);
+  console.log("PASS", version, "offline bundled demo, doctor, portable review", demo.clips[0].cutLock.frameCount, "frames");
   const source = join(work, "input.mp4");
   const track = join(work, "subtitles.srt");
   const clips = join(work, "selection.json");

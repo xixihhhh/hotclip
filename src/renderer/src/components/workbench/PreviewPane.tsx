@@ -31,7 +31,6 @@ function formatClock(totalSeconds: number): string {
 
 export function PreviewPane({
   filePath,
-  sampleTitle,
   hasVideo,
   durationSec,
   seekSec,
@@ -42,7 +41,6 @@ export function PreviewPane({
   compact = false,
 }: {
   filePath: string | null;
-  sampleTitle?: string;
   hasVideo: boolean;
   durationSec: number;
   /** 外部请求跳播的时刻(时间轴/候选点击驱动;NaN = 无请求)。 */
@@ -240,19 +238,6 @@ export function PreviewPane({
     const delta = transportCommand.action === "back5" ? -5 : 5;
     video.currentTime = Math.max(0, Math.min(durationSec, video.currentTime + delta));
   }, [durationSec, transportCommand]);
-
-  if (filePath?.startsWith("sample://")) {
-    return (
-      <div className="monitor-source flex shrink-0 items-center gap-3 bg-panel p-4">
-        <button type="button" aria-label={t("deskPrevCut")} onClick={onPrevCandidate} className="p-2"><LuSkipBack /></button>
-        <div className="min-w-0 flex-1 text-center">
-          {sampleTitle && <p className="truncate text-[15px] font-semibold text-fg">{sampleTitle}</p>}
-          <p className="mt-1 text-[13px] text-mut">{t("samplePreviewHint")}</p>
-        </div>
-        <button type="button" aria-label={t("deskNextCut")} onClick={onNextCandidate} className="p-2"><LuSkipForward /></button>
-      </div>
-    );
-  }
 
   return (
     <div className="flex shrink-0 flex-col gap-2">

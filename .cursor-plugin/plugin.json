@@ -1,7 +1,7 @@
 {
   "name": "hotclip",
   "displayName": "HotClip",
-  "version": "0.41.2",
+  "version": "0.42.0",
   "description": "Local-first AI video clipping pipeline and 14-tool MCP server for long videos, livestream VODs, and podcasts.",
   "author": {
     "name": "xixihhhh",
@@ -14,7 +14,7 @@
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz"]
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz"]
     }
   },
   "keywords": [

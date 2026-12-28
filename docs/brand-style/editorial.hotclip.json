@@ -1,0 +1,16 @@
+{
+  "format": "hotclip-episode",
+  "version": 1,
+  "name": "HotClip style",
+  "settings": {
+    "vertical": true,
+    "captionStyle": "keyword",
+    "titleCard": true,
+    "jumpCut": false,
+    "cleanFillers": false
+  },
+  "brand": {
+    "titleDesign": "editorial-lower-third"
+  },
+  "assets": {}
+}

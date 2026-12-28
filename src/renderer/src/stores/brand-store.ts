@@ -3,6 +3,7 @@
  * "默认"预设 = 全部内置默认值(输出与历史版本逐字节一致),不可删除。
  */
 import { create } from "zustand";
+import { sanitizeBrand } from "../../../shared/brand-style";
 import type { BrandStyle } from "../../../shared/api-types";
 
 const STORAGE_KEY = "hotclip-brand";
@@ -33,7 +34,7 @@ function load(): Persisted {
         const presets = parsed.presets.filter(
           (p): p is BrandPreset => Boolean(p && typeof p.id === "string" && typeof p.name === "string" && p.style)
         );
-        const all = [DEFAULT_PRESET, ...presets.filter((p) => p.id !== "default")];
+        const all = [DEFAULT_PRESET, ...presets.filter((p) => p.id !== "default").map(p => ({ ...p, style: sanitizeBrand(p.style) ?? {} }))];
         const activeId = all.some((p) => p.id === parsed.activeId) ? (parsed.activeId as string) : "default";
         return { presets: all, activeId };
       }

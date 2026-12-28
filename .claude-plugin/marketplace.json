@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "Local-first AI video clipping pipeline and 14-tool MCP server for long videos, livestream replays, and podcasts.",
-    "version": "0.41.2",
+    "version": "0.42.0",
     "homepage": "https://github.com/xixihhhh/hotclip",
     "repository": "https://github.com/xixihhhh/hotclip",
     "license": "AGPL-3.0-only"
@@ -15,13 +15,13 @@
     {
       "name": "hotclip",
       "description": "Turn long videos, livestream VODs, and podcasts into 9:16 shorts, Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, offline phone-frame review pages, and cross-repo shot-manifest.json handoffs. Use 14 MCP tools for local editing and cut-locked caption review.",
-      "version": "0.41.2",
+      "version": "0.42.0",
       "source": "./",
       "skills": ["./skills/hotclip"],
       "mcpServers": {
         "hotclip": {
           "command": "npx",
-          "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.41.2/hotclip-mcp-0.41.2.tgz"]
+          "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz"]
         }
       },
       "keywords": [
