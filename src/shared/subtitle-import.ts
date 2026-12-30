@@ -90,12 +90,15 @@ function parseTimedJson(source: string, durationSec: number): Transcript {
   if (!Array.isArray(list)) fail("format");
   if (!list.length) fail("empty");
   if (list.length > (grouped ? MAX_CUES : MAX_WORDS)) fail("limit");
-  const timed = (raw: unknown, cue: number, lower: number, upper: number): TranscriptWord => {
+  const timed = (raw: unknown, cue: number, lower: number, upper: number, segmentWord = false): TranscriptWord => {
     if (!record(raw)) fail("cue", cue);
     const { text, startSec, endSec, speaker, timingSource } = raw;
+    // alignEdit places insertions between touching words at their shared boundary.
+    const editedAnchor = segmentWord && timingSource === "edited";
     if (typeof text !== "string" || !text.trim() || text.length > MAX_CUE_CHARS ||
         typeof startSec !== "number" || typeof endSec !== "number" || !Number.isFinite(startSec) ||
-        !Number.isFinite(endSec) || startSec < lower || endSec <= startSec || endSec > upper) fail("cue", cue);
+        !Number.isFinite(endSec) || startSec < lower || endSec > upper ||
+        endSec < startSec || (endSec === startSec && !editedAnchor)) fail("cue", cue);
     return {
       text: text.trim(), startSec, endSec,
       ...(typeof speaker === "number" && Number.isSafeInteger(speaker) && speaker >= 0 ? { speaker } : {}),
@@ -112,7 +115,7 @@ function parseTimedJson(source: string, durationSec: number): Transcript {
     let words = [segment];
     if (record(item) && item.words !== undefined) {
       if (!Array.isArray(item.words) || item.words.length + total > MAX_WORDS) fail("cue", id);
-      const anchors = item.words.map((word) => timed(word, id, segment.startSec, segment.endSec));
+      const anchors = item.words.map((word) => timed(word, id, segment.startSec, segment.endSec, grouped));
       if (anchors.some((w, i) => i && w.startSec < anchors[i - 1].endSec)) fail("overlap", id);
       words = alignEdit(anchors, segment.text, segment.startSec, segment.endSec);
     } else if (grouped) {

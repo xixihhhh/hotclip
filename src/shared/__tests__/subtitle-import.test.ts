@@ -94,6 +94,33 @@ describe("subtitle transcript interchange", () => {
     }
   });
 
+  it("can reimport timed JSON after inserting words between touching anchors", () => {
+    const parse = (value: unknown) => parseSubtitleTranscript(JSON.stringify(value), "json", 2);
+    const left = { text: "hello", startSec: 0, endSec: 0.5, speaker: 1, timingSource: "native" };
+    const right = { ...left, text: "world", startSec: 0.5, endSec: 1 };
+    const track = parse({ segments: [{ text: "hello brave new world", startSec: 0, endSec: 1, words: [left, right] }] });
+    expect(track.segments[0].words).toEqual([
+      left,
+      { text: "brave", startSec: 0.5, endSec: 0.5, timingSource: "edited" },
+      { text: "new", startSec: 0.5, endSec: 0.5, timingSource: "edited" },
+      right,
+    ]);
+    expect(parse(track)).toEqual(track);
+  });
+
+  it("still requires positive cue and measured word durations in timed JSON", () => {
+    const parse = (value: unknown) => parseSubtitleTranscript(JSON.stringify(value), "json", 2);
+    const point = { text: "word", startSec: 0.5, endSec: 0.5, timingSource: "edited" };
+    const nested = (word: unknown) => ({ segments: [{ text: "word", startSec: 0, endSec: 1, words: [word] }] });
+    for (const bad of [[point], { words: [point] }, { segments: [point] },
+      { words: [{ text: "word", startSec: 0, endSec: 1, words: [point] }] },
+      nested({ ...point, timingSource: "native" }),
+      nested({ ...point, timingSource: undefined }), nested({ ...point, endSec: 0.4 }),
+      nested({ ...point, startSec: 1.5, endSec: 1.5 })]) {
+      expect(() => parse(bad)).toThrow("subtitle-import:cue:1");
+    }
+  });
+
   it("recovers actionable cue errors through IPC wrappers", () => {
     expect(subtitleImportError(new Error("Error invoking remote method: Error: subtitle-import:overlap:12"))).toEqual({ code: "overlap", cue: 12 });
     expect(subtitleImportError(new Error("unrelated"))).toBeNull();
