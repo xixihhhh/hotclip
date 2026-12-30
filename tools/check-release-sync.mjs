@@ -230,6 +230,17 @@ export function runReleaseSyncCheck() {
   }
 
   // 10. Landing pages & docs/llms.txt
+  for (const file of readdirSync(join(repoRoot, "docs"), { recursive: true })) {
+    if (!file.endsWith(".html")) continue;
+    const path = file.replaceAll("\\", "/");
+    const head = readText(`docs/${path}`)?.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? "";
+    const links = head.match(/<link\b[^>]*\brel=["']canonical["'][^>]*>/gi) ?? [];
+    const expected = "https://xixihhhh.github.io/hotclip/" + path.replace(/(^|\/)index\.html$/, "$1");
+    if (links.length !== 1 || links[0].match(/\bhref=["']([^"']+)["']/i)?.[1] !== expected) {
+      fail(`docs/${path}: expected one canonical link to ${expected}`);
+    }
+  }
+
   for (const page of ["docs/index.html", "docs/en.html"]) {
     const html = readText(page);
     if (!html) continue;
