@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { stageCaptionOutput } from "../caption-output";
 import { captionOnlyOptions, captionPauseBreaks, clipTimelineWords, cutLockFor, lockedCaptionPlan, readCaptionCuts, validateCutLock } from "../caption-lock";
 import { parseSubtitleTranscript } from "../../shared/subtitle-import";
+import { buildSrt, srtLinesFromWords } from "../srt";
+import { planReadableCaptions } from "../subtitle";
 import { safeCaptionExport } from "../../shared/export-transcript";
 import { parseCliArgs } from "../../cli";
 import { MCP_TOOLS, validateToolArgs } from "../../mcp/protocol";
@@ -16,6 +18,28 @@ const lock = {
   segments: [{ startSec: 0.625, endSec: 3.125 }, { startSec: 5.01, endSec: 5.05 }, { startSec: 6.613579, endSec: 8.125 }],
 };
 describe("captions-only cut lock", () => {
+  it("displays point edits once at the start, a splice and the final out-point without moving the cut", () => {
+    const cuts = { startSec: 2, endSec: 4, segments: [{ startSec: 2, endSec: 3 }, { startSec: 3, endSec: 4 }] };
+    const words = [
+      { text: "Hi!", startSec: 2, endSec: 2, timingSource: "edited" as const },
+      { text: "A", startSec: 2, endSec: 3, speaker: 0 },
+      { text: "新！", startSec: 3, endSec: 3, timingSource: "edited" as const },
+      { text: "B.", startSec: 3, endSec: 4, speaker: 1 },
+      { text: "完", startSec: 4, endSec: 4, timingSource: "edited" as const },
+    ];
+    const plan = lockedCaptionPlan(cuts, words);
+    expect(plan.segments).toEqual(cuts.segments);
+    expect(clipTimelineWords(cuts, plan.words).words).toEqual(words);
+    const breaks = captionPauseBreaks(plan.words, plan.breaks);
+    const rows = planReadableCaptions(plan.words, 22, breaks, plan.durationSec);
+    expect(rows.map(r => [r.startSec, r.endSec, r.words.map(w => w.text)])).toEqual([
+      [0, 1, ["Hi!", "A"]], [1, 2, ["新！", "B.", "完"]],
+    ]);
+    const lines = srtLinesFromWords(plan.words, breaks, [], { readability: true, endSec: plan.durationSec });
+    expect(parseSubtitleTranscript(buildSrt(lines), "srt", 2).segments.map(s => s.text)).toEqual(["Hi! A", "新！ B.完"]);
+    expect(() => clipTimelineWords(cuts, [{ ...words[4], startSec: 2.1, endSec: 2.1 }])).toThrow(/成片时长/);
+  });
+
   it("never pads, rounds, drops or recomputes a short segment, even with a word exclusion", () => {
     expect(validateCutLock(lock, 10)).toEqual(lock);
     expect(cutLockFor({ startSec: 0, endSec: 10, cutLock: lock }, 10)).toEqual(lock);

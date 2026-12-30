@@ -1562,6 +1562,7 @@ async function exportBatch(
         const shift = (coldOpenSec ?? 0) - headTrimSec;
         let relWords = captionWords!.map((w) => ({
           text: w.text,
+          speaker: w.speaker,
           startSec: w.startSec - captionShift + shift,
           endSec: w.endSec - captionShift + shift,
         }));
@@ -1570,7 +1571,7 @@ async function exportBatch(
           const co = coldOpenPlan;
           const miniRel = (clip.introWords ?? clip.words)
             .filter((w) => w.startSec >= co.startSec - 1e-3 && w.endSec <= co.endSec + 1e-3)
-            .map((w) => ({ text: w.text, startSec: w.startSec - co.startSec, endSec: w.endSec - co.startSec }));
+            .map((w) => ({ text: w.text, speaker: w.speaker, startSec: w.startSec - co.startSec, endSec: w.endSec - co.startSec }));
           relWords.unshift(...miniRel);
         }
         // qa 修复裁过边:被裁掉的头尾词不再出现在画面里,SRT 同步丢弃

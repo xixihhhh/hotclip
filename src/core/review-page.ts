@@ -20,6 +20,7 @@ import { dirname, join, resolve } from "node:path";
 import { runFfmpeg } from "./cut";
 import { withAtomicOutput } from "./atomic-output";
 import { SAFE_ZONE_PLATFORMS } from "../shared/safe-zones";
+import { plainSubtitleText } from "../shared/subtitle-import";
 import { TRANSFORM_WARN_BELOW } from "../shared/transform-score";
 
 export interface ReviewPageCaption {
@@ -112,7 +113,7 @@ export function parseSimpleSrt(raw: string): ReviewPageCaption[] {
     const [a, b] = lines[timeIdx].split("-->");
     const startSec = parseSrtTime(a ?? "");
     const endSec = parseSrtTime((b ?? "").trim().split(/\s+/)[0] ?? "");
-    const text = lines.slice(timeIdx + 1).join(" ").trim();
+    const text = plainSubtitleText(lines.slice(timeIdx + 1).join(" "));
     if (startSec !== null && endSec !== null && endSec > startSec && text) {
       cues.push({ startSec, endSec, text });
     }

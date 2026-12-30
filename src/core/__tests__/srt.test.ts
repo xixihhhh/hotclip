@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { formatSrtTime, srtLinesFromWords, buildSrt, buildTranscriptSrt, SRT_MAX_LINE_UNITS } from "../srt";
 import type { TranscriptWord } from "../../shared/api-types";
+import { parseSubtitleTranscript } from "../../shared/subtitle-import";
+import { parseSimpleSrt } from "../review-page";
 
 const w = (text: string, startSec: number, endSec: number): TranscriptWord => ({ text, startSec, endSec });
 
@@ -53,6 +55,26 @@ describe("srtLinesFromWords", () => {
 });
 
 describe("buildSrt", () => {
+  it("round-trips literal markup, arrows and entities exactly once in import and review", () => {
+    const text = "标题 <title> --> &amp; &#39; {\\an8}";
+    const lines = [{ startSec: 0, endSec: 1, text }];
+    const srt = buildTranscriptSrt(lines);
+    expect(parseSubtitleTranscript(srt, "srt", 1).segments[0].text).toBe(text);
+    expect(parseSimpleSrt(srt)).toEqual(lines);
+    const bilingual = buildSrt([{ ...lines[0], secondary: "First --> <second>" }]);
+    expect(parseSubtitleTranscript(bilingual, "srt", 1).segments[0].text).toBe(text + " First --> <second>");
+  });
+
+  it.each([0.0003, 0.9996])("keeps adjacent cues readable when milliseconds collapse at %f", edge => {
+    const lines = [{ startSec: 0, endSec: edge, text: "one" }, { startSec: edge, endSec: 1, text: "two" }];
+    for (const srt of [buildTranscriptSrt(lines), buildSrt(lines)]) {
+      const { segments } = parseSubtitleTranscript(srt, "srt", 1);
+      expect(segments.map(s => s.text).join(" ")).toBe("one two");
+      expect(segments[0].startSec).toBe(0);
+      expect(segments.at(-1)?.endSec).toBe(1);
+    }
+  });
+
   it("序号/时间行/正文/空行结构,双语两行", () => {
     const srt = buildSrt([
       { startSec: 0, endSec: 1.5, text: "你好世界", secondary: "Hello world" },

@@ -62,7 +62,7 @@ function timestamp(value: string, format: SubtitleFormat): number | null {
 }
 
 /** Strip presentation only, then decode entities once so escaped text stays text. */
-function cueText(payload: string): string {
+export function plainSubtitleText(payload: string): string {
   const entities: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", lrm: "", rlm: "" };
   return payload
     .replace(/<rt\b[^>]*>[\s\S]*?<\/rt>/gi, "")
@@ -102,7 +102,8 @@ function parseTimedJson(source: string, durationSec: number): Transcript {
     return {
       text: text.trim(), startSec, endSec,
       ...(typeof speaker === "number" && Number.isSafeInteger(speaker) && speaker >= 0 ? { speaker } : {}),
-      ...(timingSource === "native" || timingSource === "aligned" || timingSource === "edited" || timingSource === "estimated" ? { timingSource } : {}),
+      ...(timingSource === "native" || timingSource === "aligned" || timingSource === "interpolated" ||
+        timingSource === "edited" || timingSource === "estimated" ? { timingSource } : {}),
     };
   };
   let total = 0;
@@ -169,13 +170,19 @@ export function parseSubtitleTranscript(text: string, format: SubtitleFormat, du
     if (payload.length > MAX_CUE_CHARS) fail("limit", cue);
     // Missing block separators must never turn a following timestamp into speech.
     if (payload.includes("-->")) fail("cue", cue);
-    const clean = cueText(payload);
+    const clean = plainSubtitleText(payload);
     if (!clean) fail("cue", cue);
-    const words = rebuildWords(clean, startSec, Math.min(endSec, durationSec))
+    const clippedEnd = Math.min(endSec, durationSec);
+    let words = rebuildWords(clean, startSec, clippedEnd)
       .map((word) => ({ ...word, timingSource: "estimated" as const }));
+    // A millisecond-rounded media tail can leave fewer representable times
+    // than tokens. Keep one positive cue instead of exporting invalid estimates.
+    if (words.some(word => word.endSec <= word.startSec)) {
+      words = [{ text: clean, startSec, endSec: clippedEnd, timingSource: "estimated" }];
+    }
     totalWords += words.length;
     if (totalWords > MAX_WORDS) fail("limit", cue);
-    segments.push({ id: cue, startSec, endSec: Math.min(endSec, durationSec), text: clean, words });
+    segments.push({ id: cue, startSec, endSec: clippedEnd, text: clean, words });
   }
   if (!segments.length) fail("empty");
   // SRT/VTT have no reliable language declaration. Downstream text-based

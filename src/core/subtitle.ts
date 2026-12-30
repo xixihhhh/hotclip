@@ -78,6 +78,9 @@ export function sliceWords(transcript: Transcript, startSec: number, endSec: num
     if (seg.endSec < startSec || seg.startSec > endSec) continue;
     for (const w of seg.words) {
       const mid = (w.startSec + w.endSec) / 2;
+      // At a shared cut, keep a terminal edit with its cue, never in both clips.
+      if (w.timingSource === "edited" && w.startSec === w.endSec &&
+          ((mid === endSec && seg.endSec > endSec) || (mid === startSec && seg.endSec === startSec))) continue;
       if (mid >= startSec && mid <= endSec) out.push(w);
     }
   }
@@ -194,8 +197,12 @@ export function groupWordsIntoLines(
   let line: TranscriptWord[] = [];
   let units = 0;
   let bi = 0;
+  let hasPointLine = false;
   const flush = (): void => {
-    if (line.length > 0) lines.push(line);
+    if (line.length > 0) {
+      if (line[0].startSec === line[line.length - 1].endSec) hasPointLine = true;
+      lines.push(line);
+    }
     line = [];
     units = 0;
   };
@@ -234,7 +241,25 @@ export function groupWordsIntoLines(
     else if (SOFT_PUNCT_END.test(w.text) && units >= softBreakMin) flush();
   }
   flush();
-  return lines;
+  if (!hasPointLine) return lines;
+  // Punctuation, a speaker change or a splice can leave an inserted word on
+  // a line with no display time. Keep its timestamp and share the touching
+  // line's display interval. Prefer the next line at a splice.
+  const visible: TranscriptWord[][] = [];
+  let pending: TranscriptWord[] = [];
+  for (const [i, group] of lines.entries()) {
+    const at = group[0].startSec;
+    if (group[group.length - 1].endSec === at) {
+      for (const word of group) pending.push(word);
+      if (lines[i + 1]?.[0].startSec === at) continue;
+      const previous = visible.at(-1);
+      if (previous?.at(-1)?.endSec === at) {
+        for (const word of pending) previous.push(word);
+      } else visible.push(pending);
+    } else visible.push(pending.length ? pending.concat(group) : group);
+    pending = [];
+  }
+  return visible;
 }
 
 /**

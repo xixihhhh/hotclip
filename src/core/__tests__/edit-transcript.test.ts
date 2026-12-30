@@ -18,6 +18,12 @@ describe("tokenizeForWords", () => {
     expect(tokenizeForWords("对,就是 GPT-5 啊!")).toEqual(["对,", "就", "是", "GPT-5", "啊!"]);
   });
 
+  it("binds paired and inverted punctuation to the enclosed text, keeping contractions intact", () => {
+    expect(tokenizeForWords("hello“新词”world")).toEqual(["hello", "“新", "词”", "world"]);
+    expect(tokenizeForWords("‘中文’ (don't) ¿listo? ¡sí!")).toEqual(["‘中", "文’", "(don't)", "¿listo?", "¡sí!"]);
+    expect(tokenizeForWords('I’m "still here"')).toEqual(["I’m", '"still', 'here"']);
+  });
+
   it("空串/纯空白返回空;开头标点独立成词后续附着", () => {
     expect(tokenizeForWords("   ")).toEqual([]);
     expect(tokenizeForWords("——转折")).toEqual(["——", "转", "折"]);

@@ -61,6 +61,11 @@ export function cutLockFor(clip: Pick<ExportClipSpec, "startSec" | "endSec" | "p
   }, durationSec);
 }
 
+// An insertion after the last measured word can sit exactly on the out-point.
+function isEditedPoint(word: TranscriptWord) {
+  return word.timingSource === "edited" && word.startSec === word.endSec;
+}
+
 export function lockedCaptionPlan(lock: CutLock, words: TranscriptWord[]) {
   const plan = planFromPieces(lock.segments);
   let offset = 0;
@@ -69,7 +74,7 @@ export function lockedCaptionPlan(lock: CutLock, words: TranscriptWord[]) {
     while (cursor < words.length) {
       const word = words[cursor];
       const mid = (word.startSec + word.endSec) / 2;
-      if (mid >= endSec) break;
+      if (mid > endSec || (mid === endSec && !isEditedPoint(word))) break;
       cursor++;
       if (mid < startSec || word.excluded) continue;
       plan.words.push({
@@ -94,13 +99,15 @@ export function clipTimelineWords(lock: CutLock, timed: TranscriptWord[]) {
   let cursor = 0;
   let index = 0;
   for (const piece of spans) {
-    const end = cursor + piece.endSec - piece.startSec;
+    const end = cursor + (piece.endSec - piece.startSec);
     const target = piece === lock.intro ? introWords : words;
     while (index < timed.length) {
       const word = timed[index];
       const mid = (word.startSec + word.endSec) / 2 + trim;
-      if (mid >= end) break;
-      target.push({ ...word,
+      // Clip times can differ by a few floating-point units after a splice.
+      const atEnd = isEditedPoint(word) && piece === spans.at(-1) && Math.abs(mid - end) < 1e-9;
+      if (mid >= end && !atEnd) break;
+      target.push(atEnd ? { ...word, startSec: piece.endSec, endSec: piece.endSec } : { ...word,
         startSec: piece.startSec + Math.max(0, word.startSec + trim - cursor),
         endSec: Math.min(piece.endSec, piece.startSec + (word.endSec + trim - cursor)),
       });

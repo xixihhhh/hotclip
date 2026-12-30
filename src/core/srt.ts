@@ -70,14 +70,34 @@ export function srtLinesFromWords(
   return out;
 }
 
+/** Escape plain text before a reader interprets tags, entities, ASS overrides or cue arrows. */
+function srtText(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\{(?=\\)/g, "&#123;");
+}
+
 /** 组装完整 SRT 文档。 */
 export function buildSrt(lines: SrtLine[]): string {
-  return lines
-    .map((l, i) => {
-      const body = l.secondary ? `${l.text}\n${l.secondary}` : l.text;
-      return `${i + 1}\n${formatSrtTime(l.startSec)} --> ${formatSrtTime(l.endSec)}\n${body}\n`;
-    })
-    .join("\n");
+  const cues: { startMs: number; endMs: number; sourceEnd: number; body: string }[] = [];
+  for (const line of lines) {
+    let startMs = Math.max(0, Math.round(line.startSec * 1000));
+    let endMs = Math.round(line.endSec * 1000);
+    if (line.endSec > line.startSec && endMs === startMs) {
+      // A sub-millisecond interval needs the tick containing its actual start.
+      startMs = Math.max(0, Math.floor(line.startSec * 1000));
+      endMs = startMs + 1;
+    }
+    const body = line.secondary ? `${line.text}\n${line.secondary}` : line.text;
+    const prev = cues.at(-1);
+    // Combine only collisions introduced by quantization, never real overlaps.
+    if (prev && prev.sourceEnd <= line.startSec && prev.endMs > startMs) {
+      prev.endMs = Math.max(prev.endMs, endMs);
+      prev.sourceEnd = line.endSec;
+      prev.body += " " + body;
+    } else cues.push({ startMs, endMs, sourceEnd: line.endSec, body });
+  }
+  return cues.map(({ startMs, endMs, body }, i) =>
+    `${i + 1}\n${formatSrtTime(startMs / 1000)} --> ${formatSrtTime(endMs / 1000)}\n${srtText(body)}\n`
+  ).join("\n");
 }
 
 /** Export the editable transcript on the original media timeline, one cue per sentence. */
@@ -86,9 +106,7 @@ export function buildTranscriptSrt(segments: readonly SrtLine[]): string {
   for (const segment of segments) {
     const text = segment.text.trim().replace(/\r\n?/g, "\n").replace(/\n(?:[^\S\n]*\n)+/g, "\n");
     if (!text) continue;
-    const startMs = Math.max(0, Math.round(segment.startSec * 1000));
-    const endMs = Math.max(startMs + 1, Math.round(segment.endSec * 1000));
-    lines.push({ startSec: startMs / 1000, endSec: endMs / 1000, text });
+    lines.push({ startSec: segment.startSec, endSec: segment.endSec, text });
   }
   return buildSrt(lines);
 }

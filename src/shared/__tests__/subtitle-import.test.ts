@@ -108,13 +108,61 @@ describe("subtitle transcript interchange", () => {
     expect(parse(track)).toEqual(track);
   });
 
+  it.each(["“新词”", "「新词」", "(new)", "¿listo?", "¡bien!", "‘双语’", "（新词）", "«café»", '"new word"', "'word'", "【「好」】"])(
+    "attaches opening punctuation to %s without changing either speaker's measured word", insertion => {
+      const parse = (value: unknown) => parseSubtitleTranscript(JSON.stringify(value), "json", 1);
+      const left = { text: "hello", startSec: 0, endSec: 0.5, speaker: 1, timingSource: "native" };
+      const right = { ...left, text: "world", startSec: 0.5, endSec: 1, speaker: 2 };
+      const text = "hello " + insertion + " world";
+      const track = parse({ segments: [{ text, startSec: 0, endSec: 1, words: [left, right] }] });
+      const words = track.segments[0].words;
+      expect(words[0]).toEqual(left);
+      expect(words.at(-1)).toEqual(right);
+      const added = words.slice(1, -1);
+      expect(added.map(w => w.text).join("")).toBe(insertion.replace(/\s/g, ""));
+      for (const word of added) {
+        expect(word).toEqual({ text: expect.any(String), startSec: 0.5, endSec: 0.5, timingSource: "edited" });
+      }
+      expect(JSON.stringify(parse(track))).toBe(JSON.stringify(track));
+    });
+
+  it("keeps interpolated anchors and emits byte-stable speaker metadata after a multi-word replacement", () => {
+    const parse = (value: unknown) => parseSubtitleTranscript(JSON.stringify(value), "json", 2);
+    const anchor = { text: "试", startSec: 0, endSec: 1, speaker: 0, timingSource: "interpolated" };
+    const replaced = { text: "old", startSec: 1, endSec: 2, speaker: 1, timingSource: "native" };
+    const track = parse({ segments: [{ text: "试 new words", startSec: 0, endSec: 2, words: [anchor, replaced] }] });
+    expect(track.segments[0].words[0]).toEqual(anchor);
+    expect(track.segments[0].words.map(w => w.speaker)).toEqual([0, 1, 1]);
+    expect(JSON.stringify(parse(track))).toBe(JSON.stringify(track));
+  });
+
+  it("does not push a replacement past an almost touching anchor through accumulated rounding", () => {
+    const parse = (value: unknown) => parseSubtitleTranscript(JSON.stringify(value), "json", 2);
+    const left = { text: "a", startSec: 0, endSec: 1 };
+    const right = { text: "b", startSec: 1 + Number.EPSILON * 7, endSec: 2 };
+    const text = "a " + "word ".repeat(12) + "b";
+    const track = parse({ segments: [{ text, startSec: 0, endSec: 2, words: [left, right] }] });
+    const words = track.segments[0].words;
+    expect(words).toHaveLength(14);
+    expect(words[0]).toEqual(left);
+    expect(words.at(-1)).toEqual(right);
+    expect(parse(track)).toEqual(track);
+  });
+
+  it("keeps a positive estimated span when a rounded last cue has less than a word of precision", () => {
+    const duration = 1 + Number.EPSILON;
+    const track = parseSubtitleTranscript(srt("a b c", "00:00:01,000", "00:00:01,001"), "srt", duration);
+    expect(track.segments[0].words).toEqual([{ text: "a b c", startSec: 1, endSec: duration, timingSource: "estimated" }]);
+    expect(parseSubtitleTranscript(JSON.stringify(track), "json", duration).segments).toEqual(track.segments);
+  });
+
   it("still requires positive cue and measured word durations in timed JSON", () => {
     const parse = (value: unknown) => parseSubtitleTranscript(JSON.stringify(value), "json", 2);
     const point = { text: "word", startSec: 0.5, endSec: 0.5, timingSource: "edited" };
     const nested = (word: unknown) => ({ segments: [{ text: "word", startSec: 0, endSec: 1, words: [word] }] });
     for (const bad of [[point], { words: [point] }, { segments: [point] },
       { words: [{ text: "word", startSec: 0, endSec: 1, words: [point] }] },
-      nested({ ...point, timingSource: "native" }),
+      ...["native", "interpolated", "aligned", "estimated", "unknown"].map(timingSource => nested({ ...point, timingSource })),
       nested({ ...point, timingSource: undefined }), nested({ ...point, endSec: 0.4 }),
       nested({ ...point, startSec: 1.5, endSec: 1.5 })]) {
       expect(() => parse(bad)).toThrow("subtitle-import:cue:1");

@@ -10,6 +10,7 @@ import { probeMedia } from "../probe";
 import { recipeLibrary } from "../recipe-library";
 import { reviewMediaDigest, verifyReviewFeedback } from "../review-page";
 import { executeTool } from "../../mcp/server";
+import { parseSubtitleTranscript } from "../../shared/subtitle-import";
 
 const exec = promisify(execFile);
 let dir: string;
@@ -81,6 +82,30 @@ describe("real offline recipe exports", () => {
 });
 
 describe("locked captions over real media", () => {
+  it("exports edits at a shared cut only with their own cue in --captions-only", async () => {
+    const ranges = [{ startSec: 0.5, endSec: 1.5 }, { startSec: 1.5, endSec: 2.5 }];
+    const selection = join(dir, "adjacent-cuts.json");
+    const edited = join(dir, "point-edits.json");
+    await writeFile(selection, JSON.stringify(ranges));
+    await writeFile(edited, JSON.stringify({ segments: [
+      { ...ranges[0], text: "Hello “新词” again there!", words: [
+        { startSec: 0.5, endSec: 1, text: "Hello", speaker: 0 },
+        { startSec: 1, endSec: 1.5, text: "again", speaker: 1 },
+      ] },
+      { ...ranges[1], text: "新！ Next done.", words: [{ ...ranges[1], text: "Next", speaker: 1 }] },
+    ] }));
+    const result = await clip(video, "--captions-only", "--clips", selection, "--subtitles", edited,
+      "--no-vertical", "--out", join(dir, "adjacent"));
+    expect(result.clips).toHaveLength(2);
+    for (const [i, row] of result.clips.entries()) {
+      expect(row.cutLock).toMatchObject({ segments: [ranges[i]], frameCount: 12 });
+      const srt = await readFile(row.path.replace(/\.mp4$/, ".srt"), "utf8");
+      const parsed = parseSubtitleTranscript(srt, "srt", 1);
+      expect(parsed.segments.map(s => s.text.replace(/\s/g, ""))).toEqual(
+        i === 0 ? ["Hello", "“新词”againthere!"] : ["新！Nextdone."]);
+    }
+  }, 120_000);
+
   it("keeps normalized audio on the sample clock through a splice and the AAC tail", async () => {
     const selection = join(dir, "spliced-audio.json");
     await writeFile(selection, JSON.stringify([{ startSec: 0.5, endSec: 5.5, pieces: [

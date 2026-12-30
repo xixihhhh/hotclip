@@ -14,33 +14,44 @@ export interface ExcludedRange {
 
 const CJK_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 const WORD_CHAR_RE = /[\p{L}\p{M}\p{N}'’-]/u;
+const OPEN_PUNCT_RE = /[\p{Ps}\p{Pi}¿¡]/u;
 
-/** 把编辑后的句子切成卡拉OK词单元:CJK 单字、latin 词、标点附着前词。 */
+/** CJK 按字、拉丁文按词。左引号和开括号随下一个词，句末标点随前词。 */
 export function tokenizeForWords(text: string): string[] {
   const tokens: string[] = [];
+  let prefix = "";
   let latin = "";
+  const emit = (token: string): void => {
+    tokens.push(prefix + token);
+    prefix = "";
+  };
   const flushLatin = (): void => {
     if (latin) {
-      tokens.push(latin);
+      emit(latin);
       latin = "";
     }
   };
-  for (const ch of Array.from(text)) {
-    if (!CJK_RE.test(ch) && WORD_CHAR_RE.test(ch)) {
+  const chars = Array.from(text);
+  for (const [i, ch] of chars.entries()) {
+    // A straight quote at a word boundary opens a quotation. An apostrophe
+    // inside a word (it's, I’m) stays part of that word.
+    const opensQuote = /["'＂＇]/.test(ch) && !latin && (i === 0 || /\s/.test(chars[i - 1]) || !!prefix);
+    if (OPEN_PUNCT_RE.test(ch) || opensQuote) {
+      flushLatin();
+      prefix += ch;
+      continue;
+    }
+    if (!CJK_RE.test(ch) && WORD_CHAR_RE.test(ch) && (latin || !/['’]/.test(ch))) {
       latin += ch;
       continue;
     }
     flushLatin();
     if (/\s/.test(ch)) continue;
-    if (CJK_RE.test(ch)) {
-      tokens.push(ch);
-    } else if (tokens.length > 0) {
-      tokens[tokens.length - 1] += ch; // 标点附着前词(与 ASR 词形一致)
-    } else {
-      tokens.push(ch);
-    }
+    if (prefix || CJK_RE.test(ch) || !tokens.length) emit(ch);
+    else tokens[tokens.length - 1] += ch;
   }
   flushLatin();
+  if (prefix) tokens.push(prefix);
   return tokens;
 }
 
@@ -65,8 +76,11 @@ function distributeTokens(tokens: string[], startSec: number, endSec: number): T
   const total = weights.reduce((a, b) => a + b, 0);
   const out: TranscriptWord[] = [];
   let t = startSec;
+  let cumulative = 0;
   for (let i = 0; i < tokens.length; i++) {
-    const end = i === tokens.length - 1 ? endSec : t + (dur * weights[i]) / total;
+    // Measure from the same origin so a tiny gap never accumulates negative time.
+    cumulative += weights[i];
+    const end = i === tokens.length - 1 ? endSec : Math.min(endSec, startSec + dur * (cumulative / total));
     out.push({ text: tokens[i], startSec: t, endSec: end, timingSource: "edited" });
     t = end;
   }
@@ -102,10 +116,10 @@ export function alignEdit(words: TranscriptWord[], text: string, start: number, 
     const source = words.slice(from, to);
     const excluded = source.length > 0 && source.every((w) => w.excluded);
     const speaker = source.every((w) => w.speaker === source[0].speaker) ? source[0]?.speaker : undefined;
-    for (const word of next) {
-      if (excluded) word.excluded = true;
-      if (speaker !== undefined) word.speaker = speaker;
-      result.push(word);
+    for (const { text, startSec, endSec } of next) {
+      // Keep the same key order as imported anchors for byte-stable CLI JSON.
+      result.push({ text, startSec, endSec, ...(speaker !== undefined ? { speaker } : {}),
+        timingSource: "edited", ...(excluded ? { excluded: true } : {}) });
     }
   }
 
