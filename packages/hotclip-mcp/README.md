@@ -1,9 +1,9 @@
 # hotclip-mcp
 
-Zero-clone local AI video clipping MCP server for [HotClip](https://github.com/xixihhhh/hotclip) (`v0.42.0`).
+Zero-clone local AI video clipping MCP server for [HotClip](https://github.com/xixihhhh/hotclip) (`v0.42.1`).
 Turn long videos, livestream replays, and podcasts into 9:16 shorts, editable Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, offline phone-frame `review.html` pages, or cross-repo `shot-manifest.json` handoffs. Local files and SRT with manual or recipe-based selections can stay offline. Optional cloud ASR sends audio, vision sends JPEG contact sheets and text models receive transcripts and compact metadata.
 
-> 本地 AI 长视频切片 MCP Server（零克隆即用，通过 GitHub Release 压缩包直接运行 `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz`），提供 14 个可组合工具：公网链接/播客下载、端侧转写、字幕与视觉证据检索、AI 爆点检测、一键出片、多段拼接、剪映草稿导出、FCPXML v1.10 专业后期导出、离线手机框 `review.html` 审片页、跨仓 `shot-manifest.json` 交接、反搬运变形度评分、平台表现反馈闭环。
+> 本地 AI 长视频切片 MCP Server（零克隆即用，通过 GitHub Release 压缩包直接运行 `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz`），提供 14 个可组合工具：公网链接/播客下载、端侧转写、字幕与视觉证据检索、AI 爆点检测、一键出片、多段拼接、剪映草稿导出、FCPXML v1.10 专业后期导出、离线手机框 `review.html` 审片页、跨仓 `shot-manifest.json` 交接、反搬运变形度评分、平台表现反馈闭环。
 
 ## Quick Start (1-Line Install)
 
@@ -11,18 +11,18 @@ Turn long videos, livestream replays, and podcasts into 9:16 shorts, editable Ji
 
 ### Claude Code
 ```bash
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz
 ```
 
 ### OpenAI Codex CLI
 ```bash
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz
 ```
 
 ### Cursor (`~/.cursor/mcp.json`) / Claude Desktop (`claude_desktop_config.json`)
 Print a ready-to-paste config snippet:
 ```bash
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz --print-config
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz --print-config
 ```
 
 Or paste directly:
@@ -31,7 +31,7 @@ Or paste directly:
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz"],
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz"],
       "env": {
         "HOTCLIP_LLM_BASE_URL": "http://localhost:11434/v1",
         "HOTCLIP_LLM_MODEL": "qwen3:8b"
@@ -46,8 +46,8 @@ HotClip ships `.agents/plugins/marketplace.json`, `.claude-plugin/marketplace.js
 
 ## Environment Check
 ```bash
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz --doctor
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz --version
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz --doctor
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz --version
 ```
 
 When npm scripts are disabled, a bundled media tool can be missing or have no execute permission. Keep scripts disabled and provide FFmpeg with the subtitles filter and ffprobe on PATH. `--doctor` reports the source of each tool.
@@ -71,13 +71,13 @@ When npm scripts are disabled, a bundled media tool can be missing or have no ex
 | `inspect_recipe` | Show retained, removed and replaced field names for a local `recipePath` or built-in recipe ID. | No |
 | `sanitize_recipe` | Return only the allowlisted recipe and optionally save it to a new `outputPath`. | No |
 
-The package also installs a `hotclip` CLI. Run `hotclip doctor --windows --json` for a real one-second export test. Try the [bundled 60-second synthetic interview](https://github.com/xixihhhh/hotclip/blob/v0.42.0/docs/offline-demo.md) with `hotclip demo-export --out first`. Correct its spelling with `hotclip demo-export --captions-only --clips first/clips.json --out revised`. Use `--brand-style` or [a shared title in a recipe](https://github.com/xixihhhh/hotclip/blob/v0.42.0/docs/brand-style/README.md). Use your own footage for production.
+The package also installs a `hotclip` CLI. Run `hotclip doctor --windows --json` for a real one-second export test. Try the [bundled 60-second synthetic interview](https://github.com/xixihhhh/hotclip/blob/v0.42.1/docs/offline-demo.md) with `hotclip demo-export --out first`. Correct its spelling with `hotclip demo-export --captions-only --clips first/clips.json --out revised`. Use `--brand-style` or [a shared title in a recipe](https://github.com/xixihhhh/hotclip/blob/v0.42.1/docs/brand-style/README.md). Use your own footage for production.
 
-Use `hotclip list-recipes` to see embedded layouts. For caption corrections pass `captionsOnly: true` to `clip_video` with the original `videoPath`, previous `clipsPath` and corrected `subtitlePath` (source SRT, VTT or timed JSON). For a single clip’s own sidecar, use `subtitleTime: "clip"`. Share the new `reviewDirectory` for fresh approval. [Examples](https://github.com/xixihhhh/hotclip/tree/v0.42.0/docs/recipes)
+Use `hotclip list-recipes` to see embedded layouts. For caption corrections pass `captionsOnly: true` to `clip_video` with the original `videoPath`, previous `clipsPath` and corrected `subtitlePath` (source SRT, VTT or timed JSON). For a single clip’s own sidecar, use `subtitleTime: "clip"`. Share the new `reviewDirectory` for fresh approval. [Examples](https://github.com/xixihhhh/hotclip/tree/v0.42.1/docs/recipes)
 
 ## LLM Environment Variables
 
-`detect_highlights` and AI selection in `clip_video` use an OpenAI-compatible endpoint. The [two-source demo](https://github.com/xixihhhh/hotclip/tree/v0.42.0/docs/recipes) and [review handoff](https://github.com/xixihhhh/hotclip/blob/v0.42.0/docs/review.md) work without a model.
+`detect_highlights` and AI selection in `clip_video` use an OpenAI-compatible endpoint. The [two-source demo](https://github.com/xixihhhh/hotclip/tree/v0.42.1/docs/recipes) and [review handoff](https://github.com/xixihhhh/hotclip/blob/v0.42.1/docs/review.md) work without a model.
 
 ```bash
 export HOTCLIP_LLM_BASE_URL=http://localhost:11434/v1   # local Ollama (no API key required)

@@ -63,7 +63,11 @@ Local-first · no watermark · no credits · no length caps · no account
 
 > **[Hub](https://xixihhhh.github.io/)** · **HotClip (Clipping)** · **[Dramake (Short-Drama Director)](https://github.com/xixihhhh/ai-short-drama-skill)** · **[ClipForge (Commerce Video Factory)](https://github.com/xixihhhh/clipforge)** — interoperable via canonical `shot-manifest.json` v1.0 (`tracks[].kind`).
 
-## ✨ What's New in v0.42.0
+## ✨ What's New in v0.42.1
+
+**[Reimport a corrected transcript](docs/releases/v0.42.1.md).** When two words meet at 0.5 seconds, an insertion such as “新词” stays at 0.5 seconds. The original words keep their times and speaker IDs. Use timed JSON to keep word metadata or SRT for sentence-level edits. `--captions-only` keeps the corrected text at cut boundaries.
+
+### v0.42.0
 
 **[Export a real video without an API key](docs/offline-demo.md).** The desktop and CLI include a 60-second synthetic interview with two voices, pauses, source timecode and a deliberate subtitle typo. Run `hotclip demo-export --out first`, then `hotclip demo-export --captions-only --clips first/clips.json --out revised`. Each run produces a captioned 1080×1920 MP4 with audio and its own review folder. Use `--full` to export the entire minute. Bring your own footage for production.
 
@@ -71,7 +75,7 @@ Local-first · no watermark · no credits · no length caps · no account
 
 [Try the 15-second review challenge in your browser](https://xixihhhh.github.io/hotclip/review-challenge.html?lang=en). Compare two real MP4 exports, submit the old approval to the corrected cut, and save the page to check again offline.
 
-Choose a [weekly recap, two-speaker podcast, gaming facecam or course layout](docs/recipes/README.md) in the app, CLI or MCP. Check private fields with `hotclip inspect-recipe` and share only the output of `hotclip sanitize-recipe`. Correct an SRT or timed JSON transcript with `clip --captions-only` to keep the exact cuts, pauses and frame count. A new review folder requires fresh approval. [Review guide](docs/review.md) · [Release notes](docs/releases/v0.42.0.md)
+Choose a [weekly recap, two-speaker podcast, gaming facecam or course layout](docs/recipes/README.md) in the app, CLI or MCP. Check private fields with `hotclip inspect-recipe` and share only the output of `hotclip sanitize-recipe`. Correct an SRT or timed JSON transcript with `clip --captions-only` to keep the exact cuts, pauses and frame count. A new review folder requires fresh approval. [Review guide](docs/review.md) · [Release notes](docs/releases/v0.42.1.md)
 
 ### v0.39.0
 
@@ -166,13 +170,13 @@ Use HotClip's **14-tool local MCP server** directly from Claude Code, Claude Des
 
 ```bash
 # Claude Code — one-line registration (GitHub Release tarball)
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz
 
 # OpenAI Codex CLI
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz
 
 # Or run directly via stdio
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz
 ```
 
 Or add to your MCP client JSON config (`claude_desktop_config.json`, `.mcp.json`, etc.):
@@ -182,7 +186,7 @@ Or add to your MCP client JSON config (`claude_desktop_config.json`, `.mcp.json`
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz"],
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz"],
       "env": {
         "HOTCLIP_LLM_BASE_URL": "http://localhost:11434/v1",
         "HOTCLIP_LLM_MODEL": "qwen3:8b"
@@ -266,7 +270,7 @@ HotClip is part of an open-source, local-first **AI Video Suite** wired together
 - **Podcasters**: Pull directly from **Podcast RSS** or local multi-speaker recordings — **Multi-Cam Podcast Auto-Switching** tracks `S1`/`S2` active speakers into 9:16 or 2-up split-screen, and audio-only episodes render as branded **audiograms**.
 - **Commerce & multi-account teams (authorized clipping)**: Conversion-logic product mode, **120+ banned-word lint**, **Transform Score**, multi-version variants, and per-platform publish packs ready to upload.
 - **Educators, marketers & talking-head creators**: Silence & filler-word removal, inline transcript fixes with a persistent hotword glossary, full SRT export, and **AI Style Cloner** recipes for consistent series branding.
-- **AI coding agents & automation pipelines**: Drop in `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz` and let Claude Code, Codex, or your automation workflow ingest, detect, clone styles, render, export FCPXML / `review.html`, and audit clips locally.
+- **AI coding agents & automation pipelines**: Drop in `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz` and let Claude Code, Codex, or your automation workflow ingest, detect, clone styles, render, export FCPXML / `review.html`, and audit clips locally.
 
 ## Features
 
@@ -373,13 +377,14 @@ pnpm cli doctor --download                                                   # s
 pnpm quality:eval                                                            # local golden-set CER/WER & recall@K
 ```
 
-- **Zero-clone MCP**: `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz` (plus `.agents/plugins`, `.claude-plugin`, and `.clawhub`).
+- **Zero-clone MCP**: `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz` (plus `.agents/plugins`, `.claude-plugin`, and `.clawhub`).
 - **Local vision-model benchmark**: `HOTCLIP_VISION_MODELS=qwen3-vl:4b,qwen3.5:4b pnpm quality:eval:vision` compares local Ollama vision models on identical contact sheets.
 - **Choose your AI tools**. Local Ollama works offline once models are installed. Optional cloud services receive data as described in the [privacy policy](PRIVACY.md).
 </details>
 
 ## Recent Releases
 
+- **[v0.42.1](docs/releases/v0.42.1.md)** (2026-12-30) Reimport edited JSON, preserve speaker boundaries and retain inserted text in SRT exports.
 - **[v0.42.0](docs/releases/v0.42.0.md)** (2026-12-28) Exportable synthetic interview, portable brand titles and a one-second encoding check.
 - **[v0.41.2](docs/releases/v0.41.2.md)** (2026-12-28) Offline review challenge, import from the desktop demo and corrected audio timing on stitched cuts.
 - **[v0.41.1](docs/releases/v0.41.1.md)** (2026-12-27) The CLI and MCP now find system FFmpeg and ffprobe when install scripts are disabled.

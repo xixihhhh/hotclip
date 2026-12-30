@@ -1,10 +1,10 @@
 ---
 name: hotclip
-version: 0.42.0
+version: 0.42.1
 description: Turn long videos, livestream replays, and podcasts into 9:16 shorts, editable Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, offline phone-frame review.html pages, or cross-repo shot-manifest.json handoffs via 14 composable MCP tools from the GitHub Release tarball or the CLI. Covers URL/podcast ingest, on-device ASR, transcript & OCR evidence search, AI style cloner, multi-cam podcast auto-switch, highlight detection, anti-repost deformation scoring, render-QA self-repair, FCPXML v1.10 export, offline review pages, and performance feedback loops. Use when the user asks to clip / cut / 切片 / 剪 a long video, podcast, or stream replay into short clips, find highlights / 爆点, stitch segments, export Jianying/CapCut drafts or FCPXML, generate an offline review page, or hand off cuts to clipforge/dramake. Cloud services are optional and have separate data boundaries.
 ---
 
-# HotClip v0.42.0 — Local AI Clipping Pipeline & 14-Tool MCP Server
+# HotClip v0.42.1 — Local AI Clipping Pipeline & 14-Tool MCP Server
 
 HotClip (AGPL-3.0) turns multi-hour livestream replays, podcasts, and long-form videos into publish-ready vertical shorts, editable Jianying/CapCut drafts, FCPXML v1.10 timelines, offline phone-frame `review.html` pages, or unified `shot-manifest.json` handoffs. Local media, an existing SRT and manual selections can be processed offline.
 
@@ -16,19 +16,19 @@ Register the standalone MCP server using the versioned GitHub Release tarball. N
 
 ```bash
 # Claude Code
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz
 
 # OpenAI Codex CLI
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz
 
 # Print ready-to-paste JSON for Cursor / Claude Desktop, or run diagnostics
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz --print-config
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.0/hotclip-mcp-0.42.0.tgz --doctor
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz --print-config
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz --doctor
 ```
 
 ### Offline first run
 
-Use the companion CLI from the same package to verify a workstation. Run `hotclip doctor --out exports --json` and add `--windows` for Windows guidance. The [included 60-second synthetic interview](https://github.com/xixihhhh/hotclip/blob/v0.42.0/docs/offline-demo.md) needs no model or key. Run `hotclip demo-export --out first`, then `hotclip demo-export --captions-only --clips first/clips.json --out revised`. Keep the working directories private and share only the new review folder. For production use the creator's authorized source. The [shared title contract](https://github.com/xixihhhh/hotclip/tree/v0.42.0/docs/brand-style) accepts a preset ID or v1 object in `brand.titleDesign` inside a recipe.
+Use the companion CLI from the same package to verify a workstation. Run `hotclip doctor --out exports --json` and add `--windows` for Windows guidance. The [included 60-second synthetic interview](https://github.com/xixihhhh/hotclip/blob/v0.42.1/docs/offline-demo.md) needs no model or key. Run `hotclip demo-export --out first`, then `hotclip demo-export --captions-only --clips first/clips.json --out revised`. Keep the working directories private and share only the new review folder. For production use the creator's authorized source. The [shared title contract](https://github.com/xixihhhh/hotclip/tree/v0.42.1/docs/brand-style) accepts a preset ID or v1 object in `brand.titleDesign` inside a recipe.
 
 ### LLM configuration for automatic highlight selection
 
