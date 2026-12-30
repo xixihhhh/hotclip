@@ -20,6 +20,18 @@ const calls = [
   { id: 4, method: "tools/call", params: { name: "export_shot_manifest", arguments: { manifest } } },
   { id: 5, method: "tools/call", params: { name: "inspect_recipe", arguments: { recipePath: "course-chapter-reel" } } },
   { id: 6, method: "tools/call", params: { name: "sanitize_recipe", arguments: { recipePath: "gaming-facecam-pip" } } },
+  {
+    id: 7,
+    method: "tools/call",
+    params: {
+      name: "format_bilingual_subtitles",
+      arguments: {
+        primaryCues: [{ startSec: 0, endSec: 3, text: "欢迎体验「HotClip v0.43.0」双语字幕引擎，中英混排更自然！" }],
+        secondaryCues: [{ startSec: 0, endSec: 3, text: "Welcome to HotClip v0.43.0 bilingual optical layout engine." }],
+        format: "ass",
+      },
+    },
+  },
 ];
 const entry = process.argv[2] || local("packages/hotclip-mcp/bin/hotclip-mcp.mjs");
 const cli = join(dirname(entry), "..", "dist", "cli.cjs");
@@ -32,12 +44,19 @@ const stdout = execFileSync(process.execPath, [entry], {
 });
 const messages = stdout.trim().split("\n").map((line) => JSON.parse(line));
 const result = (id) => messages.find((message) => message.id === id).result;
-assert.equal(messages.length, 6);
+assert.equal(messages.length, 7);
 assert.equal(result(1).serverInfo.version, version);
-assert.equal(result(2).tools.length, 14);
+assert.equal(result(2).tools.length, 16);
 assert.equal(JSON.parse(result(5).content[0].text).safeToShare, true);
 assert.equal(JSON.parse(result(6).content[0].text).settings.gameCameraEnabled, true);
 assert.ok(result(2).tools.find((tool) => tool.name === "clip_video").inputSchema.properties.recipe);
+assert.ok(result(2).tools.find((tool) => tool.name === "format_bilingual_subtitles"));
+assert.ok(result(2).tools.find((tool) => tool.name === "master_audio_track"));
+const bilingual = JSON.parse(result(7).content[0].text);
+assert.equal(bilingual.report.cueCount, 1);
+assert.equal(bilingual.report.alignedCount, 1);
+assert.match(bilingual.outputs.ass, /Style: Primary,/);
+assert.match(bilingual.outputs.ass, /Style: Secondary,/);
 const preview = JSON.parse(result(3).content[0].text);
 assert.equal(preview.settings.maxClips, 1);
 assert.equal(preview.settings.vertical, false);
@@ -50,4 +69,4 @@ assert.equal(handoff.manifest.shots[0].source_in_s, source.source_in_s);
 assert.equal(handoff.manifest.shots[0].subtitles[0].dialogue_id, "same");
 assert.equal(handoff.manifest.fps, manifest.fps);
 assert.deepEqual(handoff.manifest.extensions, manifest.extensions);
-console.log("HotClip MCP", version, "OK: 14 tools, recipe inspection and sanitization, overrides, visual track isolation and NTSC readback.");
+console.log("HotClip MCP", version, "OK: 16 tools, bilingual optical layout, audio mastering, recipe inspection/sanitization, overrides, visual track isolation and NTSC readback.");

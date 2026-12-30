@@ -51,7 +51,7 @@ describe("normalizePieces", () => {
     expect(out).toHaveLength(MAX_PIECES);
     // 最短的 (0,3) 被淘汰;剩下的仍按时间序
     expect(out[0]).toEqual(p(100, 120));
-    expect(out.map((x) => x.startSec)).toEqual([...out.map((x) => x.startSec)].sort((a, b) => a - b));
+    expect(out.map((x) => x.startSec)).toEqual(out.map((x) => x.startSec).sort((a, b) => a - b));
   });
 
   it("空输入返回空", () => {

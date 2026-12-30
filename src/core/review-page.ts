@@ -324,8 +324,12 @@ function renderReviewPage(payload: ReturnType<typeof reviewPayload>): string {
     padding: 20px;
     align-items: start;
   }
+  main.layout > * { min-width: 0; }
   @media (max-width: 1060px) {
     main.layout { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 520px) {
+    main.layout { padding: 12px; gap: 12px; }
   }
   .card {
     background: var(--panel);
@@ -518,6 +522,7 @@ function renderReviewPage(payload: ReturnType<typeof reviewPayload>): string {
   }
   .verdict-row {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 10px;
   }
@@ -542,11 +547,13 @@ function renderReviewPage(payload: ReturnType<typeof reviewPayload>): string {
   }
   .note-composer {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 8px;
   }
   .note-composer input {
     flex: 1;
+    min-width: 0;
     background: var(--panel-2);
     border: 1px solid var(--line);
     color: var(--fg);
@@ -608,6 +615,7 @@ function renderReviewPage(payload: ReturnType<typeof reviewPayload>): string {
   }
   .prompt-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px;

@@ -14,10 +14,21 @@ import { localSpeechUrl } from "../core/transcribe/qwen-local";
  * 模型与转写缓存和桌面 App 共享——下载一次三边都能用。
  */
 import { join, basename, dirname, extname, resolve } from "path";
-import { readFile, writeFile } from "fs/promises";
+import { mkdir, readFile, writeFile } from "fs/promises";
 import { exportDemo } from "../core/demo-export";
 import { loadBrandStyle } from "../core/brand-file";
 import { transcribeCached, detectForPipeline, autoClip, analyzeReferenceVideo, renderRecipeSelection } from "../core/pipeline";
+import { masterAudioTrack } from "../core/audio-mastering";
+import { isLoudnessPresetId, LOUDNESS_PRESET_IDS, type LoudnessPresetId } from "../shared/audio-mastering";
+import {
+  buildBilingualSubtitles,
+  exportBilingualAss,
+  exportBilingualSrt,
+  exportBilingualVtt,
+  parseSubtitleCues,
+  type BilingualExportFormat,
+  type SubtitleTrackFormat,
+} from "../shared/bilingual-subtitles";
 import { formatRecipeInspection } from "../core/recipe-inspection";
 import { recipeLibrary } from "../core/recipe-library";
 import { checkRecipeFile, resolveClipRecipe, type RecipeOptions } from "../core/episode-recipe-file";
@@ -83,6 +94,14 @@ const USAGE = `HotClip CLI —— 本地剪辑、字幕与审片
       --caption-style: 字幕样式或 12 套 HTML 动效模板(如 hormozi-kinetic / news-lower-third / podcast-split-seam / minimal-glass)
       --auto-enhance: 本地测量保留画面,仅在明显偏暗/灰/过饱和时克制校正(默认关闭)
       --denoise: 基础固定滤镜降噪;--smart-denoise: 48kHz 本地模型增强人声,失败回退基础档
+      --loudness-preset <youtube|bilibili|podcast|broadcast>  EBU R128 响度目标预设
+      --two-pass-loudness              启用真两遍 EBU R128 响度母带
+
+  pnpm cli bilingual <主字幕.srt|.vtt|.json> [--secondary <译文.srt|.vtt|.json>] [--format ass|srt|vtt|all] [--vertical|--no-vertical] [--out 文件或目录] [--json]
+      双语字幕光学中英混排断行（禁首标点/禁尾左引号/避孤字/双行平衡）、CPS 过快热力校对与双样式 ASS/SRT/VTT 导出（零外部 API）
+
+  pnpm cli master <音视频路径> [--preset youtube|bilibili|podcast|broadcast] [--bgm <背景音乐>] [--bgm-gain -16] [--duck-db 12] [--attack 40] [--release 350] [--out 输出路径] [--json]
+      广播级真两遍 EBU R128 响度母带 + 人声包络 BGM 自动避让（sidechaincompress），输出前后实测 LUFS/True Peak 质检报告
 
   pnpm cli fcpxml <视频路径> --clips <clips.json> [--out timeline.fcpxml] [--no-vertical] [--fps N] [--json]
       导出 FCPXML v1.10，供 Final Cut Pro 和 DaVinci Resolve 原生导入。Premiere Pro 需用 CutBridge 转为 FCP7 XML (xmeml) 或通过兼容的 OTIO 导入器接收转换结果。
@@ -149,6 +168,30 @@ export interface CliArgs extends DetectionOptions, RecipeOptions {
   json: boolean;
   /** doctor 专用:把缺失的默认管线模型现在预下载好。 */
   download: boolean;
+  /** bilingual 专用参数。 */
+  secondaryPath?: string;
+  bilingualFormat?: BilingualExportFormat | "all";
+  maxPrimaryUnits?: number;
+  maxSecondaryUnits?: number;
+  primarySize?: number;
+  secondarySize?: number;
+  primaryColor?: string;
+  secondaryColor?: string;
+  primaryMarginV?: number;
+  secondaryMarginV?: number;
+  cjkCps?: number;
+  latinCps?: number;
+  /** master / clip 音频母带参数。 */
+  loudnessPreset?: LoudnessPresetId;
+  twoPassLoudness?: boolean;
+  targetI?: number;
+  targetTp?: number;
+  targetLra?: number;
+  bgmPath?: string;
+  bgmGainDb?: number;
+  duckDb?: number;
+  attackMs?: number;
+  releaseMs?: number;
 }
 
 export function parseCliArgs(argv: string[]): CliArgs {
@@ -249,6 +292,50 @@ export function parseCliArgs(argv: string[]): CliArgs {
       const v = rest[++i];
       if (!v?.trim() || v.startsWith("--")) throw new Error("--subtitles 需要一个 SRT、WebVTT 或 JSON 词表文件路径");
       args.subtitlePath = v;
+    } else if (a === "--secondary") {
+      const v = rest[++i];
+      if (!v?.trim() || v.startsWith("--")) throw new Error("--secondary 需要译文字幕文件路径");
+      args.secondaryPath = v;
+    } else if (a === "--format") {
+      const v = rest[++i];
+      if (v !== "ass" && v !== "srt" && v !== "vtt" && v !== "all") throw new Error("--format 应为 ass | srt | vtt | all");
+      args.bilingualFormat = v;
+    } else if (a === "--max-primary-units" || a === "--max-secondary-units" || a === "--primary-size" || a === "--secondary-size" || a === "--primary-margin-v" || a === "--secondary-margin-v" || a === "--cjk-cps" || a === "--latin-cps") {
+      const n = Number(rest[++i]);
+      if (!Number.isFinite(n) || n <= 0) throw new Error(`${a} 需要一个正数`);
+      if (a === "--max-primary-units") args.maxPrimaryUnits = Math.round(n);
+      else if (a === "--max-secondary-units") args.maxSecondaryUnits = Math.round(n);
+      else if (a === "--primary-size") args.primarySize = Math.round(n);
+      else if (a === "--secondary-size") args.secondarySize = Math.round(n);
+      else if (a === "--primary-margin-v") args.primaryMarginV = Math.round(n);
+      else if (a === "--secondary-margin-v") args.secondaryMarginV = Math.round(n);
+      else if (a === "--cjk-cps") args.cjkCps = n;
+      else if (a === "--latin-cps") args.latinCps = n;
+    } else if (a === "--primary-color" || a === "--secondary-color") {
+      const v = rest[++i];
+      if (!v || !/^#[0-9a-fA-F]{6}$/.test(v)) throw new Error(`${a} 需要 #RRGGBB 十六进制颜色`);
+      if (a === "--primary-color") args.primaryColor = v;
+      else args.secondaryColor = v;
+    } else if (a === "--preset" || a === "--loudness-preset") {
+      const v = rest[++i];
+      if (!isLoudnessPresetId(v)) throw new Error(`${a} 应为: ${LOUDNESS_PRESET_IDS.join(" | ")}`);
+      args.loudnessPreset = v;
+    } else if (a === "--two-pass-loudness") {
+      args.twoPassLoudness = true;
+    } else if (a === "--bgm") {
+      const v = rest[++i];
+      if (!v?.trim() || v.startsWith("--")) throw new Error("--bgm 需要背景音乐文件路径");
+      args.bgmPath = v;
+    } else if (a === "--target-i" || a === "--target-tp" || a === "--target-lra" || a === "--bgm-gain" || a === "--duck-db" || a === "--attack" || a === "--release") {
+      const n = Number(rest[++i]);
+      if (!Number.isFinite(n)) throw new Error(`${a} 需要一个有效数字`);
+      if (a === "--target-i") args.targetI = n;
+      else if (a === "--target-tp") args.targetTp = n;
+      else if (a === "--target-lra") args.targetLra = n;
+      else if (a === "--bgm-gain") args.bgmGainDb = n;
+      else if (a === "--duck-db") args.duckDb = n;
+      else if (a === "--attack") args.attackMs = n;
+      else if (a === "--release") args.releaseMs = n;
     } else if (a.startsWith("--")) {
       throw new Error(`未知选项: ${a}\n\n${USAGE}`);
     } else if (!args.videoPath) {
@@ -283,7 +370,21 @@ export function parseCliArgs(argv: string[]): CliArgs {
     args.recipePath = undefined;
     if (!args.videoPath || (args.outDir && command === "inspect-recipe")) throw new Error("请指定要检查的配方，另存文件请用 sanitize-recipe");
   }
-  if (args.vertical === undefined && !args.recipePath && !args.captionsOnly) args.vertical = true;
+  if (args.vertical === undefined && !args.recipePath && !args.captionsOnly && command !== "bilingual" && command !== "master") args.vertical = true;
+  if ((args.secondaryPath || args.bilingualFormat || args.maxPrimaryUnits !== undefined || args.maxSecondaryUnits !== undefined ||
+      args.primarySize !== undefined || args.secondarySize !== undefined || args.primaryColor || args.secondaryColor ||
+      args.primaryMarginV !== undefined || args.secondaryMarginV !== undefined || args.cjkCps !== undefined || args.latinCps !== undefined) &&
+      command !== "bilingual") {
+    throw new Error("双语排版选项仅用于 bilingual 命令");
+  }
+  if ((args.bgmPath || args.bgmGainDb !== undefined || args.duckDb !== undefined || args.attackMs !== undefined ||
+      args.releaseMs !== undefined || args.targetI !== undefined || args.targetTp !== undefined || args.targetLra !== undefined) &&
+      command !== "master") {
+    throw new Error("音频母带与 BGM 避让参数仅用于 master 命令");
+  }
+  if ((args.loudnessPreset || args.twoPassLoudness) && command !== "master" && command !== "clip") {
+    throw new Error("--loudness-preset / --two-pass-loudness 仅用于 master 或 clip 命令");
+  }
   if ((args.recipePath || args.musicPath || args.logoPath || args.previewRecipe || args.jumpCut !== undefined ||
       args.titleCard !== undefined) && args.command !== "clip") throw new Error("--recipe 及其选项仅用于 clip");
   if ((args.musicPath || args.logoPath || args.previewRecipe) && !args.recipePath) throw new Error("请先指定 --recipe 配方文件");
@@ -441,6 +542,112 @@ async function main(signal?: AbortSignal): Promise<void> {
     const receipt = await writeReviewPage(outPath, reviewInput);
     if (args.json) process.stdout.write(`${JSON.stringify(receipt, null, 2)}\n`);
     else process.stdout.write(`已生成离线手机框审阅页(${receipt.clipCount} 条切片): ${receipt.outputPath}\n`);
+    return;
+  }
+
+  if (args.command === "bilingual") {
+    const primaryFile = resolve(args.videoPath);
+    const primaryRaw = await readFile(primaryFile, "utf8");
+    const inferExt = (p: string): SubtitleTrackFormat | undefined => {
+      const ext = extname(p).toLowerCase();
+      if (ext === ".srt") return "srt";
+      if (ext === ".vtt") return "vtt";
+      if (ext === ".json") return "json";
+      return undefined;
+    };
+    const primaryCues = parseSubtitleCues(primaryRaw, inferExt(primaryFile));
+    const secondaryCues = args.secondaryPath
+      ? parseSubtitleCues(await readFile(resolve(args.secondaryPath), "utf8"), inferExt(args.secondaryPath))
+      : undefined;
+    const doc = buildBilingualSubtitles(primaryCues, secondaryCues, {
+      vertical: args.vertical === true,
+      maxPrimaryUnits: args.maxPrimaryUnits,
+      maxSecondaryUnits: args.maxSecondaryUnits,
+      cjkCpsWarn: args.cjkCps,
+      latinCpsWarn: args.latinCps,
+      primaryStyle: {
+        ...(args.primarySize !== undefined ? { fontSize: args.primarySize } : {}),
+        ...(args.primaryColor ? { primaryColor: args.primaryColor } : {}),
+        ...(args.primaryMarginV !== undefined ? { marginV: args.primaryMarginV } : {}),
+      },
+      secondaryStyle: {
+        ...(args.secondarySize !== undefined ? { fontSize: args.secondarySize } : {}),
+        ...(args.secondaryColor ? { primaryColor: args.secondaryColor } : {}),
+        ...(args.secondaryMarginV !== undefined ? { marginV: args.secondaryMarginV } : {}),
+      },
+    });
+    const format = args.bilingualFormat ?? "ass";
+    const stem = basename(primaryFile, extname(primaryFile));
+    const outputs: Record<string, string> = {};
+    const writeOne = async (fmt: BilingualExportFormat, content: string): Promise<void> => {
+      let targetPath: string;
+      if (args.outDir && format !== "all" && args.outDir.toLowerCase().endsWith(`.${fmt}`)) {
+        targetPath = resolve(args.outDir);
+      } else {
+        const dir = args.outDir ? resolve(args.outDir) : dirname(primaryFile);
+        await mkdir(dir, { recursive: true });
+        targetPath = join(dir, `${stem}.bilingual.${fmt}`);
+      }
+      await mkdir(dirname(targetPath), { recursive: true });
+      await writeFile(targetPath, content, "utf8");
+      outputs[fmt] = targetPath;
+    };
+    if (format === "ass" || format === "all") await writeOne("ass", exportBilingualAss(doc));
+    if (format === "srt" || format === "all") await writeOne("srt", exportBilingualSrt(doc));
+    if (format === "vtt" || format === "all") await writeOne("vtt", exportBilingualVtt(doc));
+
+    if (args.json) {
+      process.stdout.write(`${JSON.stringify({ outputs, report: doc.report, style: doc.style, cues: doc.cues }, null, 2)}\n`);
+    } else {
+      const files = Object.entries(outputs).map(([k, v]) => `${k.toUpperCase()}: ${v}`).join("\n");
+      process.stdout.write(
+        `双语字幕光学排版完成（${doc.report.cueCount} 条，已对齐 ${doc.report.alignedCount} 条）\n` +
+          `阅读速率: 主轨平均 ${doc.report.avgPrimaryCps} / 峰值 ${doc.report.maxPrimaryCps} CPS` +
+          (doc.report.alignedCount > 0 ? ` · 副轨平均 ${doc.report.avgSecondaryCps} / 峰值 ${doc.report.maxSecondaryCps} CPS` : "") + "\n" +
+          (doc.report.hotspotCueIds.length > 0
+            ? `⚠ 过快热力提醒（${doc.report.fastCueCount} 偏快 / ${doc.report.criticalCueCount} 严重）: 第 ${doc.report.hotspotCueIds.join(", ")} 条\n`
+            : "✅ 阅读速率全部处于舒适区间\n") +
+          `${files}\n`
+      );
+    }
+    return;
+  }
+
+  if (args.command === "master") {
+    const inputPath = resolve(args.videoPath);
+    const ext = extname(inputPath) || ".mp4";
+    const stem = basename(inputPath, ext);
+    const outputPath = args.outDir ? resolve(args.outDir) : join(dirname(inputPath), `${stem}-mastered${ext}`);
+    const report = await masterAudioTrack({
+      inputPath,
+      outputPath,
+      preset: args.loudnessPreset ?? "youtube",
+      targetI: args.targetI,
+      targetTp: args.targetTp,
+      targetLra: args.targetLra,
+      bgm: args.bgmPath
+        ? {
+            bgmPath: resolve(args.bgmPath),
+            bgmGainDb: args.bgmGainDb,
+            duckDb: args.duckDb,
+            attackMs: args.attackMs,
+            releaseMs: args.releaseMs,
+          }
+        : undefined,
+      signal,
+    });
+    if (args.json) {
+      process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+    } else {
+      const b = report.before ? `${report.before.integratedLufs} LUFS / ${report.before.truePeakDb} dBTP` : "N/A";
+      const a = report.after ? `${report.after.integratedLufs} LUFS / ${report.after.truePeakDb} dBTP` : "N/A";
+      process.stdout.write(
+        `音频母带完成 (${report.preset}, ${report.mode}): ${report.outputPath}\n` +
+          `实测前: ${b} → 实测后: ${a} (目标 ${report.target.integratedLufs} LUFS / ${report.target.truePeakDb} dBTP)\n` +
+          (report.ducking ? `BGM 自动避让: ${basename(report.ducking.bgmPath)} (电平 ${report.ducking.bgmGainDb}dB, 避让 -${report.ducking.duckDb}dB, ${report.ducking.attackMs}/${report.ducking.releaseMs}ms)\n` : "") +
+          (report.withinTolerance ? "✅ 实测响度落在广播容差内\n" : "⚠ 实测响度超出容差，请检查源音频\n")
+      );
+    }
     return;
   }
 
@@ -606,7 +813,8 @@ async function main(signal?: AbortSignal): Promise<void> {
     for (const warning of preview?.warnings ?? []) process.stderr.write(warning + "\n");
     if (args.clipsPath && args.subtitlePath) {
       const result = await renderRecipeSelection(args.videoPath, args.clipsPath, args.subtitlePath, {
-        ...options, captionsOnly: args.captionsOnly, subtitleTime: args.subtitleTime, autoEnhance: args.autoEnhance, denoiseMode: args.denoiseMode, outDir: args.outDir,
+        ...options, captionsOnly: args.captionsOnly, subtitleTime: args.subtitleTime, autoEnhance: args.autoEnhance, denoiseMode: args.denoiseMode,
+        loudnessPreset: args.loudnessPreset, twoPassMastering: args.twoPassLoudness, outDir: args.outDir,
         fontsDir, signal,
       });
       process.stdout.write(args.json ? JSON.stringify(result, null, 2) + "\n"
@@ -627,6 +835,8 @@ async function main(signal?: AbortSignal): Promise<void> {
       captions: args.captions,
       autoEnhance: args.autoEnhance,
       denoiseMode: args.denoiseMode,
+      loudnessPreset: args.loudnessPreset,
+      twoPassMastering: args.twoPassLoudness,
       subtitlePath: args.subtitlePath,
       asr: { engineId: args.engineId, localServiceUrl: args.localServiceUrl, restart: args.restart },
       signal,

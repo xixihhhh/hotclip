@@ -560,6 +560,25 @@ export interface ExportOptions {
   openingHook?: boolean;
   /** Match audio to the -14 LUFS social loudness target (EBU R128). */
   normalizeLoudness?: boolean;
+  /** EBU R128 target preset: youtube (-14), bilibili/podcast (-16), broadcast (-23). */
+  loudnessPreset?: import("./audio-mastering").LoudnessPresetId;
+  /** Run true two-pass EBU R128 mastering (measure Pass 1 + linear Pass 2). */
+  twoPassMastering?: boolean;
+  /** Vocal-envelope BGM auto-ducking parameters (gain/duck depth/attack/release). */
+  bgmDucking?: { bgmGainDb?: number; duckDb?: number; attackMs?: number; releaseMs?: number };
+  /** Enable bilingual optical wrapping, CPS proofing, and dual-style export. */
+  bilingualOptical?: boolean;
+  /** Bilingual sidecar export format (ass | srt | vtt). */
+  bilingualFormat?: import("./bilingual-subtitles").BilingualExportFormat;
+  /** Optional primary/secondary style overrides for dual-style ASS export. */
+  bilingualStyle?: {
+    primaryFontSize?: number;
+    secondaryFontSize?: number;
+    primaryColor?: string;
+    secondaryColor?: string;
+    primaryMarginV?: number;
+    secondaryMarginV?: number;
+  };
   /** 基础降噪:压直播回放常见底噪/电流声(高通×2+afftdn,先于响度标准化)。 */
   denoise?: boolean;
   /** `smart` runs the optional 48 kHz local speech enhancer; legacy callers default to `basic`. */
@@ -766,6 +785,10 @@ export interface ExportedClip {
   colorInspectionFailed?: boolean;
   /** Effective audio cleanup tier; absent when disabled or from legacy adapters. */
   audioEnhancement?: "basic" | "learned" | "fallback" | "skipped";
+  /** Two-pass EBU R128 loudness mastering & auto-ducking QC report. */
+  audioMastering?: import("./audio-mastering").AudioMasteringReport | null;
+  /** Bilingual optical layout & CPS proofing summary when bilingual export ran. */
+  bilingualReport?: import("./bilingual-subtitles").BilingualSubtitleReport | null;
 }
 
 /** 审阅台时间轴的波形数据:每块的峰值振幅(0..1)。 */

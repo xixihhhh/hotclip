@@ -536,6 +536,7 @@ export async function cutClip(
       await runFfmpeg(args, { signal, onTimeSec });
       return options.videoCopy ? "copy" : "encode";
     } catch (e) {
+      let lastError: unknown = e;
       // Smart video copy is an optimization only. Container/bitstream quirks can
       // still reject an otherwise eligible stream, so retry the proven accurate
       // path before considering hardware-encoder fallback.
@@ -547,7 +548,7 @@ export async function cutClip(
           );
           return "encode";
         } catch (accurateError) {
-          e = accurateError;
+          lastError = accurateError;
         }
       }
       if (options.encoder && options.encoder !== "libx264" && !signal?.aborted) {
@@ -557,7 +558,7 @@ export async function cutClip(
         );
         return "encode";
       }
-      const msg = e instanceof Error ? e.message : String(e);
+      const msg = lastError instanceof Error ? lastError.message : String(lastError);
       // ffmpeg errors bury the cause at the end of stderr — surface only the tail
       const tail = msg.split("\n").slice(-6).join("\n");
       throw new Error(`ffmpeg cut failed (${toFfmpegTime(startSec)}→${toFfmpegTime(endSec)}): ${tail}`);

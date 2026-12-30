@@ -47,7 +47,7 @@ const DANGLING_OPENER_EN = /^(?:so|but|and|then|also|because|however|anyway|ther
 
 /** 开头是不是悬空的半截话。 */
 export function openingDangles(text: string): boolean {
-  const t = text.trim().replace(/^[「『"'“‘(\(\[]+/, "");
+  const t = text.trim().replace(/^[「『"'“‘([]+/, "");
   if (!t) return false;
   if (DANGLING_OPENER_EN.test(t)) return true;
   return DANGLING_OPENERS_ZH.some((w) => t.startsWith(w));
@@ -58,7 +58,7 @@ export function openingDangles(text: string): boolean {
  * 只抓硬伤——「无标点结尾」不算(ASR 丢句尾标点太常见,误报会刷屏)。
  */
 export function endingUnfinished(text: string): boolean {
-  const t = text.trim().replace(/[」』"'”’)\)\]]+$/, "");
+  const t = text.trim().replace(/[」』"'”’)\]]+$/, "");
   if (!t) return false;
   return /[，,、：:;；—–-]$/.test(t);
 }

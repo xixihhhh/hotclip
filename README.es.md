@@ -28,7 +28,7 @@ Edita sin créditos ni marcas de agua. Los servicios en la nube son opcionales.
   <a href="https://github.com/xixihhhh/hotclip/stargazers"><img src="https://img.shields.io/github/stars/xixihhhh/hotclip?style=social" alt="GitHub stars"></a>
 </p>
 
-**Detección IA de 10 señales · 12 plantillas de subtítulos animados · FCPXML v1.10 y revisión offline · cambio multicámara para podcasts · servidor MCP de 14 herramientas sin clonar**
+**Detección IA de 10 señales · 12 plantillas de subtítulos animados · FCPXML v1.10 y revisión offline · cambio multicámara para podcasts · servidor MCP de 16 herramientas sin clonar**
 
 Edición local · sin marca de agua · sin créditos · sin límite de duración · sin registro
 
@@ -48,7 +48,7 @@ Edición local · sin marca de agua · sin créditos · sin límite de duración
 | **Precio y límites** | **Gratis para siempre** · 0 marcas de agua · 0 créditos · duración ilimitada | $15–29+/mes, créditos por minuto, [OpusClip Pro permite acumular el saldo durante dos meses](https://www.opus.pro/pricing), marca de agua gratis | Funciones clave y subtítulos bajo suscripción Pro | Gratis y código abierto |
 | **Privacidad** | Video local + SRT + selección manual o por receta sin enviar datos. Opcionalmente se envían audio para transcripción, hojas de contacto JPEG para visión o texto y metadatos para el modelo de texto. [PRIVACY.md](PRIVACY.md) | Subida obligatoria a la nube | Procesamiento mayormente en la nube | Local / autoalojado |
 | **Multimodal y montaje** | **10 señales** (ASR + chat en directo/danmaku + mapa de calor Most-Replayed de YouTube) + **unión de segmentos no contiguos** | Puntuación opaca, cortes continuos | Solo rangos continuos | Principalmente texto de transcripción |
-| **Flujo Pro y Agentes** | **Borradores CapCut/Jianying · FCPXML v1.10 · CMX3600 EDL · `review.html` offline · `shot-manifest.json` v1.0 · MCP de 14 herramientas** | XML limitado en planes de pago | Ecosistema cerrado | Solo MP4 / SRT |
+| **Flujo Pro y Agentes** | **Borradores CapCut/Jianying · FCPXML v1.10 · CMX3600 EDL · `review.html` offline · `shot-manifest.json` v1.0 · MCP de 16 herramientas** | XML limitado en planes de pago | Ecosistema cerrado | Solo MP4 / SRT |
 
 ## ✨ Convierte videos largos en shorts en 3 pasos
 
@@ -81,17 +81,17 @@ scoop bucket add xixihhhh https://github.com/xixihhhh/scoop-bucket && scoop inst
 
 ## 🤖 Inicio rápido para Agentes IA (MCP sin clonar)
 
-Conecta el **servidor MCP local de 14 herramientas** directamente en Claude Code, Codex CLI, Cursor o Claude Desktop:
+Conecta el **servidor MCP local de 16 herramientas** directamente en Claude Code, Codex CLI, Cursor o Claude Desktop:
 
 ```bash
 # Claude Code
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.0/hotclip-mcp-0.43.0.tgz
 
 # OpenAI Codex CLI
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.0/hotclip-mcp-0.43.0.tgz
 ```
 
-- **14 herramientas MCP**: `ingest_url`, `transcribe_video`, `search_evidence`, `detect_highlights`, `clip_video`, `stitch_segments`, `export_jianying`, `export_shot_manifest`, `score_deformation`, `ingest_feedback`, `export_fcpxml`, `export_review_page`, `inspect_recipe`, `sanitize_recipe`.
+- **16 herramientas MCP**: `ingest_url`, `transcribe_video`, `search_evidence`, `detect_highlights`, `clip_video`, `stitch_segments`, `export_jianying`, `export_shot_manifest`, `score_deformation`, `ingest_feedback`, `export_fcpxml`, `export_review_page`, `inspect_recipe`, `sanitize_recipe`, `format_bilingual_subtitles`, `master_audio_track`.
 
 ## 🛠️ Funciones destacadas
 

@@ -13,6 +13,8 @@ import { DEFAULT_SENSITIVE_WORDS, sanitizeSensitiveWords } from "../../../core/s
 import { DEFAULT_CAMERA, normalizeCameraRegion, type CameraRegion } from "../../../shared/game-camera";
 
 import { episodeStructure, type EpisodeStructure } from "../../../shared/episode-structure";
+import { isLoudnessPresetId, type LoudnessPresetId } from "../../../shared/audio-mastering";
+import type { BilingualExportFormat } from "../../../shared/bilingual-subtitles";
 
 const STORAGE_KEY = "hotclip-render-prefs";
 
@@ -42,6 +44,26 @@ export interface RenderPrefs {
   titleCard: boolean;
   openingHook: boolean;
   normalizeLoudness: boolean;
+  /** EBU R128 响度母带预设 (youtube -14 / bilibili & podcast -16 / broadcast -23)。 */
+  loudnessPreset: LoudnessPresetId;
+  /** 真两遍 EBU R128 精准响度母带。 */
+  twoPassMastering: boolean;
+  /** BGM 相对电平 (dB, -40..0)。 */
+  bgmGainDb: number;
+  /** 人声说话时 BGM 避让深度 (dB, 3..30)。 */
+  bgmDuckDb: number;
+  /** BGM 自动避让启动时间 (ms)。 */
+  bgmAttackMs: number;
+  /** BGM 自动避让释放时间 (ms)。 */
+  bgmReleaseMs: number;
+  /** 双语字幕光学断行、CPS 校对与侧车导出。 */
+  bilingualOptical: boolean;
+  /** 双语字幕导出格式 (ass | srt | vtt)。 */
+  bilingualFormat: BilingualExportFormat;
+  /** 双语主字幕颜色 (#RRGGBB)。 */
+  bilingualPrimaryColor: string;
+  /** 双语副字幕颜色 (#RRGGBB)。 */
+  bilingualSecondaryColor: string;
   denoise: boolean;
   /** Basic fixed filter or optional learned 48 kHz dialogue enhancement. */
   denoiseMode: "basic" | "smart";
@@ -122,6 +144,16 @@ export const RENDER_PREF_DEFAULTS: RenderPrefs = {
   titleCard: true,
   openingHook: true,
   normalizeLoudness: true,
+  loudnessPreset: "youtube",
+  twoPassMastering: false,
+  bgmGainDb: -16,
+  bgmDuckDb: 12,
+  bgmAttackMs: 40,
+  bgmReleaseMs: 350,
+  bilingualOptical: false,
+  bilingualFormat: "ass",
+  bilingualPrimaryColor: "#FFFFFF",
+  bilingualSecondaryColor: "#FFE28A",
   denoise: false, // 素材千差万别,降噪宁保守默认关
   denoiseMode: "basic", // 升级不改变旧开关行为;智能档需用户显式选择
   muteSensitive: false,
@@ -187,6 +219,14 @@ export function normalizeRenderPrefs(p: Partial<RenderPrefs>): RenderPrefs {
   if (!isCaptionStyleChoice(out.captionStyle)) out.captionStyle = "keyword";
   if (!["off", "volume", "premium"].includes(out.aiCover)) out.aiCover = "off";
   if (!["basic", "smart"].includes(out.denoiseMode)) out.denoiseMode = "basic";
+  if (!isLoudnessPresetId(out.loudnessPreset)) out.loudnessPreset = "youtube";
+  out.bgmGainDb = Number.isFinite(out.bgmGainDb) ? Math.min(0, Math.max(-40, Math.round(out.bgmGainDb))) : -16;
+  out.bgmDuckDb = Number.isFinite(out.bgmDuckDb) ? Math.min(30, Math.max(3, Math.round(out.bgmDuckDb))) : 12;
+  out.bgmAttackMs = Number.isFinite(out.bgmAttackMs) ? Math.min(500, Math.max(5, Math.round(out.bgmAttackMs))) : 40;
+  out.bgmReleaseMs = Number.isFinite(out.bgmReleaseMs) ? Math.min(2000, Math.max(50, Math.round(out.bgmReleaseMs))) : 350;
+  if (!["ass", "srt", "vtt"].includes(out.bilingualFormat)) out.bilingualFormat = "ass";
+  if (!/^#[0-9a-fA-F]{6}$/.test(out.bilingualPrimaryColor)) out.bilingualPrimaryColor = "#FFFFFF";
+  if (!/^#[0-9a-fA-F]{6}$/.test(out.bilingualSecondaryColor)) out.bilingualSecondaryColor = "#FFE28A";
   out.episode = episodeStructure(out.episode) ?? null;
   return out;
 }

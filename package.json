@@ -1,6 +1,6 @@
 {
   "name": "hotclip",
-  "version": "0.42.1",
+  "version": "0.43.0",
   "description": "Local-first video clipping, cut-locked caption corrections and offline review. 本地视频切片、锁剪点校字幕与离线审片。",
   "main": "./out/main/index.js",
   "author": "xixihhhh",
@@ -63,7 +63,7 @@
     "react-dom": "^19.3.1",
     "react-icons": "^5.7.0",
     "sherpa-onnx-node": "^2.0.4",
-    "tar": "^8.2.1",
+    "tar": "^8.2.3",
     "unbzip2-stream": "^1.4.3",
     "zustand": "^5.1.1"
   },
@@ -85,7 +85,7 @@
       "semver@^5": "^5.7.3",
       "semver@^6": "^6.3.2",
       "semver@>=7.0.0 <7.8.6": "^7.8.6",
-      "tar@^7": "^8.2.1",
+      "tar@^7": "^8.2.3",
       "minimatch@>=7.0.0 <11.0.23": "^11.0.23",
       "minimatch@^11": "^11.0.23"
     },

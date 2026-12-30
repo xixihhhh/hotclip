@@ -165,4 +165,78 @@ describe("caption-style, fcpxml, and review CLI commands", () => {
       json: true,
     });
   });
+
+  it("parses bilingual and master commands and validates options", () => {
+    expect(
+      parseCliArgs([
+        "bilingual",
+        "/sub/zh.srt",
+        "--secondary",
+        "/sub/en.json",
+        "--format",
+        "all",
+        "--vertical",
+        "--primary-size",
+        "68",
+        "--secondary-color",
+        "#FFE28A",
+        "--out",
+        "/sub/out",
+        "--json",
+      ])
+    ).toMatchObject({
+      command: "bilingual",
+      videoPath: "/sub/zh.srt",
+      secondaryPath: "/sub/en.json",
+      bilingualFormat: "all",
+      vertical: true,
+      primarySize: 68,
+      secondaryColor: "#FFE28A",
+      outDir: "/sub/out",
+      json: true,
+    });
+    expect(() => parseCliArgs(["bilingual", "/sub/zh.srt", "--format", "bad"])).toThrow(/ass \| srt \| vtt \| all/);
+    expect(() => parseCliArgs(["clip", "/v/a.mp4", "--secondary", "/sub/en.srt"])).toThrow(/bilingual/);
+
+    expect(
+      parseCliArgs([
+        "master",
+        "/audio/voice.wav",
+        "--preset",
+        "broadcast",
+        "--bgm",
+        "/audio/bgm.mp3",
+        "--bgm-gain",
+        "-16",
+        "--duck-db",
+        "14",
+        "--attack",
+        "30",
+        "--release",
+        "300",
+        "--out",
+        "/audio/out.wav",
+        "--json",
+      ])
+    ).toMatchObject({
+      command: "master",
+      videoPath: "/audio/voice.wav",
+      loudnessPreset: "broadcast",
+      bgmPath: "/audio/bgm.mp3",
+      bgmGainDb: -16,
+      duckDb: 14,
+      attackMs: 30,
+      releaseMs: 300,
+      outDir: "/audio/out.wav",
+      json: true,
+    });
+    expect(
+      parseCliArgs(["clip", "/v/a.mp4", "--loudness-preset", "bilibili", "--two-pass-loudness"])
+    ).toMatchObject({
+      command: "clip",
+      loudnessPreset: "bilibili",
+      twoPassLoudness: true,
+    });
+    expect(() => parseCliArgs(["master", "/audio/voice.wav", "--preset", "invalid"])).toThrow(/youtube/);
+  });
 });

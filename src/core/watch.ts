@@ -97,7 +97,7 @@ export class FolderWatcher {
       }
     }
     // 从目录里消失的文件(被移走/删除)不再跟踪
-    for (const p of [...this.tracks.keys()]) if (!present.has(p)) this.tracks.delete(p);
+    for (const p of this.tracks.keys()) if (!present.has(p)) this.tracks.delete(p);
     void this.drain();
     return enqueued;
   }

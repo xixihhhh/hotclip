@@ -1257,6 +1257,12 @@ ipcMain.handle("hotclip:export-clips", async (event, filePath: unknown, clips: u
       titleCard: Boolean(opts.titleCard),
       openingHook: Boolean(opts.openingHook),
       normalizeLoudness: Boolean(opts.normalizeLoudness),
+      loudnessPreset: opts.loudnessPreset,
+      twoPassMastering: Boolean(opts.twoPassMastering),
+      bgmDucking: opts.bgmDucking,
+      bilingualOptical: Boolean(opts.bilingualOptical),
+      bilingualFormat: opts.bilingualFormat,
+      bilingualStyle: opts.bilingualStyle,
       // 修复:这四个开关此前从未传进导出层——UI 点了没效果,被 fail-open
       // 语义掩盖(降噪/合集/横屏版/高潮前置在桌面端一直是死开关)
       denoise: Boolean(opts.denoise),

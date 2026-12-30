@@ -15,7 +15,7 @@
 
 可在 `brand.titleDesign` 填入[四套标题预设的 ID 或完整的 brand-style.v1 对象](../brand-style/README.md)，并启用 `settings.titleCard`。配方脱敏会清除自定义标题文案。要带上文字，请单独分享品牌样式文件。没有自己的素材时，可用[内置有声访谈](../offline-demo.md)验证导出和锁剪点校字。
 
-安装 [v0.42.1 的 CLI](../../install.md) 后可直接使用 `hotclip`。源码目录中也可用 `pnpm cli` 代替。
+安装 [v0.43.0 的 CLI](../../install.md) 后可直接使用 `hotclip`。源码目录中也可用 `pnpm cli` 代替。
 
 ```sh
 hotclip list-recipes
@@ -71,7 +71,7 @@ hotclip clip episode.mp4 --captions-only --clips first/clips.json \
 
 ## 无需模型的本地复跑
 
-从 HotClip v0.42.1 源码根目录运行。首次安装需要网络，演示使用随依赖安装的 FFmpeg 和 ffprobe。
+从 HotClip v0.43.0 源码根目录运行。首次安装需要网络，演示使用随依赖安装的 FFmpeg 和 ffprobe。
 
 ```sh
 corepack pnpm@10.34.9 install --frozen-lockfile

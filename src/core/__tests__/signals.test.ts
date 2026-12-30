@@ -134,7 +134,7 @@ describe("loudnessCurve", () => {
   });
 
   it("采样太少/时长非法返回安全值", () => {
-    expect(loudnessCurve([], 600, 120)).toEqual(new Array(120).fill(0));
+    expect(loudnessCurve([], 600, 120)).toEqual(Array.from({ length: 120 }, () => 0));
     expect(loudnessCurve([{ t: 1, m: -20 }], 0, 120)).toEqual([]);
   });
 });

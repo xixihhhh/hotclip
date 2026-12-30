@@ -83,7 +83,10 @@ function projectPath(userDataDir: string, id: string): string {
 
 function normalizeProjectName(value: unknown, fallback: string): string {
   const cleaned = typeof value === "string"
-    ? value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim()
+    ? Array.from(value, (ch) => {
+        const code = ch.charCodeAt(0);
+        return code <= 0x1f || code === 0x7f ? " " : ch;
+      }).join("").replace(/\s+/g, " ").trim()
     : "";
   return (cleaned || fallback || "Untitled project").slice(0, PROJECT_NAME_MAX);
 }

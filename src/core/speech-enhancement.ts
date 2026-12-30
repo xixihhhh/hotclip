@@ -44,7 +44,6 @@ interface OfflineDenoiser {
 type DenoiserFactory = (modelPath: string) => OfflineDenoiser;
 
 const SAMPLE_RATE = 48_000;
-const MAX_CHANNELS = 2;
 const MAX_DURATION_SEC = 180;
 const CORE_CHUNK_SEC = 30;
 const CONTEXT_SEC = 0.5;

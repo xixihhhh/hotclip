@@ -59,6 +59,12 @@ export interface AutoClipConfig extends DetectionOptions, RecipeSettings {
   autoEnhance?: boolean;
   /** Optional audio cleanup for unattended/headless exports; omitted means unchanged/off. */
   denoiseMode?: "basic" | "smart";
+  /** EBU R128 loudness target preset (youtube | bilibili | podcast | broadcast). */
+  loudnessPreset?: import("../shared/audio-mastering").LoudnessPresetId;
+  /** Enable true two-pass EBU R128 mastering. */
+  twoPassMastering?: boolean;
+  /** Optional BGM auto-ducking tuning. */
+  bgmDucking?: { bgmGainDb?: number; duckDb?: number; attackMs?: number; releaseMs?: number };
   /** 参考爆款画像(analyzeReferenceVideo 的产物);选段向它的节奏靠拢。 */
   reference?: ReferenceProfile;
   /** 本机审阅记忆(桌面审阅台积累的采用/否决样例);选段向用户口味靠拢。 */
@@ -234,7 +240,7 @@ export function validateDetectionOptions(value: unknown = {}): DetectionOptions 
 }
 
 type ClipRenderConfig = RecipeSettings & { reviewPage?: boolean; captionsOnly?: boolean; subtitleTime?: "source" | "clip" } & Pick<AutoClipConfig, "bgmPath" | "brand" | "captions" |
-  "fontsDir" | "autoEnhance" | "denoiseMode" | "signal" | "outDir">;
+  "fontsDir" | "autoEnhance" | "denoiseMode" | "loudnessPreset" | "twoPassMastering" | "bgmDucking" | "signal" | "outDir">;
 
 function headlessRenderOptions(cfg: ClipRenderConfig): ExportRenderOptions {
   const vertical = cfg.vertical !== false;
@@ -257,6 +263,9 @@ function headlessRenderOptions(cfg: ClipRenderConfig): ExportRenderOptions {
     brand: cfg.brand,
     bgmPath: cfg.bgmPath || undefined,
     normalizeLoudness: true,
+    loudnessPreset: cfg.loudnessPreset,
+    twoPassMastering: cfg.twoPassMastering,
+    bgmDucking: cfg.bgmDucking,
     autoEnhance: Boolean(cfg.autoEnhance),
     denoise: Boolean(cfg.denoiseMode),
     denoiseMode: cfg.denoiseMode,

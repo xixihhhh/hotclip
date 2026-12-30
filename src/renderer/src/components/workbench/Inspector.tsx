@@ -27,7 +27,7 @@ import { GENRE_PRESETS, GENRE_CUSTOM_MAX_CHARS } from "../../../../core/genre";
 import { adjustCandidateBoundary } from "../../../../shared/boundary";
 import { clipDurationSec, isStitched } from "../../../../shared/pieces";
 import { summarizeTimingQuality, wordsForClip } from "../../../../shared/transcript-quality";
-import { SectionLabel, Segmented, SwitchRow } from "../ui";
+import { SectionLabel, SwitchRow } from "../ui";
 import { DetectionLimits } from "../DetectionLimits";
 import type { CreatorProfileInfo, HighlightCandidate, Transcript } from "../../../../shared/api-types";
 

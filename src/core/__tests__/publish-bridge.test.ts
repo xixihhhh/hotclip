@@ -120,7 +120,7 @@ describe("Postiz REST API adapter & analytics loop", () => {
 
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe("https://api.postiz.com/public/v1/posts");
-    expect((calls[0].init?.headers as Record<string, string>).authorization).toBe("pk_test_123");
+    expect((calls[0].init?.headers as Record<string, string> | undefined)?.authorization).toBe("pk_test_123");
     expect(result).toMatchObject({
       ok: true,
       adapter: "postiz",
@@ -287,8 +287,8 @@ describe("Generic Webhook & social-auto-upload local bridge", () => {
     );
 
     expect(calls).toHaveLength(1);
-    expect((calls[0].init?.headers as Record<string, string>)["x-hotclip-token"]).toBe("local-secret");
-    expect((calls[0].init?.headers as Record<string, string>).authorization).toBe("Bearer local-secret");
+    expect((calls[0].init?.headers as Record<string, string> | undefined)?.["x-hotclip-token"]).toBe("local-secret");
+    expect((calls[0].init?.headers as Record<string, string> | undefined)?.authorization).toBe("Bearer local-secret");
     expect(result).toMatchObject({
       ok: true,
       adapter: "social-auto-upload",

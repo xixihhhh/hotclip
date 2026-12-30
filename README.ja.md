@@ -28,7 +28,7 @@
   <a href="https://github.com/xixihhhh/hotclip/stargazers"><img src="https://img.shields.io/github/stars/xixihhhh/hotclip?style=social" alt="GitHub stars"></a>
 </p>
 
-**10 系統マルチモーダル見どころ検出 · 12 種のモーション字幕テンプレート · FCPXML v1.10 & オフラインレビュー · 複数話者ポッドキャスト自動スイッチング · クローン不要 14 ツール MCP**
+**10 系統マルチモーダル見どころ検出 · 12 種のモーション字幕テンプレート · FCPXML v1.10 & オフラインレビュー · 複数話者ポッドキャスト自動スイッチング · クローン不要 16 ツール MCP**
 
 ローカル編集 · 透かしなし · クレジット消費なし · 尺制限なし · アカウント不要
 
@@ -48,7 +48,7 @@
 | **料金と制限** | **永久無料** · 透かし 0 · クレジット 0 · 尺無制限 | 月額 $15–29+、分数課金・[OpusClip Proは未使用分を2か月繰り越し](https://www.opus.pro/pricing)、無料版に透かし | 主要 AI 切り抜き・自動字幕は有料プラン | 無料オープンソース |
 | **プライバシー** | ローカル動画・SRT・手動またはレシピでの区間選択なら送信なし。クラウド文字起こしは音声、視覚分析は JPEG 一覧、テキストモデルは文字起こしとメタデータを送信します。 [PRIVACY.md](PRIVACY.md) | クラウドへの動画アップロード必須 | クラウド処理が中心 | ローカル / セルフホスト |
 | **マルチモーダル & 結合** | **10 系統シグナル**（ASR + ライブチャット/弾幕 + YouTube 最もリプレイされた部分など）+ **非連続マルチセグメント結合** | ブラックボックス評価・連続区間中心 | 連続区間のみ | 主に文字起こしテキスト |
-| **プロ編集 & Agent 連携** | **CapCut/剪映ドラフト · FCPXML v1.10 · CMX3600 EDL · オフライン `review.html` · `shot-manifest.json` v1.0 · 14 ツール MCP** | 上位プランで限定 XML | クローズド環境 | MP4 / SRT のみ |
+| **プロ編集 & Agent 連携** | **CapCut/剪映ドラフト · FCPXML v1.10 · CMX3600 EDL · オフライン `review.html` · `shot-manifest.json` v1.0 · 16 ツール MCP** | 上位プランで限定 XML | クローズド環境 | MP4 / SRT のみ |
 
 ## ✨ 3 ステップで長尺動画からショート動画を作成
 
@@ -81,17 +81,17 @@ scoop bucket add xixihhhh https://github.com/xixihhhh/scoop-bucket && scoop inst
 
 ## 🤖 AI エージェント向けクイックスタート（クローン不要 MCP）
 
-Claude Code、Codex CLI、Cursor、Claude Desktop などから **14 ツール内蔵ローカル MCP サーバー** をそのまま呼び出せます：
+Claude Code、Codex CLI、Cursor、Claude Desktop などから **16 ツール内蔵ローカル MCP サーバー** をそのまま呼び出せます：
 
 ```bash
 # Claude Code
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.0/hotclip-mcp-0.43.0.tgz
 
 # OpenAI Codex CLI
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.0/hotclip-mcp-0.43.0.tgz
 ```
 
-- **14 ツール**：`ingest_url`, `transcribe_video`, `search_evidence`, `detect_highlights`, `clip_video`, `stitch_segments`, `export_jianying`, `export_shot_manifest`, `score_deformation`, `ingest_feedback`, `export_fcpxml`, `export_review_page`, `inspect_recipe`, `sanitize_recipe`
+- **16 ツール**：`ingest_url`, `transcribe_video`, `search_evidence`, `detect_highlights`, `clip_video`, `stitch_segments`, `export_jianying`, `export_shot_manifest`, `score_deformation`, `ingest_feedback`, `export_fcpxml`, `export_review_page`, `inspect_recipe`, `sanitize_recipe`, `format_bilingual_subtitles`, `master_audio_track`
 - **日本語対応ローカル ASR**：`SenseVoice`（日中英韓広東語・158 MiB）および `Whisper Large-v3-Turbo`（99 言語対応）を CPU でローカル実行可能。
 
 ## 🛠️ 主な機能

@@ -41,7 +41,7 @@ export interface QualityEvalReport {
 
 export function editDistance<T>(reference: readonly T[], actual: readonly T[]): number {
   const previous = Array.from({ length: actual.length + 1 }, (_, index) => index);
-  const current = new Array<number>(actual.length + 1);
+  const current = Array.from<number>({ length: actual.length + 1 });
   for (let i = 1; i <= reference.length; i++) {
     current[0] = i;
     for (let j = 1; j <= actual.length; j++) {

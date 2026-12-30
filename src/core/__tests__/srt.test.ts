@@ -21,9 +21,7 @@ describe("formatSrtTime", () => {
 
 describe("srtLinesFromWords", () => {
   it("按断行规则分行,行尾 hold 到下一行开头(封顶)", () => {
-    const words = [
-      ...Array.from({ length: 10 }, (_, i) => w("字字字字", i, i + 0.9)), // 每词 8 单位 → 4 词一行(36 上限)
-    ];
+    const words = Array.from({ length: 10 }, (_, i) => w("字字字字", i, i + 0.9)); // 每词 8 单位 → 4 词一行(36 上限)
     const lines = srtLinesFromWords(words);
     expect(lines.length).toBeGreaterThan(1);
     // 行间无重叠:上一行 end ≤ 下一行 start

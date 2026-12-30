@@ -43,7 +43,7 @@ const MIN_BAND_FRAC = 0.02;
 export function detectStaticBands(frames: Uint8Array[], width = AW, height = AH): UiCrop {
   if (frames.length < 3) return { topFrac: 0, bottomFrac: 0 };
   // temporal std per row (averaged over row pixels)
-  const rowStd = new Array<number>(height).fill(0);
+  const rowStd = Array.from<number>({ length: height }).fill(0);
   for (let y = 0; y < height; y++) {
     let stdSum = 0;
     for (let x = 0; x < width; x++) {

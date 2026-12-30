@@ -5,7 +5,7 @@
 import { useSession } from "../../stores/session-store";
 import { SubtitleImport } from "../SubtitleImport";
 import { EpisodeRecipes } from "../EpisodeRecipes";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { LuX, LuPalette, LuTrash2, LuLoaderCircle, LuRectangleVertical, LuScissors, LuAudioLines, LuCaptions, LuUpload, LuPackage, LuLayers, LuSend } from "react-icons/lu";
 import { useT, useLocaleStore } from "../../i18n/store";
 import { getApi } from "../../api/provider";
@@ -16,6 +16,8 @@ import { PLATFORM_SPECS } from "../../../../shared/platform-specs";
 import { ModalShell, Segmented, SwitchRow } from "../ui";
 import type { CaptionStyleChoice, PublishBridgeConfig } from "../../../../shared/api-types";
 import { WEB_CAPTION_STYLE_IDS, WEB_CAPTION_TEMPLATES } from "../../../../shared/caption-templates";
+import type { LoudnessPresetId } from "../../../../shared/audio-mastering";
+import { buildBilingualSubtitles, type BilingualExportFormat } from "../../../../shared/bilingual-subtitles";
 
 const CAPTION_ORDER: CaptionStyleChoice[] = [
   "keyword",
@@ -72,8 +74,21 @@ export function ExportPanel({
   const lang = useLocaleStore((s) => s.locale);
   const { config } = useLlmStore();
   const { prefs, setPref } = useRenderPrefs();
-  const { file, captionsOnly, setCaptionsOnly, setTranscript, cutLocks, selected } = useSession();
+  const { file, transcript, captionsOnly, setCaptionsOnly, setTranscript, cutLocks, selected } = useSession();
   const hasSpeakers = useSession((s) => Boolean(s.transcript?.segments.some((seg) => seg.words.some((w) => w.speaker !== undefined))));
+  const bilingualProof = useMemo(() => {
+    if (!prefs.bilingualOptical || !transcript?.segments.length) return null;
+    return buildBilingualSubtitles(
+      transcript.segments.map((seg) => ({
+        id: seg.id,
+        startSec: seg.startSec,
+        endSec: seg.endSec,
+        text: seg.text,
+      })),
+      undefined,
+      { vertical: prefs.vertical }
+    ).report;
+  }, [prefs.bilingualOptical, prefs.vertical, transcript]);
   const [imported, setImported] = useState(false);
   const [importing, setImporting] = useState(false);
   const allLocked = selected.size > 0 && [...selected].every((id) => cutLocks[id]);
@@ -212,6 +227,29 @@ export function ExportPanel({
 
           <Group active={panel === "groupAudio"} title={t("groupAudio")}>
             <SwitchRow label={th("optLoudness")} hint={th("optLoudnessHint")} on={prefs.normalizeLoudness} onToggle={() => setPref({ normalizeLoudness: !prefs.normalizeLoudness })} />
+            {prefs.normalizeLoudness && (
+              <div className="flex flex-col gap-1.5 pl-2">
+                <div className="flex min-h-7.5 items-center gap-2.5">
+                  <span className="min-w-0 flex-1 truncate text-[12.5px] text-fg/90">{t("loudnessPresetLabel")}</span>
+                  <Segmented<LoudnessPresetId>
+                    value={prefs.loudnessPreset === "podcast" ? "bilibili" : prefs.loudnessPreset}
+                    ariaLabel={t("loudnessPresetLabel")}
+                    options={[
+                      { value: "youtube", label: t("loudnessYoutube") },
+                      { value: "bilibili", label: t("loudnessBilibili") },
+                      { value: "broadcast", label: t("loudnessBroadcast") },
+                    ]}
+                    onChange={(value) => setPref({ loudnessPreset: value })}
+                  />
+                </div>
+                <SwitchRow
+                  label={t("twoPassMasteringLabel")}
+                  hint={t("twoPassMasteringHint")}
+                  on={prefs.twoPassMastering}
+                  onToggle={() => setPref({ twoPassMastering: !prefs.twoPassMastering })}
+                />
+              </div>
+            )}
             <SwitchRow label={th("optDenoise")} hint={th("optDenoiseHint")} on={prefs.denoise} onToggle={() => setPref({ denoise: !prefs.denoise })} />
             {prefs.denoise && (
               <div className="flex min-h-7.5 items-center gap-2.5 pl-2" title={th("denoiseModeHint")}>
@@ -272,6 +310,53 @@ export function ExportPanel({
                 />
               )}
             </div>
+            {prefs.bgmPath && (
+              <div className="flex flex-col gap-1.5 pl-2">
+                <div className="flex min-h-7.5 items-center gap-2.5">
+                  <span className="min-w-0 flex-1 truncate text-[12px] text-mut">{t("bgmGainLabel")}</span>
+                  <Segmented<number>
+                    value={prefs.bgmGainDb}
+                    ariaLabel={t("bgmGainLabel")}
+                    options={[
+                      { value: -20, label: "-20 dB" },
+                      { value: -16, label: "-16 dB" },
+                      { value: -12, label: "-12 dB" },
+                    ]}
+                    onChange={(value) => setPref({ bgmGainDb: value })}
+                  />
+                </div>
+                <div className="flex min-h-7.5 items-center gap-2.5">
+                  <span className="min-w-0 flex-1 truncate text-[12px] text-mut">{t("bgmDuckLabel")}</span>
+                  <Segmented<number>
+                    value={prefs.bgmDuckDb}
+                    ariaLabel={t("bgmDuckLabel")}
+                    options={[
+                      { value: 6, label: "-6 dB" },
+                      { value: 12, label: "-12 dB" },
+                      { value: 18, label: "-18 dB" },
+                    ]}
+                    onChange={(value) => setPref({ bgmDuckDb: value })}
+                  />
+                </div>
+                <div className="flex min-h-7.5 items-center gap-2.5">
+                  <span className="min-w-0 flex-1 truncate text-[12px] text-mut">{t("bgmEnvelopeLabel")}</span>
+                  <Segmented<string>
+                    value={prefs.bgmAttackMs <= 30 ? "fast" : prefs.bgmAttackMs >= 70 ? "smooth" : "balanced"}
+                    ariaLabel={t("bgmEnvelopeLabel")}
+                    options={[
+                      { value: "fast", label: t("bgmEnvelopeFast") },
+                      { value: "balanced", label: t("bgmEnvelopeBalanced") },
+                      { value: "smooth", label: t("bgmEnvelopeSmooth") },
+                    ]}
+                    onChange={(value) => {
+                      if (value === "fast") setPref({ bgmAttackMs: 25, bgmReleaseMs: 250 });
+                      else if (value === "smooth") setPref({ bgmAttackMs: 80, bgmReleaseMs: 600 });
+                      else setPref({ bgmAttackMs: 40, bgmReleaseMs: 350 });
+                    }}
+                  />
+                </div>
+              </div>
+            )}
           </Group>
 
           <Group active={panel === "groupCaption"} title={t("groupCaption")}>
@@ -299,6 +384,52 @@ export function ExportPanel({
               onToggle={() => setPref({ speakerLabels: !prefs.speakerLabels })}
             />
             <SwitchRow label={th("optTranslateEn")} hint={th("optTranslateHint")} on={!captionsOnly && prefs.translate} disabled={captionsOnly} onToggle={() => setPref({ translate: !prefs.translate })} />
+            <SwitchRow
+              label={t("bilingualOpticalLabel")}
+              hint={t("bilingualOpticalHint")}
+              on={prefs.bilingualOptical}
+              onToggle={() => setPref({ bilingualOptical: !prefs.bilingualOptical })}
+            />
+            {prefs.bilingualOptical && (
+              <div className="flex flex-col gap-1.5 pl-2">
+                <div className="flex min-h-7.5 items-center gap-2.5">
+                  <span className="min-w-0 flex-1 truncate text-[12px] text-mut">{t("bilingualFormatLabel")}</span>
+                  <Segmented<BilingualExportFormat>
+                    value={prefs.bilingualFormat}
+                    ariaLabel={t("bilingualFormatLabel")}
+                    options={[
+                      { value: "ass", label: "ASS" },
+                      { value: "srt", label: "SRT" },
+                      { value: "vtt", label: "WebVTT" },
+                    ]}
+                    onChange={(value) => setPref({ bilingualFormat: value })}
+                  />
+                </div>
+                {bilingualProof && (
+                  <p
+                    role="status"
+                    className={`rounded-md border px-2.5 py-1 text-[11px] font-medium ${
+                      bilingualProof.criticalCueCount > 0
+                        ? "border-red-500/40 bg-red-500/10 text-red-300"
+                        : bilingualProof.fastCueCount > 0
+                          ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
+                          : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                    }`}
+                  >
+                    {bilingualProof.hotspotCueIds.length > 0
+                      ? t("bilingualCpsAlert", {
+                          cues: bilingualProof.cueCount,
+                          maxCps: bilingualProof.maxPrimaryCps,
+                          hot: bilingualProof.hotspotCueIds.length,
+                        })
+                      : t("bilingualCpsOk", {
+                          cues: bilingualProof.cueCount,
+                          maxCps: bilingualProof.maxPrimaryCps,
+                        })}
+                  </p>
+                )}
+              </div>
+            )}
             <SwitchRow label={th("optSrt")} hint={th("optSrtHint")} on={captionsOnly || prefs.subtitleFile} disabled={captionsOnly} onToggle={() => setPref({ subtitleFile: !prefs.subtitleFile })} />
           </Group>
 

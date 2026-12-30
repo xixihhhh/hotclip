@@ -336,7 +336,7 @@ export function loudnessCurve(
     if (s.m > out[i]) out[i] = s.m;
   }
   const present = [...out].filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
-  if (present.length < 4) return new Array(bins).fill(0);
+  if (present.length < 4) return Array.from<number>({ length: bins }).fill(0);
   const lo = present[Math.floor(present.length * 0.05)];
   const hi = present[Math.min(present.length - 1, Math.floor(present.length * 0.99))];
   const span = Math.max(1, hi - lo);
@@ -352,7 +352,7 @@ export function motionCurve(samples: MotionSample[], durationSec: number, bins: 
     out[index] = Math.max(out[index], sample.score);
   }
   const present = [...out].filter((value) => value > 0).sort((a, b) => a - b);
-  if (present.length < 4) return new Array(bins).fill(0);
+  if (present.length < 4) return Array.from<number>({ length: bins }).fill(0);
   const lo = present[Math.floor(present.length * 0.25)];
   const hi = present[Math.min(present.length - 1, Math.floor(present.length * 0.98))];
   const span = Math.max(0.001, hi - lo);
@@ -479,7 +479,7 @@ export function blendAudienceHeatCurves(
 
   if (!hasDanmaku && !hasHeatmap) {
     const len = Math.max(danmakuCurve.length, heatmapCurve.length);
-    return len > 0 ? new Array(len).fill(0) : [];
+    return len > 0 ? Array.from<number>({ length: len }).fill(0) : [];
   }
   if (!hasDanmaku) {
     return heatmapCurve.map((v) => Number(Math.min(cap, clamp01(v)).toFixed(4)));
@@ -489,7 +489,7 @@ export function blendAudienceHeatCurves(
   }
 
   const bins = danmakuCurve.length;
-  const out: number[] = new Array(bins);
+  const out: number[] = Array.from<number>({ length: bins });
   for (let i = 0; i < bins; i++) {
     const d = clamp01(danmakuCurve[i]);
     const mappedIdx = Math.min(

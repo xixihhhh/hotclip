@@ -9,6 +9,7 @@ import { clearTitleMargin, type PortableBrand } from "../shared/portable-brand";
 import type { TitleStyle, Transcript, TranscriptWord } from "../shared/api-types";
 import { hexToAssColor, hexToAssInline, isValidHex } from "./brand";
 import { resolveTitleStyle } from "../shared/brand-style";
+import { opticalWrapLine } from "../shared/bilingual-subtitles";
 
 export interface AssLayout {
   playResX: number;
@@ -277,7 +278,7 @@ export function mergeKeywordWords(words: TranscriptWord[], keywords: string[]): 
     if (needsSpaceAfter(words[i].text, words[i + 1]?.text)) joined += " ";
   }
   const haystack = joined.toLowerCase();
-  const covered = new Array<boolean>(words.length).fill(false);
+  const covered = Array.from({ length: words.length }, () => false);
   for (const kw of keywords) {
     const needle = kw.trim().toLowerCase();
     if (!needle) continue;
@@ -547,7 +548,7 @@ export function keywordText(line: TranscriptWord[], keywords: string[], highligh
     if (needsSpaceAfter(line[i].text, line[i + 1]?.text)) joined += " ";
   }
   const haystack = joined.toLowerCase();
-  const covered = new Array<boolean>(line.length).fill(false);
+  const covered = Array.from({ length: line.length }, () => false);
   for (const kw of [...new Set(keywords)].sort((a, b) => b.length - a.length)) {
     const needle = kw.trim().toLowerCase();
     if (!needle) continue;
@@ -644,7 +645,7 @@ export function minimalText(line: TranscriptWord[], keywords: string[], highligh
     if (needsSpaceAfter(line[i].text, line[i + 1]?.text)) joined += " ";
   }
   const haystack = joined.toLowerCase();
-  const covered = new Array<boolean>(line.length).fill(false);
+  const covered = Array.from({ length: line.length }, () => false);
   for (const kw of [...new Set(keywords)].sort((a, b) => b.length - a.length)) {
     const needle = kw.trim().toLowerCase();
     if (!needle) continue;
@@ -729,7 +730,9 @@ export function buildCaptionAss(
       const start = Math.max(0, line.startSec - clipStartSec);
       const end = Math.max(start, line.endSec - clipStartSec);
       if (end <= start) continue;
-      events.push(`Dialogue: 0,${toAssTime(start)},${toAssTime(end)},Trans,,0,0,0,,${wrapTitle(line.text, transUnits)}`);
+      const wrapped = opticalWrapLine(escapeAssText(line.text), transUnits, 2);
+      const transText = wrapped.lines.length > 0 ? wrapped.lines.join("\\N") : escapeAssText(line.text);
+      events.push(`Dialogue: 0,${toAssTime(start)},${toAssTime(end)},Trans,,0,0,0,,${transText}`);
     }
   }
 

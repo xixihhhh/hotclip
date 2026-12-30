@@ -700,8 +700,9 @@ function sanitizePodcastBasename(title: string | undefined, enclosureUrl: string
       }
     })() ||
     "podcast-episode";
-  const cleaned = raw
-    .replace(/[<>:"/\\|?*\x00-\x1f]+/g, " ")
+  const cleaned = Array.from(raw, (ch) => (ch.charCodeAt(0) <= 0x1f ? " " : ch))
+    .join("")
+    .replace(/[<>:"/\\|?*]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 120);

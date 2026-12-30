@@ -36,10 +36,12 @@ const EXPECTED_TOOL_NAMES = [
   "export_review_page",
   "inspect_recipe",
   "sanitize_recipe",
+  "format_bilingual_subtitles",
+  "master_audio_track",
 ];
 
-describe("HotClip MCP protocol v0.42.1", () => {
-  it("initialize reports protocol version, capabilities, and default server version 0.42.1", async () => {
+describe("HotClip MCP protocol v0.43.0", () => {
+  it("initialize reports protocol version, capabilities, and default server version 0.43.0", async () => {
     const res = await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }, noop);
     expect(res).toEqual({
       jsonrpc: "2.0",
@@ -47,10 +49,10 @@ describe("HotClip MCP protocol v0.42.1", () => {
       result: {
         protocolVersion: MCP_PROTOCOL_VERSION,
         capabilities: { tools: {} },
-        serverInfo: { name: "hotclip", version: "0.42.1" },
+        serverInfo: { name: "hotclip", version: "0.43.0" },
       },
     });
-    expect(MCP_SERVER_VERSION).toBe("0.42.1");
+    expect(MCP_SERVER_VERSION).toBe("0.43.0");
   });
 
   it("notifications do not produce a response", async () => {
@@ -58,10 +60,10 @@ describe("HotClip MCP protocol v0.42.1", () => {
     expect(await handleMcpMessage({ jsonrpc: "2.0", method: "notifications/cancelled" }, noop)).toBeNull();
   });
 
-  it("tools/list exposes all 14 strongly-typed composable tools", async () => {
+  it("tools/list exposes all 16 strongly-typed composable tools", async () => {
     const res = await handleMcpMessage({ id: 2, method: "tools/list" }, noop);
     const tools = (res as { result: { tools: typeof MCP_TOOLS } }).result.tools;
-    expect(tools).toHaveLength(14);
+    expect(tools).toHaveLength(16);
     expect(tools.map((t) => t.name)).toEqual(EXPECTED_TOOL_NAMES);
     for (const t of tools) {
       expect(t.description.trim().length).toBeGreaterThan(20);
@@ -110,7 +112,7 @@ describe("HotClip MCP protocol v0.42.1", () => {
   });
 });
 
-describe("validateToolArgs across all 14 tools", () => {
+describe("validateToolArgs across all 16 tools", () => {
   it("validates ingest_url", () => {
     const t = toolByName("ingest_url");
     expect(validateToolArgs(t, {})).toContain("url");
@@ -273,6 +275,18 @@ describe("validateToolArgs across all 14 tools", () => {
         outputPath: "/out/review.html",
       })
     ).toBeNull();
+  });
+
+  it("validates format_bilingual_subtitles (#15) and master_audio_track (#16)", () => {
+    const bTool = toolByName("format_bilingual_subtitles");
+    expect(validateToolArgs(bTool, {})).toContain("primaryPath");
+    expect(validateToolArgs(bTool, { primaryText: "1\n00:00:00,000 --> 00:00:02,000\n你好", format: "all" })).toBeNull();
+    expect(validateToolArgs(bTool, { primaryPath: "/a.srt", format: "docx" })).toContain("ass|srt|vtt|all");
+
+    const mTool = toolByName("master_audio_track");
+    expect(validateToolArgs(mTool, {})).toContain("inputPath");
+    expect(validateToolArgs(mTool, { inputPath: "/a.wav", preset: "broadcast", duckDb: 12, attackMs: 40, releaseMs: 350 })).toBeNull();
+    expect(validateToolArgs(mTool, { inputPath: "/a.wav", preset: "invalid" })).toContain("youtube|bilibili|podcast|broadcast");
   });
 });
 
@@ -476,4 +490,80 @@ describe("executable MCP tools (pure & local)", () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  it("format_bilingual_subtitles (#15) performs optical wrapping, CPS proofing, and writes ASS/SRT/VTT", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "hotclip-mcp-bilingual-"));
+    try {
+      const raw = await executeTool("format_bilingual_subtitles", {
+        primaryCues: [
+          { startSec: 0, endSec: 2.8, text: "欢迎体验「HotClip v0.43.0」双语字幕引擎，效果非常干净！" },
+          { startSec: 3.0, endSec: 3.7, text: "这一句在极短时间内塞进大量文字一定会触发过快热力提醒" },
+        ],
+        secondaryCues: [
+          { startSec: 0, endSec: 2.8, text: "Welcome to HotClip v0.43.0 bilingual subtitle engine." },
+          { startSec: 3.0, endSec: 3.7, text: "This cue is way too fast and triggers CPS warning." },
+        ],
+        format: "all",
+        outputDir: dir,
+      });
+      const parsed = JSON.parse(raw) as {
+        report: { cueCount: number; alignedCount: number; hotspotCueIds: number[] };
+        writtenPaths: { ass?: string; srt?: string; vtt?: string };
+        outputs: { ass?: string; srt?: string; vtt?: string };
+      };
+      expect(parsed.report.cueCount).toBe(2);
+      expect(parsed.report.alignedCount).toBe(2);
+      expect(parsed.report.hotspotCueIds).toContain(2);
+      expect(parsed.outputs.ass).toContain("Style: Primary,");
+      expect(parsed.outputs.ass).toContain("Style: Secondary,");
+      expect(parsed.outputs.vtt?.startsWith("WEBVTT")).toBe(true);
+      expect(parsed.writtenPaths.ass).toBeTruthy();
+      expect(parsed.writtenPaths.srt).toBeTruthy();
+      expect(parsed.writtenPaths.vtt).toBeTruthy();
+      const assOnDisk = await readFile(parsed.writtenPaths.ass!, "utf8");
+      expect(assOnDisk).toContain("WrapStyle: 2");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("master_audio_track (#16) runs real two-pass EBU R128 mastering via MCP", async () => {
+    const { runFfmpeg } = await import("../../core/cut");
+    const dir = await mkdtemp(join(tmpdir(), "hotclip-mcp-master-"));
+    try {
+      const inWav = join(dir, "voice.wav");
+      const outWav = join(dir, "mastered.wav");
+      await runFfmpeg([
+        "-hide_banner",
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "aevalsrc='(0.06+0.09*between(mod(t,2),0,1.2))*sin(2*PI*440*t)':s=48000:d=5",
+        "-ac",
+        "2",
+        "-c:a",
+        "pcm_s16le",
+        inWav,
+      ]);
+      const raw = await executeTool("master_audio_track", {
+        inputPath: inWav,
+        outputPath: outWav,
+        preset: "podcast",
+      });
+      const res = JSON.parse(raw) as {
+        outputPath: string;
+        preset: string;
+        withinTolerance: boolean;
+        after: { integratedLufs: number; truePeakDb: number } | null;
+      };
+      expect(res.outputPath).toBe(outWav);
+      expect(res.preset).toBe("podcast");
+      expect(res.after).not.toBeNull();
+      expect(Math.abs(res.after!.integratedLufs - -16)).toBeLessThanOrEqual(0.8);
+      expect(res.withinTolerance).toBe(true);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
 });

@@ -255,7 +255,7 @@ function composePostCaption(req: NormalizedPublishRequest): string {
 }
 
 function defaultPostizSettings(req: NormalizedPublishRequest): Record<string, unknown> {
-  const base: Record<string, unknown> = { ...(req.platformSettings ?? {}) };
+  const base: Record<string, unknown> = { ...req.platformSettings };
   if (req.platform === "tiktok") {
     return {
       __type: "tiktok",
@@ -581,7 +581,7 @@ export async function publishToWebhookBridge(
 
   const headers: Record<string, string> = {
     "content-type": "application/json",
-    ...(config.headers ?? {}),
+    ...config.headers,
   };
   const token = config.token?.trim();
   if (token) {

@@ -3,7 +3,7 @@
  * 参数消毒。UI 配一次,每条切片的 ASS 字幕/气泡字幕/水印全部复用。
  */
 import type { AssLayout } from "./subtitle";
-import { FONT_SCALE_CHOICES, type BrandStyle } from "../shared/api-types";
+import type { BrandStyle } from "../shared/api-types";
 import { HEX_RE, clampFontScale } from "../shared/brand-style";
 export { DEFAULT_HIGHLIGHT_HEX, isValidHex, sanitizeBrand } from "../shared/brand-style";
 

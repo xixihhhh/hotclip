@@ -11,7 +11,7 @@ import {
 describe("decodeBoundaries", () => {
   // 构造 n 帧概率序列,指定帧置为高概率
   const probsOf = (n: number, spikes: Record<number, number>) => {
-    const p = new Array(n).fill(0.01);
+    const p = Array.from({ length: n }, () => 0.01);
     for (const [i, v] of Object.entries(spikes)) p[Number(i)] = v;
     return p;
   };

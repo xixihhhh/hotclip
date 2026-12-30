@@ -26,7 +26,7 @@
   <a href="https://github.com/xixihhhh/hotclip/stargazers"><img src="https://img.shields.io/github/stars/xixihhhh/hotclip?style=social" alt="GitHub stars"></a>
 </p>
 
-**十路证据链找爆点 · 12 套动效字幕模板 · FCPXML v1.10 与离线审片 · 多机位播客自动切镜 · 零克隆 14 工具 MCP**
+**十路证据链找爆点 · 12 套动效字幕模板 · 双语光学断行与广播级 EBU R128 母带 · FCPXML v1.10 与离线审片 · 零克隆 16 工具 MCP**
 
 本地优先 · 无水印 · 无积分制 · 不限时长 · 无需注册
 
@@ -46,7 +46,7 @@
 | **价格与限制** | **永久免费开源** · 无水印 · 无积分 · 不限时长 | $15–29+/月，按源分钟扣积分，[OpusClip Pro 未用额度可结转两个月](https://www.opus.pro/pricing)，免费档带水印 | 核心智能切片与字幕进会员 | 免费开源 |
 | **隐私边界** | [可离线剪辑，云端功能按需启用](PRIVACY.md) | 必须上传云端 | 云端处理为主 | 本地 / 自部署 |
 | **多模态与拼接** | **十路证据链**（ASR + 全球聊天 + B站/抖音显式弹幕导入与偏移 + YouTube 回放热区）+ **跨时段多片段拼接** | 黑盒打分，以连续区间为主 | 仅连续区间 | 主要依赖文本逐字稿 |
-| **后期与 Agent 接力** | **剪映草稿 · FCPXML v1.10 · CMX3600 EDL · 离线 `review.html` · `shot-manifest.json` v1.0 · 14 工具 MCP** | 付费档有限 XML | 封闭生态 | 仅 MP4 / SRT |
+| **后期与 Agent 接力** | **剪映草稿 · FCPXML v1.10 · CMX3600 EDL · 离线 `review.html` · `shot-manifest.json` v1.0 · 16 工具 MCP** | 付费档有限 XML | 封闭生态 | 仅 MP4 / SRT |
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
@@ -63,7 +63,11 @@
 
 > **[Hub](https://xixihhhh.github.io/)** · **HotClip (切片)** · **[Dramake (短剧导演)](https://github.com/xixihhhh/ai-short-drama-skill)** · **[ClipForge (带货工厂)](https://github.com/xixihhhh/clipforge)** —— 全部通过标准 `shot-manifest.json` v1.0（`tracks[].kind`）无缝互通。
 
-## ✨ v0.42.1 更新亮点
+## ✨ v0.43.0 更新亮点
+
+**[双语字幕光学断行校对引擎与广播级 EBU R128 响度母带](docs/releases/v0.43.0.md)**。零外部 API 对齐主副字幕（JSON / SRT / WebVTT），内置中英混排光学断行（禁首标点绝不落行首、左引号/左括号绝不挂行尾、避孤字、双行平衡）、分语言 CPS 过快热力提醒与独立双样式 ASS / SRT / WebVTT 导出；支持真两遍 FFmpeg EBU R128 响度母带（`youtube` -14 / `bilibili` & `podcast` -16 / `broadcast` -23 LUFS）与 `sidechaincompress` 人声包络 BGM 自动避让，全面接入桌面导出面板、CLI（`hotclip bilingual` / `hotclip master`）与 16 工具 MCP（`format_bilingual_subtitles` / `master_audio_track`），同时清零全部 33 条 lint 警告并升级 `tar` 保持 19 条 `pnpm.overrides` 0 漏洞。
+
+### v0.42.1
 
 **[改完字幕可以再次导入](docs/releases/v0.42.1.md)**。两个词在第 0.5 秒相接时，补上的“新词”会留在第 0.5 秒，原词的时间和说话人编号保持不变。要保留逐词信息就用带时间的 JSON，按句改字可以用 SRT。锁定剪点导出时，片头和片尾补的字也会保留。
 
@@ -75,7 +79,7 @@
 
 打开[15 秒免安装审片挑战](https://xixihhhh.github.io/hotclip/review-challenge.html)，把旧批准交给只改了一个数字的新片。页面下载后可离线复验。
 
-从[每周回顾、双人播客、游戏分屏和课程横竖双版](docs/recipes/README.md)中选择配方。分享前用 `inspect-recipe` 检查，再用 `sanitize-recipe` 生成脱敏 JSON。改错字时打开「仅校字幕，锁定剪点」，或运行 `clip --captions-only`，保留原剪点与停顿，自动生成新的审片包。[审片与回导](docs/review.md) · [发布说明](docs/releases/v0.42.1.md)
+从[每周回顾、双人播客、游戏分屏和课程横竖双版](docs/recipes/README.md)中选择配方。分享前用 `inspect-recipe` 检查，再用 `sanitize-recipe` 生成脱敏 JSON。改错字时打开「仅校字幕，锁定剪点」，或运行 `clip --captions-only`，保留原剪点与停顿，自动生成新的审片包。[审片与回导](docs/review.md) · [发布说明](docs/releases/v0.43.0.md)
 
 ### v0.39.0
 
@@ -111,7 +115,7 @@
 - **弹幕与直播聊天直接进爆点判断**：自动识别并转换 Twitch、YouTube、Kick、B站录播姬（`.xml`）与抖音录制（`.jsonl`）聊天记录——礼物/SC/点赞高权重计分、单人刷屏封顶。
 - **切完能直接发，也能进专业软件接力**：一次产出竖屏成片、12 套动效字幕、封面、文案、分平台发布包、离线手机框 **`review.html`**、可编辑**剪映/CapCut 草稿**、**FCPXML v1.10**、**CMX3600 EDL** 及 **`shot-manifest.json`**。
 - **发出去还会越切越准**：每条成片带稳定内容 ID，导入平台真实播放/互动 CSV 或 JSON（或接入默认仅建草稿的 Postiz / `social-auto-upload` 桥接）后，自动运行本地 A/B 实验并把高/低表现规律回流下一轮选段。
-- **睡觉也在出片**：7×24 录播监听、持久任务队列、Headless CLI 与零克隆 14 工具 MCP，让创作者与 AI Agent 一句话完成交付。
+- **睡觉也在出片**：7×24 录播监听、持久任务队列、Headless CLI 与零克隆 16 工具 MCP，让创作者与 AI Agent 一句话完成交付。
 
 ## 直播切片怎么做？三步出片
 
@@ -166,17 +170,17 @@ scoop bucket add xixihhhh https://github.com/xixihhhh/scoop-bucket && scoop inst
 
 ## 🤖 AI Agent 快速接入（零克隆 MCP）
 
-无需克隆仓库，直接通过 **14 工具本地 MCP Server** 接入 Claude Code、Claude Desktop、Cursor 或任意 MCP 客户端：
+无需克隆仓库，直接通过 **16 工具本地 MCP Server** 接入 Claude Code、Claude Desktop、Cursor 或任意 MCP 客户端：
 
 ```bash
 # Claude Code 一行注册（直接拉取 GitHub Release 压缩包）
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.0/hotclip-mcp-0.43.0.tgz
 
 # OpenAI Codex CLI 一行注册
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.0/hotclip-mcp-0.43.0.tgz
 
 # 或直接通过 stdio 启动
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.0/hotclip-mcp-0.43.0.tgz
 ```
 
 也可直接写入 MCP 客户端配置（`claude_desktop_config.json` / `.mcp.json` 等）：
@@ -186,7 +190,7 @@ npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz"],
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.43.0/hotclip-mcp-0.43.0.tgz"],
       "env": {
         "HOTCLIP_LLM_BASE_URL": "http://localhost:11434/v1",
         "HOTCLIP_LLM_MODEL": "qwen3:8b"
@@ -197,7 +201,7 @@ npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp
 ```
 
 - **插件与技能生态**：仓库同步提供 **`plugin.json`**（通用插件含 `extensions["com.openai"]`）、**`.agents/plugins`**（Codex 插件市场）、**`.codex-plugin`**、**`.claude-plugin`**、**`.cursor-plugin`**、**`.clawhub`**、**`skills.sh.json`**、**`packages/hotclip-mcp/server.json`**（官方 MCP Registry）与 **`install.md`**，并保留 `skills/hotclip/SKILL.md`。
-- **14 工具完整能力**：`ingest_url`、`transcribe_video`、`search_evidence`、`detect_highlights`、`clip_video`、`stitch_segments`、`export_jianying`、`export_shot_manifest`、`score_deformation`、`ingest_feedback`、`export_fcpxml`、`export_review_page`、`inspect_recipe` 与 `sanitize_recipe`。
+- **16 工具完整能力**：`ingest_url`、`transcribe_video`、`search_evidence`、`detect_highlights`、`clip_video`、`stitch_segments`、`export_jianying`、`export_shot_manifest`、`score_deformation`、`ingest_feedback`、`export_fcpxml`、`export_review_page`、`inspect_recipe`、`sanitize_recipe`、`format_bilingual_subtitles` 与 `master_audio_track`。
 
 ## 竞品对比与 HotClip 的五大护城河
 
@@ -206,7 +210,7 @@ npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp
 | 维度 | **HotClip** | OpusClip / Klap / Vizard 等 SaaS | 剪映 / CapCut 智能切片 | 开源切片工具（`autoclip` / `FunClip`） |
 |---|---|---|---|---|
 | **价格与限制** | **免费开源（AGPL-3.0）** · 无积分、无水印、不限时长 | $15–29+/月，按源分钟扣积分，结转期限取决于套餐，免费档有水印 | 核心智能切片与自动字幕进会员 / Pro | 免费开源 |
-| **产品形态** | **桌面端（Win/macOS/Linux）** + CLI + 零克隆 14 工具 MCP | 网页 SaaS | 桌面 / 移动 / 网页 | `autoclip`：Tauri 桌面端；`FunClip`：CLI / Gradio |
+| **产品形态** | **桌面端（Win/macOS/Linux）** + CLI + 零克隆 16 工具 MCP | 网页 SaaS | 桌面 / 移动 / 网页 | `autoclip`：Tauri 桌面端；`FunClip`：CLI / Gradio |
 | **素材隐私** | [可离线剪辑，云端功能按需启用](PRIVACY.md) | 必须上传云端 | 云端处理为主 | 本地 / 自部署 |
 | **1. 非连续多片段拼接** | **支持** — 把相隔十几分钟的铺垫与反转/痛点→实测→价格拼成一条 | 极少 / 连续区间为主 | 仅支持连续区间 | 仅支持连续区间 |
 | **2. 十路多模态证据链** | **支持** — ASR + 全球弹幕/聊天 + YouTube 最多重播热力图 + 响度 + TransNetV2 镜头 + 表情 + VLM + OCR + 审阅偏好与平台表现记忆 | 黑盒打分 | 黑盒打分 | 主要依赖文本逐字稿 |
@@ -270,7 +274,7 @@ HotClip 与另外两个同作者开源项目通过统一的 **`shot-manifest.jso
 - **播客主 / 访谈节目**：支持直接订阅 **播客 RSS** 或导入多人对谈视频——**多机位播客自动切镜**按 `S1`/`S2` 发言人自动切竖屏或双人分屏，纯音频自动合成波形 **Audiogram** 视频。
 - **带货与多账号矩阵团队（已授权）**：商品转化逻辑选段、**120+ 违禁词扫描**、**变形度评分**、一片多版差异化包装与分平台发布包一次齐套。
 - **知识区 UP 主 / 口播创作者**：自动去气口剪口头禅、逐句稿即点即改与热词词表、完整 SRT 导出，以及 **AI 风格克隆**保持系列栏目统一调性。
-- **AI Agent 与自动化管线**：一行接入 `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz`，让 Claude Code、Codex 或自动化工作流全本地完成拉片、选段、克隆风格、导出 FCPXML / `review.html` 与出片。
+- **AI Agent 与自动化管线**：一行接入 `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.0/hotclip-mcp-0.43.0.tgz`，让 Claude Code、Codex 或自动化工作流全本地完成拉片、选段、克隆风格、导出 FCPXML / `review.html` 与出片。
 
 ## 功能一览
 
@@ -376,13 +380,14 @@ pnpm cli doctor --download                                                      
 pnpm quality:eval                                                                 # 本地黄金集 CER/WER 与 recall@K
 ```
 
-- **零克隆 MCP**：`npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.42.1/hotclip-mcp-0.42.1.tgz`（附 `.agents/plugins`、`.claude-plugin` 与 `.clawhub`）。
+- **零克隆 MCP**：`npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.0/hotclip-mcp-0.43.0.tgz`（附 `.agents/plugins`、`.claude-plugin` 与 `.clawhub`）。
 - **本机视觉模型对比**：`HOTCLIP_VISION_MODELS=qwen3-vl:4b,qwen3.5:4b pnpm quality:eval:vision` 在同一组接触表上横向评测本机 Ollama 视觉模型。
 - **自带模型更自由**：默认免费本地模型，也可一键接 [Atlas Cloud](https://www.atlascloud.ai)、DeepSeek、百炼、GLM、Kimi、硅基流动、OpenRouter、OpenAI、fal.ai 或本机 Ollama 全离线运行。
 </details>
 
 ## 最近更新
 
+- **[v0.43.0](docs/releases/v0.43.0.md)** (2026-12-30) 双语字幕光学断行与 CPS 校对引擎、广播级两遍 EBU R128 响度母带与人声包络 BGM 自动避让、16 工具 MCP、33 条 lint 警告与安全漏洞清零。
 - **[v0.42.1](docs/releases/v0.42.1.md)** (2026-12-30) 修复改字后 JSON 无法回导、剪点处丢字和 SRT 跨说话人合行。
 - **[v0.42.0](docs/releases/v0.42.0.md)** (2026-12-28) 内置有声示例和锁剪点校字、跨项目品牌标题、首启试编码。
 - **[v0.41.2](docs/releases/v0.41.2.md)** (2026-12-28) 离线审片挑战、示例转真实素材、拼接音轨时间修复。

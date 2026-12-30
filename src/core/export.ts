@@ -54,6 +54,20 @@ import {
   hasSoundDesignWork,
   type SfxCue,
 } from "./sound-design";
+import { masterAudioTrack } from "./audio-mastering";
+import {
+  resolveLoudnessTarget,
+  type AudioMasteringReport,
+  type LoudnessPresetId,
+} from "../shared/audio-mastering";
+import {
+  buildBilingualSubtitles,
+  exportBilingualAss,
+  exportBilingualSrt,
+  exportBilingualVtt,
+  type BilingualExportFormat,
+  type BilingualSubtitleReport,
+} from "../shared/bilingual-subtitles";
 import { detectUiCrop, type UiCrop } from "./uicrop";
 import { generateCropPlan, renderCropXExpr, mapToOutputTime, remapCropKeyframes, type CropPlan } from "./reframe";
 import type { AnalysisVideoOptions } from "./analysis-video";
@@ -277,6 +291,10 @@ export interface ClipRenderOutcome {
   stitchedPieces: number;
   /** True when audio was matched to the -14 LUFS social loudness target. */
   loudnessNormalized: boolean;
+  /** Two-pass EBU R128 loudness mastering & auto-ducking QC telemetry. */
+  audioMastering?: AudioMasteringReport | null;
+  /** Bilingual subtitle optical wrapping & CPS proofing telemetry. */
+  bilingualReport?: BilingualSubtitleReport | null;
   /** True when basic or learned audio cleanup was requested. */
   denoised: boolean;
   /** Requested/applied audio cleanup tier; absent on legacy exports. */
@@ -376,6 +394,25 @@ export interface ExportRenderOptions {
   fontsDir?: string;
   /** Match audio to the -14 LUFS social loudness target (EBU R128 loudnorm). */
   normalizeLoudness?: boolean;
+  /** EBU R128 loudness target preset (youtube -14, bilibili/podcast -16, broadcast -23). */
+  loudnessPreset?: LoudnessPresetId;
+  /** Run true two-pass EBU R128 mastering (Pass 1 measurement + linear Pass 2). */
+  twoPassMastering?: boolean;
+  /** Vocal-envelope BGM auto-ducking parameters (gain/duck depth/attack/release). */
+  bgmDucking?: { bgmGainDb?: number; duckDb?: number; attackMs?: number; releaseMs?: number };
+  /** Enable bilingual optical line-wrapping, CPS heat proofing, and dual-style export. */
+  bilingualOptical?: boolean;
+  /** Bilingual sidecar format when exporting subtitles (ass | srt | vtt). */
+  bilingualFormat?: BilingualExportFormat;
+  /** Optional dual-style ASS font/color/margin overrides for bilingual export. */
+  bilingualStyle?: {
+    primaryFontSize?: number;
+    secondaryFontSize?: number;
+    primaryColor?: string;
+    secondaryColor?: string;
+    primaryMarginV?: number;
+    secondaryMarginV?: number;
+  };
   /** 基础降噪:压直播回放常见底噪/电流声(高通×2+afftdn,先于响度标准化)。 */
   denoise?: boolean;
   /** `smart` uses the optional 48 kHz local speech model and falls back to `basic`. */
@@ -471,6 +508,10 @@ export interface ExportedClip {
   colorInspectionFailed?: boolean;
   /** Effective audio cleanup tier for completion/headless status. */
   audioEnhancement?: AudioEnhancementReceipt["applied"];
+  /** Two-pass EBU R128 loudness mastering & auto-ducking QC report. */
+  audioMastering?: AudioMasteringReport | null;
+  /** Bilingual subtitle optical layout & CPS proofing report. */
+  bilingualReport?: BilingualSubtitleReport | null;
   /** 出片质检报告;质检关闭或检测失败为 null/undefined。 */
   qa?: ClipQaReport | null;
 }
@@ -1037,8 +1078,14 @@ async function exportBatch(
       // before SFX/BGM. Defer both denoise and loudness to that post-pass so
       // inference sees the final edit and loudness is measured after it.
       const smartDenoise = Boolean(options.denoise && options.denoiseMode === "smart");
+      const wantTwoPassMaster = Boolean(
+        options.normalizeLoudness &&
+          (options.twoPassMastering ||
+            (options.loudnessPreset && options.loudnessPreset !== "youtube") ||
+            (options.bgmPath && options.bgmDucking))
+      );
       const baseDenoise = smartDenoise ? false : options.denoise;
-      const baseNormalizeLoudness = smartDenoise ? false : options.normalizeLoudness;
+      const baseNormalizeLoudness = smartDenoise || wantTwoPassMaster ? false : options.normalizeLoudness;
       const cutOptions: CutOptions = trackPlan
         ? { ...sourceStreams, trackPlan, autoZoom, visualEnhance, color: activeColor, subtitlePath, fontsDir: subtitlePath ? options.fontsDir : undefined, normalizeLoudness: baseNormalizeLoudness, denoise: baseDenoise, muteRanges: sensitiveMuteRanges, watermark, metadata: aigcMeta, crf: options.crf, encoder: videoEncoder }
         : {
@@ -1345,12 +1392,34 @@ async function exportBatch(
           : { requested: "basic", applied: "basic" };
       }
 
-      // 声音设计(音效打点 + BGM 闪避):成片完全组装好之后做一遍音频后处理
-      // (视频流复制零画质损失),质检在其后照常复核最终混音。失败保留原片
-      // ——音效是锦上添花,绝不拖垮出片。
+      // 声音设计(音效打点 + BGM 闪避) + 真两遍 EBU R128 母带:
+      // 成片完全组装好之后做音频后处理(视频流复制零画质损失),质检在其后照常复核最终混音。
       let sfxApplied: SfxCue[] = [];
       let bgmMixed = false;
-      if (options.sfx || options.bgmPath) {
+      let audioMasteringReport: AudioMasteringReport | null = null;
+      const combinedMasterWithBgm = Boolean(wantTwoPassMaster && options.bgmPath && !options.sfx && srcInfo?.hasAudio !== false);
+      if (combinedMasterWithBgm) {
+        try {
+          audioMasteringReport = await masterAudioTrack({
+            inputPath: outPath,
+            outputPath: outPath,
+            preset: options.loudnessPreset ?? "youtube",
+            bgm: {
+              bgmPath: options.bgmPath!,
+              bgmGainDb: options.bgmDucking?.bgmGainDb,
+              duckDb: options.bgmDucking?.duckDb,
+              attackMs: options.bgmDucking?.attackMs,
+              releaseMs: options.bgmDucking?.releaseMs,
+            },
+            signal,
+          });
+          bgmMixed = true;
+        } catch (e) {
+          if (signal?.aborted) throw e;
+          if (lock) throw new Error("未能保留原有混音，请检查音乐文件");
+          console.error(`two-pass mastering with BGM failed for clip ${clip.id}, kept original:`, e);
+        }
+      } else if (options.sfx || options.bgmPath) {
         const shift = coldOpenSec ?? 0;
         const soundDur = clipDuration + shift;
         // 拼接缝(输出时间轴):whoosh 卡在观众必然感知到的内容跳变处
@@ -1379,7 +1448,7 @@ async function exportBatch(
                 bgmPath: options.bgmPath,
                 hasAudio: srcInfo?.hasAudio,
                 durationSec: soundDur,
-                normalizeLoudness: options.normalizeLoudness,
+                normalizeLoudness: wantTwoPassMaster ? false : options.normalizeLoudness,
               },
               signal
             );
@@ -1390,6 +1459,20 @@ async function exportBatch(
             if (lock) throw new Error("未能保留原有混音，请检查音乐文件");
             console.error(`sound design failed for clip ${clip.id}, kept original:`, e);
           }
+        }
+      }
+
+      if (wantTwoPassMaster && !audioMasteringReport && srcInfo?.hasAudio !== false) {
+        try {
+          audioMasteringReport = await masterAudioTrack({
+            inputPath: outPath,
+            outputPath: outPath,
+            preset: options.loudnessPreset ?? "youtube",
+            signal,
+          });
+        } catch (e) {
+          if (signal?.aborted) throw e;
+          console.error(`two-pass loudness mastering failed for clip ${clip.id}, kept original:`, e);
         }
       }
 
@@ -1438,6 +1521,7 @@ async function exportBatch(
             );
         const qaOptsBase = {
           loudnessNormalized: Boolean(options.normalizeLoudness),
+          targetLufs: options.loudnessPreset ? resolveLoudnessTarget({ preset: options.loudnessPreset }).targetI : -14,
           words: clip.words,
           segments: plan ? plan.segments : [{ startSec: clip.startSec, endSec: clip.endSec }],
           contentHits,
@@ -1555,9 +1639,10 @@ async function exportBatch(
         { maxBuffer: 8 * 1024 * 1024 }
       ).then(() => true, () => false);
 
-      // SRT 字幕文件:与烧录字幕同一套词/断行/时间基(跳剪重映射后),
+      // SRT / 双语光学字幕文件:与烧录字幕同一套词/断行/时间基(跳剪重映射后),
       // 平台原生字幕上传与二次精修用
-      if (options.subtitleFile && wantCaptions) {
+      let bilingualReport: BilingualSubtitleReport | null = null;
+      if ((options.subtitleFile || options.bilingualOptical) && wantCaptions) {
         // cold-open 后正片词整体后移;qa 修复裁头则整体前移
         const shift = (coldOpenSec ?? 0) - headTrimSec;
         let relWords = captionWords!.map((w) => ({
@@ -1589,10 +1674,51 @@ async function exportBatch(
         // 断行点与词同基:正片整体平移后,跳剪的强制断行时刻也要同步平移;
         // cold-open 接缝处强制断行(钩子行与正片首句不并行)
         const breaks = [...(shift > 0 ? [shift] : []), ...(plan?.breaks ?? []).map((b) => b + shift)];
-        const srt = buildSrt(srtLinesFromWords(relWords, lock ? captionPauseBreaks(relWords, breaks) : breaks, relTrans, { readability: true, endSec: finalDurationSec }));
-        if (srt.trim()) {
-          await writeFile(outPath.replace(/\.mp4$/, ".srt"), srt, "utf8")
-            .then(() => writtenSubtitles.add(outPath)).catch((e) => { if (lock) throw e; });
+        const plannedSrtLines = srtLinesFromWords(relWords, lock ? captionPauseBreaks(relWords, breaks) : breaks, relTrans, { readability: true, endSec: finalDurationSec });
+        if (options.subtitleFile) {
+          const srt = buildSrt(plannedSrtLines);
+          if (srt.trim()) {
+            await writeFile(outPath.replace(/\.mp4$/, ".srt"), srt, "utf8")
+              .then(() => writtenSubtitles.add(outPath)).catch((e) => { if (lock) throw e; });
+          }
+        }
+        if (options.bilingualOptical && plannedSrtLines.length > 0) {
+          const bDoc = buildBilingualSubtitles(
+            plannedSrtLines.map((line, idx) => ({
+              id: idx + 1,
+              startSec: line.startSec,
+              endSec: line.endSec,
+              text: line.text,
+              secondary: line.secondary,
+            })),
+            relTrans.length > 0 ? relTrans : undefined,
+            {
+              vertical: Boolean(options.vertical),
+              primaryStyle: options.bilingualStyle
+                ? {
+                    ...(options.bilingualStyle.primaryFontSize ? { fontSize: options.bilingualStyle.primaryFontSize } : {}),
+                    ...(options.bilingualStyle.primaryColor ? { primaryColor: options.bilingualStyle.primaryColor } : {}),
+                    ...(options.bilingualStyle.primaryMarginV !== undefined ? { marginV: options.bilingualStyle.primaryMarginV } : {}),
+                  }
+                : undefined,
+              secondaryStyle: options.bilingualStyle
+                ? {
+                    ...(options.bilingualStyle.secondaryFontSize ? { fontSize: options.bilingualStyle.secondaryFontSize } : {}),
+                    ...(options.bilingualStyle.secondaryColor ? { primaryColor: options.bilingualStyle.secondaryColor } : {}),
+                    ...(options.bilingualStyle.secondaryMarginV !== undefined ? { marginV: options.bilingualStyle.secondaryMarginV } : {}),
+                  }
+                : undefined,
+            }
+          );
+          bilingualReport = bDoc.report;
+          const bFmt = options.bilingualFormat ?? "ass";
+          if (bFmt === "ass") {
+            await writeFile(outPath.replace(/\.mp4$/, ".bilingual.ass"), exportBilingualAss(bDoc), "utf8").catch(() => {});
+          } else if (bFmt === "vtt") {
+            await writeFile(outPath.replace(/\.mp4$/, ".bilingual.vtt"), exportBilingualVtt(bDoc), "utf8").catch(() => {});
+          } else {
+            await writeFile(outPath.replace(/\.mp4$/, ".bilingual.srt"), exportBilingualSrt(bDoc), "utf8").catch(() => {});
+          }
         }
       }
 
@@ -1616,6 +1742,8 @@ async function exportBatch(
         colorConversionSkipped: Boolean(hdrDetected && !activeColor),
         colorInspectionFailed,
         audioEnhancement: audioEnhancement?.applied,
+        audioMastering: audioMasteringReport,
+        bilingualReport,
         qa: qaReport,
       });
       if (fillerHits.length > 0) {
@@ -1672,6 +1800,8 @@ async function exportBatch(
         retakesRemoved: retakeHits.length,
         stitchedPieces: stitched ? pieces.length : 0,
         loudnessNormalized: Boolean(options.normalizeLoudness),
+        audioMastering: audioMasteringReport,
+        bilingualReport,
         denoised: Boolean(options.denoise),
         audioEnhancement,
         visualEnhance,
@@ -2000,7 +2130,7 @@ async function exportBatch(
           qa: r.qa ?? null,
           // 发布文案(标题/话题/简介),同内容也落在 mp4 旁的 .post.txt
           publish: spec?.publish ?? null,
-          ...(spec?.meta ?? {}),
+          ...spec?.meta,
         };
       }),
     };

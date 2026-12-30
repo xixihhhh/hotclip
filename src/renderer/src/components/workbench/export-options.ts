@@ -44,6 +44,24 @@ export function buildRenderToggles(opts: {
     flashForward: prefs.flashForward,
     alsoLandscape: prefs.alsoLandscape,
     normalizeLoudness: prefs.normalizeLoudness,
+    loudnessPreset: prefs.loudnessPreset,
+    twoPassMastering: prefs.twoPassMastering,
+    bgmDucking: prefs.bgmPath
+      ? {
+          bgmGainDb: prefs.bgmGainDb,
+          duckDb: prefs.bgmDuckDb,
+          attackMs: prefs.bgmAttackMs,
+          releaseMs: prefs.bgmReleaseMs,
+        }
+      : undefined,
+    bilingualOptical: prefs.bilingualOptical,
+    bilingualFormat: prefs.bilingualFormat,
+    bilingualStyle: prefs.bilingualOptical
+      ? {
+          primaryColor: prefs.bilingualPrimaryColor,
+          secondaryColor: prefs.bilingualSecondaryColor,
+        }
+      : undefined,
     denoise: prefs.denoise,
     denoiseMode: prefs.denoiseMode,
     muteTerms: prefs.muteSensitive && prefs.sensitiveWords.length > 0 ? prefs.sensitiveWords : undefined,

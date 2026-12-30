@@ -2,7 +2,7 @@
  * HotClip MCP Server 入口(stdio):
  *   pnpm mcp（仓库内开发），或按 install.md 从 GitHub Release 安装。
  * 在 Claude Code / Claude Desktop / Cursor / Codex / OpenClaw 注册后,
- * Agent 可直接组合调用 14 个本地视频管线工具(素材全程不出电脑)。
+ * Agent 可直接组合调用 16 个本地视频管线工具(素材全程不出电脑)。
  * 协议逻辑见 protocol.ts,管线实现与桌面端/录播监听共用 core/pipeline.ts。
  *
  * LLM 配置走环境变量:HOTCLIP_LLM_BASE_URL / HOTCLIP_LLM_MODEL /
@@ -65,6 +65,19 @@ import {
   type McpShotClipInput,
 } from "./shot-manifest-tool";
 import { handleMcpMessage, MCP_SERVER_VERSION, MCP_TOOLS, type JsonRpcMessage } from "./protocol";
+import { masterAudioTrack } from "../core/audio-mastering";
+import { isLoudnessPresetId } from "../shared/audio-mastering";
+import {
+  buildBilingualSubtitles,
+  exportBilingualAss,
+  exportBilingualSrt,
+  exportBilingualVtt,
+  parseSubtitleCues,
+  type BilingualExportFormat,
+  type BilingualStyleSpec,
+  type SubtitleCue,
+  type SubtitleTrackFormat,
+} from "../shared/bilingual-subtitles";
 
 function fmtClock(sec: number): string {
   const s = Math.max(0, sec);
@@ -180,6 +193,126 @@ const DEFORMATION_HINTS: Record<keyof TransformInputs, string> = {
 
 /** 工具实现:返回给 Agent 的文本。 */
 export async function executeTool(name: string, args: Record<string, unknown>): Promise<string> {
+  if (name === "format_bilingual_subtitles") {
+    const inferExt = (p: string): SubtitleTrackFormat | undefined => {
+      const ext = extname(p).toLowerCase();
+      if (ext === ".srt") return "srt";
+      if (ext === ".vtt") return "vtt";
+      if (ext === ".json") return "json";
+      return undefined;
+    };
+    const toFormat = (v: unknown): SubtitleTrackFormat | undefined =>
+      v === "srt" || v === "vtt" || v === "json" ? v : undefined;
+
+    let primaryCues: SubtitleCue[];
+    let baseStem = "bilingual";
+    if (typeof args.primaryPath === "string" && args.primaryPath.trim()) {
+      const abs = resolve(args.primaryPath.trim());
+      baseStem = basename(abs, extname(abs)) || "bilingual";
+      primaryCues = parseSubtitleCues(await readFile(abs, "utf8"), toFormat(args.primaryFormat) ?? inferExt(abs));
+    } else if (typeof args.primaryText === "string" && args.primaryText.trim()) {
+      primaryCues = parseSubtitleCues(args.primaryText, toFormat(args.primaryFormat));
+    } else {
+      primaryCues = (Array.isArray(args.primaryCues) ? args.primaryCues : []) as SubtitleCue[];
+    }
+
+    let secondaryCues: SubtitleCue[] | undefined;
+    if (typeof args.secondaryPath === "string" && args.secondaryPath.trim()) {
+      const abs = resolve(args.secondaryPath.trim());
+      secondaryCues = parseSubtitleCues(await readFile(abs, "utf8"), toFormat(args.secondaryFormat) ?? inferExt(abs));
+    } else if (typeof args.secondaryText === "string" && args.secondaryText.trim()) {
+      secondaryCues = parseSubtitleCues(args.secondaryText, toFormat(args.secondaryFormat));
+    } else if (Array.isArray(args.secondaryCues) && args.secondaryCues.length > 0) {
+      secondaryCues = args.secondaryCues as SubtitleCue[];
+    }
+
+    const doc = buildBilingualSubtitles(primaryCues, secondaryCues, {
+      vertical: args.vertical === true,
+      maxPrimaryUnits: typeof args.maxPrimaryUnits === "number" ? args.maxPrimaryUnits : undefined,
+      maxSecondaryUnits: typeof args.maxSecondaryUnits === "number" ? args.maxSecondaryUnits : undefined,
+      maxLines: typeof args.maxLines === "number" ? args.maxLines : undefined,
+      alignmentStrategy: args.alignmentStrategy === "index" ? "index" : "overlap",
+      cjkCpsWarn: typeof args.cjkCpsWarn === "number" ? args.cjkCpsWarn : undefined,
+      latinCpsWarn: typeof args.latinCpsWarn === "number" ? args.latinCpsWarn : undefined,
+      primaryStyle:
+        args.primaryStyle && typeof args.primaryStyle === "object"
+          ? (args.primaryStyle as Partial<BilingualStyleSpec>)
+          : undefined,
+      secondaryStyle:
+        args.secondaryStyle && typeof args.secondaryStyle === "object"
+          ? (args.secondaryStyle as Partial<BilingualStyleSpec>)
+          : undefined,
+    });
+
+    const format =
+      args.format === "ass" || args.format === "srt" || args.format === "vtt" || args.format === "all"
+        ? args.format
+        : "ass";
+    const rendered: Partial<Record<BilingualExportFormat, string>> = {};
+    if (format === "ass" || format === "all") rendered.ass = exportBilingualAss(doc);
+    if (format === "srt" || format === "all") rendered.srt = exportBilingualSrt(doc);
+    if (format === "vtt" || format === "all") rendered.vtt = exportBilingualVtt(doc);
+
+    const writtenPaths: Partial<Record<BilingualExportFormat, string>> = {};
+    if (typeof args.outputPath === "string" && args.outputPath.trim() && format !== "all") {
+      const target = resolve(args.outputPath.trim());
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, rendered[format] ?? "", "utf8");
+      writtenPaths[format] = target;
+    } else if (typeof args.outputDir === "string" && args.outputDir.trim()) {
+      const dir = resolve(args.outputDir.trim());
+      await mkdir(dir, { recursive: true });
+      for (const [fmt, body] of Object.entries(rendered) as Array<[BilingualExportFormat, string]>) {
+        const target = join(dir, `${baseStem}.bilingual.${fmt}`);
+        await writeFile(target, body, "utf8");
+        writtenPaths[fmt] = target;
+      }
+    }
+
+    return JSON.stringify(
+      {
+        format,
+        report: doc.report,
+        style: doc.style,
+        writtenPaths,
+        cues: doc.cues,
+        outputs: rendered,
+      },
+      null,
+      2
+    );
+  }
+
+  if (name === "master_audio_track") {
+    const inputPath = resolve(String(args.inputPath));
+    const ext = extname(inputPath) || ".mp4";
+    const stem = basename(inputPath, ext);
+    const outputPath =
+      typeof args.outputPath === "string" && args.outputPath.trim()
+        ? resolve(args.outputPath.trim())
+        : join(dirname(inputPath), `${stem}-mastered${ext}`);
+    const report = await masterAudioTrack({
+      inputPath,
+      outputPath,
+      preset: isLoudnessPresetId(args.preset) ? args.preset : "youtube",
+      targetI: typeof args.targetI === "number" ? args.targetI : undefined,
+      targetTp: typeof args.targetTp === "number" ? args.targetTp : undefined,
+      targetLra: typeof args.targetLra === "number" ? args.targetLra : undefined,
+      bgm:
+        typeof args.bgmPath === "string" && args.bgmPath.trim()
+          ? {
+              bgmPath: resolve(args.bgmPath.trim()),
+              bgmGainDb: typeof args.bgmGainDb === "number" ? args.bgmGainDb : undefined,
+              duckDb: typeof args.duckDb === "number" ? args.duckDb : undefined,
+              attackMs: typeof args.attackMs === "number" ? args.attackMs : undefined,
+              releaseMs: typeof args.releaseMs === "number" ? args.releaseMs : undefined,
+            }
+          : undefined,
+      verifyOutput: args.verifyOutput !== false,
+    });
+    return JSON.stringify(report, null, 2);
+  }
+
   if (name === "inspect_recipe" || name === "sanitize_recipe") {
     const input = args.recipePath ?? args.recipe;
     if (typeof input !== "string" || !input.trim()) throw new Error("请指定 recipePath 配方文件");

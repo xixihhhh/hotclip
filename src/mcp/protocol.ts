@@ -1,7 +1,7 @@
 /**
  * HotClip MCP 协议层(stdio JSON-RPC 2.0,零依赖手写):
  * 「本地 MCP 切片器」——让 Claude / Codex / Cursor / OpenClaw 等 Agent
- * 组合调用 14 个强类型本地视频管线工具,素材全程不出本机。
+ * 组合调用 16 个强类型本地视频管线工具,素材全程不出本机。
  *
  * 实现 MCP 核心面:initialize / tools/list / tools/call / ping。
  * 本文件是纯逻辑(消息进→响应出,工具执行通过注入),可完整单测;
@@ -13,12 +13,13 @@ import { GENRE_PRESETS } from "../core/genre";
 import { CLIP_LENGTH_RANGES } from "../shared/detection-options";
 import { ALL_CAPTION_STYLE_CHOICES } from "../shared/caption-templates";
 import { SAFE_ZONE_PLATFORMS } from "../shared/safe-zones";
+import { LOUDNESS_PRESET_IDS } from "../shared/audio-mastering";
 
 /** MCP 协议版本(2024-11-05 基线,客户端普遍兼容)。 */
 export const MCP_PROTOCOL_VERSION = "2024-11-05";
 
 /** HotClip MCP Server 版本号。 */
-export const MCP_SERVER_VERSION = "0.42.1";
+export const MCP_SERVER_VERSION = "0.43.0";
 
 export interface JsonRpcMessage {
   jsonrpc?: string;
@@ -551,6 +552,117 @@ export const MCP_TOOLS: McpToolDef[] = [
       required: [],
     },
   },
+  {
+    name: "format_bilingual_subtitles",
+    description:
+      "Align primary and secondary subtitle tracks (JSON/SRT/WebVTT), apply CJK/Latin optical line wrapping (kinsoku line-start/line-end rules, anti-orphan, two-line balance), compute script-aware CPS heat alerts, and export dual-style ASS, bilingual SRT, or bilingual WebVTT locally with zero external APIs.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        primaryPath: { type: "string", description: "Absolute path to primary subtitle file (SRT/VTT/JSON)." },
+        primaryText: { type: "string", description: "Inline primary subtitle text (SRT/VTT/JSON)." },
+        primaryFormat: { type: "string", enum: ["srt", "vtt", "json"], description: "Optional explicit format for primaryText." },
+        primaryCues: {
+          type: "array",
+          minItems: 1,
+          description: "Inline array of primary cues [{ startSec, endSec, text, secondary? }].",
+          items: {
+            type: "object",
+            properties: {
+              startSec: { type: "number", minimum: 0 },
+              endSec: { type: "number", minimum: 0 },
+              text: { type: "string" },
+              secondary: { type: "string" },
+            },
+            required: ["startSec", "endSec", "text"],
+          },
+        },
+        secondaryPath: { type: "string", description: "Optional absolute path to translated/secondary subtitle file (SRT/VTT/JSON)." },
+        secondaryText: { type: "string", description: "Optional inline secondary subtitle text (SRT/VTT/JSON)." },
+        secondaryFormat: { type: "string", enum: ["srt", "vtt", "json"], description: "Optional explicit format for secondaryText." },
+        secondaryCues: {
+          type: "array",
+          minItems: 1,
+          description: "Optional inline array of secondary cues [{ startSec, endSec, text }].",
+          items: {
+            type: "object",
+            properties: {
+              startSec: { type: "number", minimum: 0 },
+              endSec: { type: "number", minimum: 0 },
+              text: { type: "string" },
+            },
+            required: ["startSec", "endSec", "text"],
+          },
+        },
+        format: { type: "string", enum: ["ass", "srt", "vtt", "all"], description: "Export format (default: 'ass')." },
+        vertical: { type: "boolean", description: "Use 9:16 1080x1920 layout preset instead of 16:9 1920x1080 (default: false)." },
+        maxPrimaryUnits: { type: "number", minimum: 6, maximum: 120, description: "Max visual width units per primary line (CJK=2, Latin=1)." },
+        maxSecondaryUnits: { type: "number", minimum: 6, maximum: 160, description: "Max visual width units per secondary line (CJK=2, Latin=1)." },
+        maxLines: { type: "number", minimum: 1, maximum: 4, description: "Max wrapped lines per track (default: 2)." },
+        alignmentStrategy: { type: "string", enum: ["overlap", "index"], description: "Track alignment mode (default: 'overlap')." },
+        cjkCpsWarn: { type: "number", minimum: 3, maximum: 30, description: "CJK reading speed warning threshold in chars/sec (default: 9)." },
+        latinCpsWarn: { type: "number", minimum: 5, maximum: 40, description: "Latin reading speed warning threshold in chars/sec (default: 20)." },
+        primaryStyle: {
+          type: "object",
+          description: "Optional dual-style ASS overrides for the Primary style.",
+          properties: {
+            fontName: { type: "string" },
+            fontSize: { type: "number", minimum: 12, maximum: 200 },
+            primaryColor: { type: "string" },
+            outlineColor: { type: "string" },
+            marginV: { type: "number", minimum: 0, maximum: 1200 },
+            marginL: { type: "number", minimum: 0, maximum: 400 },
+            marginR: { type: "number", minimum: 0, maximum: 400 },
+            bold: { type: "boolean" },
+          },
+        },
+        secondaryStyle: {
+          type: "object",
+          description: "Optional dual-style ASS overrides for the Secondary style.",
+          properties: {
+            fontName: { type: "string" },
+            fontSize: { type: "number", minimum: 10, maximum: 180 },
+            primaryColor: { type: "string" },
+            outlineColor: { type: "string" },
+            marginV: { type: "number", minimum: 0, maximum: 1200 },
+            marginL: { type: "number", minimum: 0, maximum: 400 },
+            marginR: { type: "number", minimum: 0, maximum: 400 },
+            bold: { type: "boolean" },
+          },
+        },
+        outputPath: { type: "string", description: "Optional file path to write the formatted subtitle (single format)." },
+        outputDir: { type: "string", description: "Optional directory to write formatted output file(s)." },
+      },
+      required: [],
+    },
+  },
+  {
+    name: "master_audio_track",
+    description:
+      "Run broadcast-grade two-pass FFmpeg EBU R128 loudness mastering (youtube -14 LUFS / bilibili & podcast -16 LUFS / broadcast -23 LUFS) with optional vocal-envelope BGM auto-ducking via sidechaincompress. Copies video streams untouched and returns before/after measured LUFS and True Peak QC telemetry.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        inputPath: { type: "string", description: "Absolute path to the source audio or video file." },
+        outputPath: { type: "string", description: "Optional output file path (defaults to <stem>-mastered<ext> next to inputPath)." },
+        preset: {
+          type: "string",
+          enum: [...LOUDNESS_PRESET_IDS],
+          description: "Target loudness preset: youtube (-14 LUFS, -1 dBTP), bilibili/podcast (-16 LUFS, -1.5 dBTP), broadcast (-23 LUFS, -2 dBTP). Default: youtube.",
+        },
+        targetI: { type: "number", minimum: -36, maximum: -5, description: "Optional integrated loudness override (LUFS)." },
+        targetTp: { type: "number", minimum: -9, maximum: 0, description: "Optional true peak ceiling override (dBTP)." },
+        targetLra: { type: "number", minimum: 1, maximum: 20, description: "Optional loudness range target override (LU)." },
+        bgmPath: { type: "string", description: "Optional local BGM audio file to loop and duck under vocals via sidechaincompress." },
+        bgmGainDb: { type: "number", minimum: -40, maximum: 0, description: "Relative BGM level before ducking in dB (default: -16)." },
+        duckDb: { type: "number", minimum: 3, maximum: 30, description: "Target BGM attenuation depth during speech in dB (default: 12)." },
+        attackMs: { type: "number", minimum: 5, maximum: 500, description: "Sidechain compressor attack time in ms (default: 40)." },
+        releaseMs: { type: "number", minimum: 50, maximum: 2000, description: "Sidechain compressor release time in ms (default: 350)." },
+        verifyOutput: { type: "boolean", description: "Re-measure written output file for exact post-encode LUFS/TP report (default: true)." },
+      },
+      required: ["inputPath"],
+    },
+  },
 ];
 
 interface SchemaNode {
@@ -657,6 +769,14 @@ export function validateToolArgs(tool: McpToolDef, args: Record<string, unknown>
     const hasClips = Array.isArray(args.clips) && args.clips.length > 0;
     if (!hasDir && !hasClips) {
       return "缺少必填参数 clipsDir 或 clips（至少提供一个）";
+    }
+  }
+  if (tool.name === "format_bilingual_subtitles") {
+    const hasPath = typeof args.primaryPath === "string" && args.primaryPath.trim().length > 0;
+    const hasText = typeof args.primaryText === "string" && args.primaryText.trim().length > 0;
+    const hasCues = Array.isArray(args.primaryCues) && args.primaryCues.length > 0;
+    if (!hasPath && !hasText && !hasCues) {
+      return "缺少必填参数 primaryPath、primaryText 或 primaryCues（至少提供一个）";
     }
   }
   return null;

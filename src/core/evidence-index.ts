@@ -56,7 +56,11 @@ function sameSource(a: FileFingerprint, b: FileFingerprint): boolean {
 }
 
 function validCapability(capability: string): boolean {
-  return capability.length > 0 && capability.length <= 512 && !/[\u0000-\u001f]/.test(capability);
+  if (capability.length === 0 || capability.length > 512) return false;
+  for (let i = 0; i < capability.length; i++) {
+    if (capability.charCodeAt(i) <= 0x1f) return false;
+  }
+  return true;
 }
 
 export async function readEvidence<T>(

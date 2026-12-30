@@ -103,7 +103,7 @@ export class YunetDetector {
       for (let x = 0; x < n; x++) {
         const src = (y * n + x) * 3;
         // CHW, raw 0-255, BGR channel order (OpenCV-trained)
-        data[0 * n * n + y * n + x] = bgr[src];
+        data[y * n + x] = bgr[src];
         data[1 * n * n + y * n + x] = bgr[src + 1];
         data[2 * n * n + y * n + x] = bgr[src + 2];
       }

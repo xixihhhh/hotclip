@@ -99,7 +99,7 @@ export function missingHookPayoffs(hookText: string | undefined, transcriptText:
   // 转写归一:去掉分隔符后按「数字核」查含(「1,999」→「1999」;30% 查「30」尾随%或％)
   const text = transcriptText.replace(/[,，\s]/g, "");
   const missing: string[] = [];
-  for (const claim of [...new Set(claims)]) {
+  for (const claim of new Set(claims)) {
     const core = claim.replace(/[^\d.]/g, "").replace(/\.$/, "");
     if (core.replace(/\./g, "").length < 2) continue; // 单位数不核对
     if (!text.includes(core)) missing.push(claim);
@@ -249,8 +249,10 @@ export interface QaAssessment {
   silenceSpans: QaSpan[];
   frozenSpans?: QaSpan[];
   loudness: ClipQaReport["loudness"];
-  /** 出片时开了响度标准化才核对 -14 LUFS 目标。 */
+  /** 出片时开了响度标准化才核对目标 LUFS。 */
   loudnessNormalized: boolean;
+  /** 目标响度(LUFS);缺省 -14。 */
+  targetLufs?: number;
   midWordCuts: number | null;
   /** 平台违禁词命中(调用方用 content-lint 扫好传入);缺省 = 没扫。 */
   contentHits?: LintHit[] | null;
@@ -284,9 +286,10 @@ export function assessClipQa(input: QaAssessment): ClipQaReport {
     issues.push(`检测到画面冻结 ${input.frozenSpans!.length} 段(最长 ${fmtSec(longest)}s,建议回放核对)`);
   }
   if (input.loudnessNormalized && input.loudness) {
-    const dev = Math.abs(input.loudness.integratedLufs - -14);
+    const targetLufs = input.targetLufs ?? -14;
+    const dev = Math.abs(input.loudness.integratedLufs - targetLufs);
     if (dev > LOUDNESS_TOLERANCE_LU) {
-      issues.push(`响度 ${input.loudness.integratedLufs.toFixed(1)} LUFS 偏离 -14 目标 ${dev.toFixed(1)} LU`);
+      issues.push(`响度 ${input.loudness.integratedLufs.toFixed(1)} LUFS 偏离 ${targetLufs} 目标 ${dev.toFixed(1)} LU`);
     }
     if (input.loudness.truePeakDb > TRUE_PEAK_CEILING_DB) {
       issues.push(`真峰值 ${input.loudness.truePeakDb.toFixed(1)} dBTP 超过 ${TRUE_PEAK_CEILING_DB} 上限(平台转码有削波风险)`);
@@ -363,8 +366,10 @@ export async function scanClipMedia(path: string, signal?: AbortSignal): Promise
 export interface RunClipQaOptions {
   /** 管线预期成片时长(切片时长 + 高潮前置迷你片)。 */
   expectedDurationSec: number;
-  /** 出片是否开了响度标准化(决定是否核对 -14 LUFS)。 */
+  /** 出片是否开了响度标准化(决定是否核对目标 LUFS)。 */
   loudnessNormalized: boolean;
+  /** 目标响度(LUFS);缺省 -14。 */
+  targetLufs?: number;
   /** 切片覆盖的词(源片绝对时间);缺省跳过切点核对。 */
   words?: TranscriptWord[];
   /** 实际保留的源片段(跳剪后多段);与 words 同为源片绝对时间。 */
@@ -391,6 +396,7 @@ export async function runClipQa(path: string, opts: RunClipQaOptions): Promise<C
     frozenSpans: parseFreezeSpans(stderr, info.durationSec),
     loudness: parseLoudnessSummary(stderr),
     loudnessNormalized: opts.loudnessNormalized,
+    targetLufs: opts.targetLufs,
     midWordCuts: opts.words && opts.segments ? countMidWordCuts(opts.words, opts.segments) : null,
     contentHits: opts.contentHits,
     pacingGapSec: opts.pacingGapSec,
