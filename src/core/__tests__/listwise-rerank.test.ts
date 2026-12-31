@@ -37,13 +37,14 @@ const OLLAMA_QWEN_8B: LlmConfig = {
 const CLOUD_FRONTIER: LlmConfig = {
   baseUrl: "https://api.openai.com/v1",
   apiKey: "sk-test",
-  model: "gpt-4o",
+  model: "gpt-5.6-luna",
 };
 
 describe("shouldUseListwiseRerank", () => {
   it("auto-triggers for compact local models (7B-14B / gemma4 / llama3:8b / qwen3:8b)", () => {
     for (const model of [
       "qwen3:8b",
+      "qwen3.5:4b",
       "qwen2.5:7b",
       "gemma4",
       "gemma4:latest",
@@ -62,12 +63,18 @@ describe("shouldUseListwiseRerank", () => {
 
   it("stays off by default for frontier cloud models and >=15B local models", () => {
     for (const model of [
-      "gpt-4o",
+      "gpt-5.6-luna",
       "gpt-5",
       "claude-sonnet-4-5",
-      "deepseek-chat",
+      "deepseek-v4-flash",
+      "deepseek/deepseek-v4-flash",
+      "deepseek-ai/DeepSeek-V4-Flash",
       "deepseek-reasoner",
+      "qwen/qwen3.5-flash",
+      "qwen-plus",
       "qwen-max",
+      "glm-4.7",
+      "kimi-k2.5",
       "qwen3:32b",
       "llama3.1:70b",
       "gemma4:31b",
@@ -79,7 +86,7 @@ describe("shouldUseListwiseRerank", () => {
   });
 
   it("respects explicit enabled opt-in/opt-out and candidateCount < 2 guard", () => {
-    expect(shouldUseListwiseRerank("gpt-4o", { enabled: true, candidateCount: 4 })).toBe(true);
+    expect(shouldUseListwiseRerank("gpt-5.6-luna", { enabled: true, candidateCount: 4 })).toBe(true);
     expect(shouldUseListwiseRerank("qwen3:8b", { enabled: false, candidateCount: 4 })).toBe(false);
     expect(shouldUseListwiseRerank("qwen3:8b", { enabled: true, candidateCount: 1 })).toBe(false);
   });

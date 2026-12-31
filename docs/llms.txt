@@ -1,6 +1,6 @@
 # HotClip
 
-> HotClip is a free, open-source (AGPL-3.0), local-first video clipper for long videos, livestreams and podcasts. Correct captions with locked cuts, format bilingual subtitles optically, master audio to broadcast EBU R128 with vocal-envelope BGM auto-ducking, and review each delivery against its own media and revision hashes. Current release: v0.43.0 (2026-12-30).
+> HotClip is a free, open-source (AGPL-3.0), local-first video clipper for long videos, livestreams and podcasts. Correct captions with locked cuts, format bilingual subtitles optically, master audio to broadcast EBU R128 with vocal-envelope BGM auto-ducking, and review each delivery against its own media and revision hashes. Current release: v0.43.1 (2026-12-31).
 
 [15-second review challenge](https://xixihhhh.github.io/hotclip/review-challenge.html?lang=en) · [Local CLI or source build](https://github.com/xixihhhh/hotclip/blob/main/install.md)
 
@@ -16,7 +16,7 @@ Final Cut Pro and DaVinci Resolve import FCPXML 1.10 natively. For Premiere Pro 
 ## Recipes and caption corrections
 
 - Keep timed JSON to preserve word times and speaker IDs. A word inserted at a shared boundary may have zero duration only inside `segments[].words[]` with `timingSource` set to `edited`. SRT carries cue text and millisecond timestamps.
-- Use [the four embedded recipes](https://github.com/xixihhhh/hotclip/tree/v0.43.0/docs/recipes) in the desktop app, `hotclip clip --recipe` or MCP `clip_video`. Check `recipePath` with `inspect_recipe`, then use `sanitize_recipe` to create a shareable copy.
+- Use [the four embedded recipes](https://github.com/xixihhhh/hotclip/tree/v0.43.1/docs/recipes) in the desktop app, `hotclip clip --recipe` or MCP `clip_video`. Check `recipePath` with `inspect_recipe`, then use `sanitize_recipe` to create a shareable copy.
 - Use `--captions-only --clips previous/clips.json --subtitles corrected.srt` or `captionsOnly: true` in MCP for local cut-locked corrections. Source SRT, VTT and timed JSON word lists are supported. Send the new review directory for approval.
 
 ## Links
@@ -33,6 +33,7 @@ Final Cut Pro and DaVinci Resolve import FCPXML 1.10 natively. For Premiere Pro 
 
 ## Key facts
 
+- v0.43.1 LLM presets & toolchain hygiene: refreshed the SiliconFlow preset default from `deepseek-ai/DeepSeek-V3` to `deepseek-ai/DeepSeek-V4-Flash` with exact-match persisted migration (preserving user customizations), aligned frontier rerank guards and CLI/MCP examples, and pinned `"packageManager": "pnpm@10.34.9"` across local Corepack and GitHub Actions without `pnpm/action-setup` conflicts.
 - v0.43.0 bilingual optical subtitles & broadcast mastering: zero-API bilingual optical layout & CPS engine (`src/shared/bilingual-subtitles.ts`) aligning JSON/SRT/WebVTT tracks with CJK/Latin kinsoku line-start/line-end rules, anti-orphan balancing, script-aware CPS heat alerts, and dual-style ASS/SRT/WebVTT export; broadcast-grade two-pass FFmpeg EBU R128 loudness mastering (`youtube` -14 / `bilibili` & `podcast` -16 / `broadcast` -23 LUFS) with vocal-envelope `sidechaincompress` BGM auto-ducking and before/after LUFS/True Peak QC telemetry across Desktop, CLI (`bilingual`, `master`), and 16-tool MCP (`format_bilingual_subtitles`, `master_audio_track`).
 - v0.28 transcript workflow: import original-language UTF-8 SRT/WebVTT without ASR; preserve cue bounds and mark within-cue timing estimated. Unicode-aware cross-sentence search, virtualized long transcripts and selective alignment preview/listen/apply/undo.
 - Evidence search: after an opt-in full visual scan, transcript search also matches confirmed scene descriptions and on-screen text, and each result seeks the source timeline without adding a model or network call.
@@ -42,8 +43,8 @@ Final Cut Pro and DaVinci Resolve import FCPXML 1.10 natively. For Premiere Pro 
 - Export reliability: cancellation from preparation onward, exclusive desktop task ownership, separate stage feedback and safe replacement after successful cut/jump/audiogram/concat/overlay encoding. Previously completed clips remain; not a whole-batch rollback. SRT-only export works without burning captions.
 
 - Price: free, open source (AGPL-3.0-only); no paid tier, no account system
-- [Offline demo](https://github.com/xixihhhh/hotclip/blob/v0.43.0/docs/offline-demo.md) includes a synthetic English interview with source timecode, real pauses and a subtitle typo. Run `hotclip demo-export --out first` and `hotclip demo-export --captions-only --clips first/clips.json --out revised` to export a 1080×1920 MP4 with sound, captions and a fresh review folder each time. Use your own footage for production. Local ASR requires a model download before offline use.
-- [Shared ClipForge titles](https://github.com/xixihhhh/hotclip/blob/v0.43.0/docs/brand-style/README.md) use `brand-style.v1`. Pass `--brand-style` to clip or demo-export, or embed a preset ID or style object as `brand.titleDesign` in a recipe.
+- [Offline demo](https://github.com/xixihhhh/hotclip/blob/v0.43.1/docs/offline-demo.md) includes a synthetic English interview with source timecode, real pauses and a subtitle typo. Run `hotclip demo-export --out first` and `hotclip demo-export --captions-only --clips first/clips.json --out revised` to export a 1080×1920 MP4 with sound, captions and a fresh review folder each time. Use your own footage for production. Local ASR requires a model download before offline use.
+- [Shared ClipForge titles](https://github.com/xixihhhh/hotclip/blob/v0.43.1/docs/brand-style/README.md) use `brand-style.v1`. Pass `--brand-style` to clip or demo-export, or embed a preset ID or style object as `brand.titleDesign` in a recipe.
 - `hotclip doctor --windows --out exports --json` verifies executables, captions, output writes, sample hashes and a one-second H.264/AAC encode. It reports the current host platform.
 - Data by mode: default local media, existing SRT and manual or recipe selections send 0 bytes of project data during offline export. Optional cloud ASR (ElevenLabs) sends extracted audio, cloud vision sends JPEG contact sheets, and cloud text models receive transcripts and compact metadata.
 - LLM highlight detection: bring your own key (any OpenAI-compatible endpoint) or local Ollama for a fully offline pipeline; fresh optional vision settings prefill `qwen3.5:4b`, while persisted user choices remain unchanged; the LLM only picks passages — timestamps are reverse-aligned from the word-level transcript, never guessed

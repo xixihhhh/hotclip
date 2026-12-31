@@ -192,7 +192,7 @@ export interface ListwiseRerankResult {
 const LARGE_PARAM_TAG_RE = /(?:^|[:/_-])(?:1[5-9]|[2-9]\d|\d{3,})(?:\.\d+)?b(?=$|[:/_-])/i;
 /** Known frontier cloud model families where absolute scoring already separates candidates cleanly. */
 const FRONTIER_MODEL_RE =
-  /(?:^|[:/_-])(?:gpt-[45]|o[134](?:[-_]|$)|claude|sonnet|opus|gemini-(?:2\.5|2\.0|1\.5)-pro|deepseek-(?:chat|reasoner|v[23])|qwen-max|qwen-plus|kimi-|glm-4-plus|doubao-pro)/i;
+  /(?:^|[:/_-])(?:gpt-[45]|o[134](?:[-_]|$)|claude|sonnet|opus|gemini-(?:3(?:\.\d+)?|2\.5|2\.0|1\.5)-(?:pro|flash)|deepseek-(?:chat|reasoner|v[234](?:\.\d+)?)|qwen-max|qwen-plus|qwen3\.5-flash|kimi-|glm-4(?:\.\d+|-plus)|doubao-pro)/i;
 /** Compact parameter size tags (0.5B..14B, plus edge tags like e2b/e4b). */
 const COMPACT_PARAM_TAG_RE =
   /(?:^|[:/_-])(?:0\.[5-9]|1(?:\.\d+)?|2(?:\.\d+)?|3(?:\.\d+)?|4(?:\.\d+)?|6|7|8|9|10|11|12|14|e[1-9])b(?=$|[:/_-])/i;

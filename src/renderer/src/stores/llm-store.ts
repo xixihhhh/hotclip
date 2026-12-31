@@ -10,6 +10,10 @@ const STORAGE_KEY = "hotclip-llm";
 const PREFILTER_KEY = "hotclip-prefilter";
 const VISION_KEY = "hotclip-vision";
 
+export const SILICONFLOW_BASE_URL = "https://api.siliconflow.cn/v1";
+export const LEGACY_SILICONFLOW_MODEL = "deepseek-ai/DeepSeek-V3";
+export const SILICONFLOW_DEFAULT_MODEL = "deepseek-ai/DeepSeek-V4-Flash";
+
 /** 两级漏斗第一级的本地端点设置(默认 Ollama + qwen3:4b,默认关)。 */
 export interface PrefilterSettings {
   enabled: boolean;
@@ -61,9 +65,10 @@ export interface LlmPreset {
 }
 
 /**
- * 供应商预设。base_url 都对着各家官方文档核过(2026-08);模型只是起点——
- * 厂商换代很快(deepseek-chat 已于 2026-07-24 下线),所以 UI 提供「拉取模型」
- * 直接问端点要真实清单,不指望这里的名字长期有效。
+ * 供应商预设。base_url 与出厂模型均按各家官方文档核对(2026-12);模型只是起点——
+ * 厂商换代很快(deepseek-chat 已于 2026-07-24 下线,硅基流动默认已由 DeepSeek-V3
+ * 升级至 DeepSeek-V4-Flash),UI 提供「拉取模型」直接问端点要真实清单,不指望这里的
+ * 名字长期有效。
  */
 export const LLM_PRESET_LIST: LlmPreset[] = [
   {
@@ -105,8 +110,8 @@ export const LLM_PRESET_LIST: LlmPreset[] = [
   {
     id: "siliconflow",
     label: "硅基流动",
-    baseUrl: "https://api.siliconflow.cn/v1",
-    model: "deepseek-ai/DeepSeek-V3",
+    baseUrl: SILICONFLOW_BASE_URL,
+    model: SILICONFLOW_DEFAULT_MODEL,
     keyUrl: "https://cloud.siliconflow.cn/account/ak",
   },
   {
@@ -140,13 +145,45 @@ export function presetForBaseUrl(baseUrl: string): LlmPreset | undefined {
 /** 兼容旧引用:仍以 atlas 为默认。 */
 export const LLM_PRESETS = { atlas: LLM_PRESET_LIST[0] } as const;
 
-function load(): LlmConfig {
+function normalizeBaseUrl(baseUrl: string): string {
+  return baseUrl.trim().replace(/\/+$/, "").toLowerCase();
+}
+
+/**
+ * 平滑迁移旧出厂默认模型:仅当 baseUrl 属于硅基流动且 model 精确等于旧默认
+ * `deepseek-ai/DeepSeek-V3` 时升级为 `deepseek-ai/DeepSeek-V4-Flash`,绝不覆盖
+ * 用户自定义选型或其他供应商配置。
+ */
+export function migratePersistedLlmConfig(config: LlmConfig): { config: LlmConfig; migrated: boolean } {
+  if (
+    normalizeBaseUrl(config.baseUrl) === normalizeBaseUrl(SILICONFLOW_BASE_URL) &&
+    config.model === LEGACY_SILICONFLOW_MODEL
+  ) {
+    return {
+      config: { ...config, model: SILICONFLOW_DEFAULT_MODEL },
+      migrated: true,
+    };
+  }
+  return { config, migrated: false };
+}
+
+export function loadLlmConfig(storage?: Pick<Storage, "getItem" | "setItem">): LlmConfig {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const store = storage ?? (typeof localStorage !== "undefined" ? localStorage : undefined);
+    const raw = store?.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<LlmConfig>;
       if (typeof parsed.baseUrl === "string" && typeof parsed.model === "string") {
-        return { baseUrl: parsed.baseUrl, apiKey: parsed.apiKey ?? "", model: parsed.model };
+        const loaded: LlmConfig = { baseUrl: parsed.baseUrl, apiKey: parsed.apiKey ?? "", model: parsed.model };
+        const { config, migrated } = migratePersistedLlmConfig(loaded);
+        if (migrated) {
+          try {
+            store?.setItem(STORAGE_KEY, JSON.stringify(config));
+          } catch {
+            /* persistence is best-effort */
+          }
+        }
+        return config;
       }
     }
   } catch {
@@ -165,7 +202,7 @@ interface LlmState {
 }
 
 export const useLlmStore = create<LlmState>((set, get) => ({
-  config: load(),
+  config: loadLlmConfig(),
   setConfig: (partial) => {
     const config = { ...get().config, ...partial };
     try {

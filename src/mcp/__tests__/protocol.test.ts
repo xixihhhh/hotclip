@@ -40,8 +40,8 @@ const EXPECTED_TOOL_NAMES = [
   "master_audio_track",
 ];
 
-describe("HotClip MCP protocol v0.43.0", () => {
-  it("initialize reports protocol version, capabilities, and default server version 0.43.0", async () => {
+describe("HotClip MCP protocol v0.43.1", () => {
+  it("initialize reports protocol version, capabilities, and default server version 0.43.1", async () => {
     const res = await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }, noop);
     expect(res).toEqual({
       jsonrpc: "2.0",
@@ -49,10 +49,10 @@ describe("HotClip MCP protocol v0.43.0", () => {
       result: {
         protocolVersion: MCP_PROTOCOL_VERSION,
         capabilities: { tools: {} },
-        serverInfo: { name: "hotclip", version: "0.43.0" },
+        serverInfo: { name: "hotclip", version: "0.43.1" },
       },
     });
-    expect(MCP_SERVER_VERSION).toBe("0.43.0");
+    expect(MCP_SERVER_VERSION).toBe("0.43.1");
   });
 
   it("notifications do not produce a response", async () => {

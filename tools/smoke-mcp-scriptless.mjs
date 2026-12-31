@@ -1,7 +1,7 @@
 /** Exercise the release tarball in an npm install that cannot run postinstall. */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const root = fileURLToPath(new URL("../", import.meta.url));
 const version = require("../package.json").version;
-const work = mkdtempSync(join(tmpdir(), "hotclip-no-scripts-"));
+const work = realpathSync(mkdtempSync(join(tmpdir(), "hotclip-no-scripts-")));
 const system = join(work, "system tools");
 const env = { ...process.env, npm_config_ignore_scripts: "true",
   HOTCLIP_LLM_API_KEY: "", HOTCLIP_LLM_BASE_URL: "", HOTCLIP_LLM_MODEL: "" };
