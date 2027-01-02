@@ -1,0 +1,38 @@
+# Changelog
+
+All notable changes to HotClip are documented here and in full per-release notes under [`docs/releases/`](docs/releases/).
+
+## [v0.43.2](docs/releases/v0.43.2.md) — 2027-01-02
+
+### Security
+- **IPv6 / IPv4-mapped SSRF hardening (`src/core/url-import.ts`, `src/core/atlas-media.ts`)**: Implemented zero-dependency `parseIpv6Groups()`, `unwrapIpv4MappedIp()`, and complete bitwise `isPrivateIpv6()` to fix SSRF bypasses caused by Node.js WHATWG URL hex normalization (e.g. `http://[::ffff:127.0.0.1]/` → `::ffff:7f00:1`). Blocks expanded `::`/`::1`, full `fe80::/10` link-local, `fec0::/10` site-local, `fc00::/7` ULA, `ff00::/8` multicast, zone-scoped (`%`) and unparseable IPv6 literals, trailing-dot local hostnames (`localhost.`, `*.local.`), HTTP `3xx` redirects to private endpoints in Podcast RSS and Atlas media downloads, and all 6 transition prefixes embedding private/loopback/metadata IPv4 (`::ffff:0:0/96`, `::/96`, `::ffff:0:0:0/96`, `64:ff9b::/96`, `64:ff9b:1::/48`, and `2002::/16`), while continuing to allow legitimate public IPv6 (e.g. `2606:4700:4700::1111`) and public embedded IPv4 (e.g. `::ffff:8.8.8.8`).
+- **Regression tests (`src/core/__tests__/url-import-sources.test.ts`)**: Added 20 regression tests covering IPv6 group parsing, transition-prefix unwrapping, WHATWG hex normalization, zone-scoped/malformed fail-closed handling, public allowlisting, RSS enclosures, and redirect re-validation.
+- **Credit**: Thanks to community contributor `@KartikSgh` for reporting the same WHATWG IPv6 normalization SSRF issue in sibling project [ClipForge](https://github.com/xixihhhh/clipforge), enabling proactive cross-project hardening here in HotClip.
+
+## [v0.43.1](docs/releases/v0.43.1.md) — 2026-12-31
+
+### Changed
+- Upgraded SiliconFlow default preset from `deepseek-ai/DeepSeek-V3` to `deepseek-ai/DeepSeek-V4-Flash` with exact-match persisted migration that preserves user customizations and API keys.
+- Extended `FRONTIER_MODEL_RE` for DeepSeek V4 / Qwen 3.5 Flash / GLM-4.x / Gemini 3.x and refreshed CLI/MCP model examples.
+- Pinned `"packageManager": "pnpm@10.34.9"` and unified `pnpm/action-setup` across CI, Release, and Security workflows while preserving all 19 `pnpm.overrides`.
+
+## [v0.43.0](docs/releases/v0.43.0.md) — 2026-12-30
+
+### Added
+- Bilingual subtitle optical layout & CPS proofing engine (`src/shared/bilingual-subtitles.ts`, Desktop, `hotclip bilingual`, MCP `format_bilingual_subtitles`).
+- Broadcast two-pass FFmpeg EBU R128 loudness mastering with vocal-envelope `sidechaincompress` BGM auto-ducking (Desktop, `hotclip master`, MCP `master_audio_track`).
+
+### Fixed
+- Cleared all 33 `oxlint` warnings (`0 errors / 0 warnings`) and upgraded `tar` to `^8.2.3` (`0 vulnerabilities`).
+
+## [v0.42.1](docs/releases/v0.42.1.md) — 2026-12-30
+
+- Preserved inserted words at shared boundaries and speaker boundaries across JSON reimport, SRT export, and `--captions-only` locked-cut renders.
+
+## [v0.42.0](docs/releases/v0.42.0.md) — 2026-12-28
+
+- Bundled 60-second synthetic offline demo interview, shared ClipForge `brand-style.v1` titles, and `hotclip doctor --windows --json` real encode checks.
+
+---
+
+For earlier releases (`v0.16.0` – `v0.41.2`), see [`docs/releases/`](docs/releases/) and [GitHub Releases](https://github.com/xixihhhh/hotclip/releases).

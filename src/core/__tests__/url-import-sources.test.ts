@@ -1,7 +1,8 @@
 import { mkdtemp, readFile, rm, stat, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { downloadMedia } from "../atlas-media";
 import { danmakuHeatCurve, danmakuPeaks, readDanmakuItems } from "../danmaku";
 import {
   buildYtDlpArgs,
@@ -10,7 +11,11 @@ import {
   discoverLiveChatSidecar,
   extractPodcastEnclosureFromRss,
   importMediaFromUrl,
+  isPrivateIpv6,
+  parseIpv6Groups,
   toHotClipDanmakuItems,
+  unwrapIpv4MappedIp,
+  validateMediaUrl,
 } from "../url-import";
 
 describe("detectMediaSourcePlatform", () => {
@@ -287,6 +292,232 @@ describe("importMediaFromUrl integration with Podcast RSS & yt-dlp live-chat arg
       expect(peaks.length).toBeGreaterThanOrEqual(1);
       expect(peaks.some((p) => p.startSec <= 65 && p.endSec >= 60)).toBe(true);
     } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("IPv6 / IPv4-mapped SSRF hardening (parseIpv6Groups, unwrapIpv4MappedIp, isPrivateIpv6, validateMediaUrl)", () => {
+  it("parses compressed, expanded, bracketed, and dotted-quad IPv6 literals into 8 canonical 16-bit groups", () => {
+    expect(parseIpv6Groups("::")).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(parseIpv6Groups("0:0:0:0:0:0:0:1")).toEqual([0, 0, 0, 0, 0, 0, 0, 1]);
+    expect(parseIpv6Groups("[::FFFF:127.0.0.1]")).toEqual([0, 0, 0, 0, 0, 0xffff, 0x7f00, 0x0001]);
+    expect(parseIpv6Groups("::ffff:7f00:1")).toEqual([0, 0, 0, 0, 0, 0xffff, 0x7f00, 0x0001]);
+    expect(parseIpv6Groups("::127.0.0.1")).toEqual([0, 0, 0, 0, 0, 0, 0x7f00, 0x0001]);
+    expect(parseIpv6Groups("64:ff9b::169.254.169.254")).toEqual([0x0064, 0xff9b, 0, 0, 0, 0, 0xa9fe, 0xa9fe]);
+  });
+
+  it("rejects zone-scoped and malformed IPv6 literals by returning null from parseIpv6Groups", () => {
+    for (const bad of [
+      "",
+      "127.0.0.1",
+      "fe80::1%eth0",
+      "fe80::1%25eth0",
+      "::1%lo0",
+      "2606:4700:4700::1111%eth0",
+      "1::2::3",
+      ":::1",
+      ":1:2:3:4:5:6:7:8",
+      "1:2:3:4:5:6:7:8::",
+      "12345::1",
+      "gggg::1",
+      "::ffff:0127.0.0.1",
+      "::ffff:256.0.0.1",
+      "127.0.0.1::1",
+    ]) {
+      expect(parseIpv6Groups(bad), bad).toBeNull();
+      expect(isPrivateIpv6(bad), `fail-closed for ${bad}`).toBe(true);
+    }
+  });
+
+  it("unwraps embedded IPv4 addresses across all 6 transition prefixes", () => {
+    expect(unwrapIpv4MappedIp("::ffff:127.0.0.1")).toBe("127.0.0.1");
+    expect(unwrapIpv4MappedIp("::ffff:7f00:1")).toBe("127.0.0.1");
+    expect(unwrapIpv4MappedIp("::ffff:a9fe:a9fe")).toBe("169.254.169.254");
+    expect(unwrapIpv4MappedIp("::ffff:8.8.8.8")).toBe("8.8.8.8");
+    expect(unwrapIpv4MappedIp("::127.0.0.1")).toBe("127.0.0.1");
+    expect(unwrapIpv4MappedIp("::ffff:0:127.0.0.1")).toBe("127.0.0.1");
+    expect(unwrapIpv4MappedIp("64:ff9b::169.254.169.254")).toBe("169.254.169.254");
+    expect(unwrapIpv4MappedIp("64:ff9b:1::10.0.0.1")).toBe("10.0.0.1");
+    expect(unwrapIpv4MappedIp("2002:7f00:0001::")).toBe("127.0.0.1");
+    expect(unwrapIpv4MappedIp("2002:0808:0808::1")).toBe("8.8.8.8");
+    expect(unwrapIpv4MappedIp("::")).toBeNull();
+    expect(unwrapIpv4MappedIp("::1")).toBeNull();
+    expect(unwrapIpv4MappedIp("2606:4700:4700::1111")).toBeNull();
+  });
+
+  it("blocks expanded unspecified :: and loopback ::1 forms", () => {
+    expect(isPrivateIpv6("0:0:0:0:0:0:0:0")).toBe(true);
+    expect(isPrivateIpv6("0:0:0:0:0:0:0:1")).toBe(true);
+    expect(isPrivateIpv6("::0001")).toBe(true);
+    expect(() => validateMediaUrl("http://[0:0:0:0:0:0:0:0]/video.mp4")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://[0:0:0:0:0:0:0:1]/video.mp4")).toThrow(/Local network/i);
+  });
+
+  it("blocks WHATWG hex-normalized IPv4-mapped loopback (::ffff:127.0.0.1 -> ::ffff:7f00:1)", () => {
+    expect(() => validateMediaUrl("http://[::ffff:127.0.0.1]/video.mp4")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://[::ffff:7f00:1]/video.mp4")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://[0:0:0:0:0:ffff:127.0.0.1]:8080/video.mp4")).toThrow(/Local network/i);
+  });
+
+  it("blocks IPv4-mapped cloud metadata 169.254.169.254", () => {
+    expect(() => validateMediaUrl("http://[::ffff:169.254.169.254]/latest/meta-data/")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://[::ffff:a9fe:a9fe]/latest/meta-data/")).toThrow(/Local network/i);
+  });
+
+  it("blocks IPv4-mapped RFC1918, CGNAT, unspecified, and multicast ranges", () => {
+    for (const url of [
+      "http://[::ffff:10.0.0.1]/video.mp4",
+      "http://[::ffff:172.16.0.1]/video.mp4",
+      "http://[::ffff:172.31.255.254]/video.mp4",
+      "http://[::ffff:192.168.1.1]/video.mp4",
+      "http://[::ffff:100.64.0.1]/video.mp4",
+      "http://[::ffff:0.0.0.0]/video.mp4",
+      "http://[::ffff:224.0.0.1]/video.mp4",
+    ]) {
+      expect(() => validateMediaUrl(url), url).toThrow(/Local network/i);
+    }
+  });
+
+  it("blocks IPv4-compatible (::/96) private, loopback, and metadata addresses", () => {
+    expect(() => validateMediaUrl("http://[::127.0.0.1]/video.mp4")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://[::7f00:1]/video.mp4")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://[::169.254.169.254]/latest/meta-data/")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://[::10.0.0.8]/video.mp4")).toThrow(/Local network/i);
+  });
+
+  it("blocks IPv4-translated (::ffff:0:0:0/96) private, loopback, and metadata addresses", () => {
+    expect(() => validateMediaUrl("http://[::ffff:0:127.0.0.1]/video.mp4")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://[::ffff:0:7f00:1]/video.mp4")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://[::ffff:0:169.254.169.254]/latest/meta-data/")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://[::ffff:0:192.168.0.1]/video.mp4")).toThrow(/Local network/i);
+  });
+
+  it("blocks NAT64 well-known (64:ff9b::/96) private, loopback, and metadata addresses", () => {
+    expect(() => validateMediaUrl("http://[64:ff9b::127.0.0.1]/video.mp4")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://[64:ff9b::169.254.169.254]/latest/meta-data/")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://[64:ff9b::10.0.0.1]/video.mp4")).toThrow(/Local network/i);
+  });
+
+  it("blocks NAT64 local-use (64:ff9b:1::/48) regardless of embedded suffix", () => {
+    expect(() => validateMediaUrl("http://[64:ff9b:1::127.0.0.1]/video.mp4")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://[64:ff9b:1::169.254.169.254]/video.mp4")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://[64:ff9b:1::8.8.8.8]/video.mp4")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://[64:ff9b:1:cafe::1]/video.mp4")).toThrow(/Local network/i);
+  });
+
+  it("blocks 6to4 (2002::/16) embedding private, loopback, or metadata IPv4", () => {
+    expect(() => validateMediaUrl("http://[2002:7f00:0001::]/video.mp4")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://[2002:a9fe:a9fe::1]/latest/meta-data/")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://[2002:0a00:0001::1]/video.mp4")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://[2002:ac10:0001::1]/video.mp4")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://[2002:c0a8:0101::1]/video.mp4")).toThrow(/Local network/i);
+  });
+
+  it("blocks the full fe80::/10 link-local range (fe80:: through febf::) and fec0::/10 site-local", () => {
+    for (const url of [
+      "http://[fe80::1]/video.mp4",
+      "http://[fe9f::1]/video.mp4",
+      "http://[fea0::1]/video.mp4",
+      "http://[febf:ffff::1]/video.mp4",
+      "http://[fec0::1]/video.mp4",
+    ]) {
+      expect(() => validateMediaUrl(url), url).toThrow(/Local network/i);
+    }
+  });
+
+  it("blocks fc00::/7 ULA and ff00::/8 multicast IPv6 ranges", () => {
+    for (const url of [
+      "http://[fc00::1]/video.mp4",
+      "http://[fd12:3456:789a::1]/video.mp4",
+      "http://[fdff:ffff::1]/video.mp4",
+      "http://[ff00::1]/video.mp4",
+      "http://[ff02::1]/video.mp4",
+      "http://[ffff::1]/video.mp4",
+    ]) {
+      expect(() => validateMediaUrl(url), url).toThrow(/Local network/i);
+    }
+  });
+
+  it("blocks zone-scoped IPv6 URLs, trailing-dot local hostnames, and alternate IPv4 encodings", () => {
+    expect(() => validateMediaUrl("http://[fe80::1%25eth0]/video.mp4")).toThrow();
+    expect(() => validateMediaUrl("http://[fe80::1%eth0]/video.mp4")).toThrow();
+    expect(() => validateMediaUrl("http://localhost./video.mp4")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://sub.localhost./video.mp4")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://printer.local./video.mp4")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://0x7f000001/video.mp4")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://2130706433/video.mp4")).toThrow(/Local network/i);
+    expect(() => validateMediaUrl("http://127.1/video.mp4")).toThrow(/Local network/i);
+  });
+
+  it("allows legitimate public IPv6 URLs", () => {
+    expect(validateMediaUrl("https://[2606:4700:4700::1111]/video.mp4")).toBe(
+      "https://[2606:4700:4700::1111]/video.mp4"
+    );
+    expect(validateMediaUrl("https://[2001:4860:4860::8888]/watch.mp4")).toBe(
+      "https://[2001:4860:4860::8888]/watch.mp4"
+    );
+    expect(isPrivateIpv6("2606:4700:4700::1111")).toBe(false);
+    expect(isPrivateIpv6("2001:4860:4860::8888")).toBe(false);
+  });
+
+  it("allows public IPv4 embedded in IPv4-mapped, NAT64 well-known, IPv4-translated, IPv4-compatible, and 6to4", () => {
+    expect(validateMediaUrl("https://[::ffff:8.8.8.8]/video.mp4")).toBe("https://[::ffff:808:808]/video.mp4");
+    expect(validateMediaUrl("https://[64:ff9b::8.8.8.8]/video.mp4")).toBe("https://[64:ff9b::808:808]/video.mp4");
+    expect(validateMediaUrl("https://[::ffff:0:8.8.8.8]/video.mp4")).toBe("https://[::ffff:0:808:808]/video.mp4");
+    expect(validateMediaUrl("https://[::8.8.8.8]/video.mp4")).toBe("https://[::808:808]/video.mp4");
+    expect(validateMediaUrl("https://[2002:0808:0808::1]/video.mp4")).toBe("https://[2002:808:808::1]/video.mp4");
+  });
+
+  it("blocks IPv4-mapped SSRF inside Podcast RSS enclosures", () => {
+    const rss = `<rss><channel><item><title>Mapped SSRF</title><enclosure url="http://[::ffff:127.0.0.1]:8080/secret.mp3" type="audio/mpeg" /></item></channel></rss>`;
+    expect(() => extractPodcastEnclosureFromRss(rss)).toThrow(/Local network/i);
+
+    const metadataRss = `<rss><channel><item><title>Metadata SSRF</title><enclosure url="http://[64:ff9b::169.254.169.254]/latest.mp3" type="audio/mpeg" /></item></channel></rss>`;
+    expect(() => extractPodcastEnclosureFromRss(metadataRss)).toThrow(/Local network/i);
+  });
+
+  it("blocks Podcast RSS HTTP redirects targeting IPv4-mapped loopback or metadata endpoints", async () => {
+    const root = await mkdtemp(join(tmpdir(), "hotclip-rss-redirect-ssrf-"));
+    try {
+      const fetchImpl: typeof fetch = async () =>
+        new Response(null, {
+          status: 302,
+          headers: { location: "http://[::ffff:127.0.0.1]/internal.mp3" },
+        });
+      await expect(
+        importMediaFromUrl("https://example.com/feed.rss", {
+          toolsDir: join(root, "tools"),
+          destDir: join(root, "media"),
+          fetchImpl,
+        })
+      ).rejects.toThrow(/Local network/i);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("blocks SSRF targets and unsafe redirects inside Atlas downloadMedia()", async () => {
+    const root = await mkdtemp(join(tmpdir(), "hotclip-atlas-ssrf-"));
+    const fetchSpy = vi.fn(async () =>
+      new Response(null, {
+        status: 302,
+        headers: { location: "http://[::ffff:169.254.169.254]/latest/meta-data/" },
+      })
+    );
+    vi.stubGlobal("fetch", fetchSpy);
+    try {
+      await expect(downloadMedia("http://[::ffff:127.0.0.1]/cover.jpg", join(root, "a.jpg"))).rejects.toThrow(
+        /Local network/i
+      );
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      await expect(downloadMedia("https://cdn.example.com/cover.jpg", join(root, "b.jpg"))).rejects.toThrow(
+        /Local network/i
+      );
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
       await rm(root, { recursive: true, force: true });
     }
   });

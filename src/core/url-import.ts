@@ -102,21 +102,153 @@ export function ytDlpAsset(platform = process.platform, arch = process.arch): st
   throw new Error(`URL import is not available on ${platform}/${arch}`);
 }
 
-function isPrivateIpv4(host: string): boolean {
-  const p = host.split(".").map(Number);
-  if (p.length !== 4 || p.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+function parseDecimalIpv4Octets(host: string): [number, number, number, number] | null {
+  const parts = host.split(".");
+  if (parts.length !== 4) return null;
+  const octets: number[] = [];
+  for (const part of parts) {
+    if (!/^(?:0|[1-9]\d{0,2})$/.test(part)) return null;
+    const n = Number(part);
+    if (!Number.isInteger(n) || n < 0 || n > 255) return null;
+    octets.push(n);
+  }
+  return [octets[0], octets[1], octets[2], octets[3]];
+}
+
+function groupsToIpv4(hi: number, lo: number): string {
+  return `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+}
+
+export function isPrivateIpv4(host: string): boolean {
+  const p = parseDecimalIpv4Octets(host.trim());
+  if (!p) return true;
   return (
-    p[0] === 0 || p[0] === 10 || p[0] === 127 ||
+    p[0] === 0 ||
+    p[0] === 10 ||
+    p[0] === 127 ||
     (p[0] === 100 && p[1] >= 64 && p[1] <= 127) ||
     (p[0] === 169 && p[1] === 254) ||
     (p[0] === 172 && p[1] >= 16 && p[1] <= 31) ||
-    (p[0] === 192 && p[1] === 168) || p[0] >= 224
+    (p[0] === 192 && p[1] === 168) ||
+    p[0] >= 224
   );
 }
 
-function isPrivateIpv6(host: string): boolean {
-  const h = host.toLowerCase();
-  return h === "::" || h === "::1" || h.startsWith("fc") || h.startsWith("fd") || /^fe[89ab]/.test(h);
+/**
+ * Parse a literal IPv6 address (with optional `[...]` brackets or embedded dotted-quad IPv4 tail)
+ * into its 8 canonical 16-bit integer groups. Rejects zone-scoped literals (`%eth0`) and any
+ * malformed representation by returning `null` so callers can fail closed.
+ */
+export function parseIpv6Groups(host: string): number[] | null {
+  const normalized = host.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (!normalized || normalized.includes("%") || !normalized.includes(":")) return null;
+
+  let body = normalized;
+  let embeddedIpv4Groups: [number, number] | null = null;
+  if (body.includes(".")) {
+    const lastColon = body.lastIndexOf(":");
+    if (lastColon === -1) return null;
+    const octets = parseDecimalIpv4Octets(body.slice(lastColon + 1));
+    if (!octets) return null;
+    embeddedIpv4Groups = [(octets[0] << 8) | octets[1], (octets[2] << 8) | octets[3]];
+    // Preserve `::` when lastColon is the second colon of `::` (e.g. `::127.0.0.1`).
+    body = lastColon > 0 && body[lastColon - 1] === ":" ? body.slice(0, lastColon + 1) : body.slice(0, lastColon);
+    if (body.includes(".")) return null;
+  }
+
+  const doubleColonParts = body.split("::");
+  if (doubleColonParts.length > 2) return null;
+
+  const parseHexSegment = (segment: string): number[] | null => {
+    if (!segment) return [];
+    const tokens = segment.split(":");
+    const out: number[] = [];
+    for (const token of tokens) {
+      if (!/^[0-9a-f]{1,4}$/.test(token)) return null;
+      out.push(parseInt(token, 16));
+    }
+    return out;
+  };
+
+  if (doubleColonParts.length === 1) {
+    const head = parseHexSegment(doubleColonParts[0]);
+    if (!head) return null;
+    const groups = embeddedIpv4Groups ? [...head, ...embeddedIpv4Groups] : head;
+    return groups.length === 8 ? groups : null;
+  }
+
+  const left = parseHexSegment(doubleColonParts[0]);
+  const right = parseHexSegment(doubleColonParts[1]);
+  if (!left || !right) return null;
+  const tail = embeddedIpv4Groups ? [...right, ...embeddedIpv4Groups] : right;
+  const missing = 8 - (left.length + tail.length);
+  if (missing < 1) return null;
+  return [...left, ...Array<number>(missing).fill(0), ...tail];
+}
+
+function unwrapIpv4FromGroups(g: number[]): string | null {
+  const g0to3Zero = g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0;
+  // IPv4-mapped (::ffff:0:0/96, including WHATWG hex normalization ::ffff:7f00:1)
+  if (g0to3Zero && g[4] === 0 && g[5] === 0xffff) {
+    return groupsToIpv4(g[6], g[7]);
+  }
+  // IPv4-compatible (::/96, excluding unspecified :: and loopback ::1)
+  if (g0to3Zero && g[4] === 0 && g[5] === 0 && !(g[6] === 0 && g[7] <= 1)) {
+    return groupsToIpv4(g[6], g[7]);
+  }
+  // IPv4-translated (::ffff:0:0:0/96, RFC 2765)
+  if (g0to3Zero && g[4] === 0xffff && g[5] === 0) {
+    return groupsToIpv4(g[6], g[7]);
+  }
+  // NAT64 well-known prefix (64:ff9b::/96, RFC 6052)
+  if (g[0] === 0x0064 && g[1] === 0xff9b && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0) {
+    return groupsToIpv4(g[6], g[7]);
+  }
+  // NAT64 local-use prefix (64:ff9b:1::/48, RFC 8215 /96-embedded form)
+  if (g[0] === 0x0064 && g[1] === 0xff9b && g[2] === 0x0001 && g[3] === 0 && g[4] === 0 && g[5] === 0) {
+    return groupsToIpv4(g[6], g[7]);
+  }
+  // 6to4 (2002::/16, RFC 3056 — embedded IPv4 in bits 16..47)
+  if (g[0] === 0x2002) {
+    return groupsToIpv4(g[1], g[2]);
+  }
+  return null;
+}
+
+/**
+ * Extract an embedded IPv4 address from known IPv4/IPv6 transition prefixes:
+ * `::ffff:0:0/96`, `::/96`, `::ffff:0:0:0/96`, `64:ff9b::/96`, `64:ff9b:1::/48`, and `2002::/16`.
+ */
+export function unwrapIpv4MappedIp(host: string): string | null {
+  const g = parseIpv6Groups(host);
+  return g ? unwrapIpv4FromGroups(g) : null;
+}
+
+export function isPrivateIpv6(host: string): boolean {
+  const g = parseIpv6Groups(host);
+  // Fail closed on zone-scoped (`%`) or unparseable IPv6 literals.
+  if (!g) return true;
+
+  // Unspecified (::) and loopback (::1), including expanded forms such as 0:0:0:0:0:0:0:1
+  const allZeroPrefix =
+    g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0 && g[6] === 0;
+  if (allZeroPrefix && (g[7] === 0 || g[7] === 1)) return true;
+
+  const first = g[0];
+  // fc00::/7 (Unique Local Address: fc00:: - fdff::)
+  if ((first & 0xfe00) === 0xfc00) return true;
+  // fe80::/10 (Link-Local: fe80:: - febf::) and fec0::/10 (deprecated Site-Local: fec0:: - feff::)
+  if ((first & 0xffc0) === 0xfe80 || (first & 0xffc0) === 0xfec0) return true;
+  // ff00::/8 (Multicast: ff00:: - ffff::)
+  if ((first & 0xff00) === 0xff00) return true;
+  // 64:ff9b:1::/48 (RFC 8215 NAT64 Local-Use prefix — non-globally-reachable private translation space)
+  if (g[0] === 0x0064 && g[1] === 0xff9b && g[2] === 0x0001) return true;
+
+  const embeddedIpv4 = unwrapIpv4FromGroups(g);
+  if (embeddedIpv4 !== null) {
+    return isPrivateIpv4(embeddedIpv4);
+  }
+  return false;
 }
 
 /** Accept only ordinary public HTTP(S) URLs; never pass file/custom schemes or local endpoints to yt-dlp. */
@@ -131,13 +263,15 @@ export function validateMediaUrl(input: string): string {
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("Only HTTP(S) video URLs are supported");
   if (url.username || url.password) throw new Error("Video URLs containing credentials are not supported");
-  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
   if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) {
     throw new Error("Local network video URLs are not supported");
   }
   const family = isIP(host);
-  if ((family === 4 && isPrivateIpv4(host)) || (family === 6 && isPrivateIpv6(host))) {
-    throw new Error("Local network video URLs are not supported");
+  if (family === 4) {
+    if (isPrivateIpv4(host)) throw new Error("Local network video URLs are not supported");
+  } else if (family === 6 || host.includes(":")) {
+    if (isPrivateIpv6(host)) throw new Error("Local network video URLs are not supported");
   }
   return url.toString();
 }
@@ -565,10 +699,31 @@ export function checksumForAsset(manifest: string, asset: string): string {
   throw new Error(`yt-dlp checksum is missing for ${asset}`);
 }
 
+const MAX_MEDIA_REDIRECTS = 5;
+
 async function fetchChecked(fetchImpl: typeof fetch, url: string, signal?: AbortSignal): Promise<Response> {
   const response = await fetchImpl(url, { redirect: "follow", signal });
   if (!response.ok) throw new Error(`yt-dlp download failed (HTTP ${response.status})`);
   return response;
+}
+
+/** Fetch a user-supplied public media/feed URL while re-validating every HTTP redirect hop against SSRF. */
+async function fetchPublicChecked(fetchImpl: typeof fetch, url: string, signal?: AbortSignal): Promise<Response> {
+  let current = validateMediaUrl(url);
+  for (let hop = 0; hop <= MAX_MEDIA_REDIRECTS; hop += 1) {
+    const response = await fetchImpl(current, { redirect: "manual", signal });
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get("location");
+      await response.body?.cancel().catch(() => {});
+      if (!location) throw new Error(`Media download redirect missing Location (HTTP ${response.status})`);
+      if (hop === MAX_MEDIA_REDIRECTS) throw new Error("Too many redirects while downloading media");
+      current = validateMediaUrl(new URL(location, current).toString());
+      continue;
+    }
+    if (!response.ok) throw new Error(`Media download failed (HTTP ${response.status})`);
+    return response;
+  }
+  throw new Error("Too many redirects while downloading media");
 }
 
 async function downloadFile(
@@ -864,7 +1019,7 @@ export async function importMediaUrl(input: string, opts: UrlImportOptions): Pro
     if (opts.signal?.aborted) throw new DOMException("Aborted", "AbortError");
     opts.onProgress?.({ stage: "resolving" });
     const fetchImpl = opts.fetchImpl ?? fetch;
-    const feedResponse = await fetchChecked(fetchImpl, url, opts.signal);
+    const feedResponse = await fetchPublicChecked(fetchImpl, url, opts.signal);
     const xml = await feedResponse.text();
     const enclosure = extractPodcastEnclosureFromRss(xml);
     if (!enclosure) throw new Error("Podcast RSS feed does not contain an audio or video enclosure");
@@ -877,7 +1032,7 @@ export async function importMediaUrl(input: string, opts: UrlImportOptions): Pro
     let lastProgressAt = 0;
     await rm(tempPath, { force: true });
     try {
-      const mediaResponse = await fetchChecked(fetchImpl, enclosure.url, opts.signal);
+      const mediaResponse = await fetchPublicChecked(fetchImpl, enclosure.url, opts.signal);
       await downloadFile(
         mediaResponse,
         tempPath,

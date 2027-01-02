@@ -63,7 +63,11 @@ Local-first · no watermark · no credits · no length caps · no account
 
 > **[Hub](https://xixihhhh.github.io/)** · **HotClip (Clipping)** · **[Dramake (Short-Drama Director)](https://github.com/xixihhhh/ai-short-drama-skill)** · **[ClipForge (Commerce Video Factory)](https://github.com/xixihhhh/clipforge)** — interoperable via canonical `shot-manifest.json` v1.0 (`tracks[].kind`).
 
-## ✨ What's New in v0.43.1
+## ✨ What's New in v0.43.2
+
+**[Security Patch: IPv6 & IPv4-Mapped SSRF Hardening](docs/releases/v0.43.2.md).** Closed IPv6 / IPv4-mapped SSRF bypasses caused by Node.js WHATWG URL hex normalization (`http://[::ffff:127.0.0.1]/` → `::ffff:7f00:1`) by implementing zero-dependency canonical `parseIpv6Groups()`, `unwrapIpv4MappedIp()`, and bitwise `isPrivateIpv6()` in `src/core/url-import.ts` plus per-hop HTTP redirect validation across Podcast RSS and Atlas media downloads. Blocks expanded `::`/`::1`, full `fe80::/10`/`fec0::/10`/`fc00::/7`/`ff00::/8`, zone-scoped/malformed IPv6, trailing-dot local hostnames, and private/loopback/metadata IPv4 embedded in all 6 transition prefixes (`::ffff:0:0/96`, `::/96`, `::ffff:0:0:0/96`, `64:ff9b::/96`, `64:ff9b:1::/48`, `2002::/16`) while keeping public IPv6 and public embedded IPv4 allowed. Thanks to `@KartikSgh` for surfacing the same WHATWG IPv6 normalization class of issue in sibling project [ClipForge](https://github.com/xixihhhh/clipforge).
+
+### v0.43.1
 
 **[LLM Preset Refresh & Pinned `packageManager`](docs/releases/v0.43.1.md).** Refreshed the SiliconFlow preset default from `deepseek-ai/DeepSeek-V3` to `deepseek-ai/DeepSeek-V4-Flash` with exact-match persisted migration (never overwriting custom user models), expanded frontier rerank guards to recognize DeepSeek V4 / Qwen 3.5 Flash / GLM-4.x, updated CLI/MCP model examples, and pinned `"packageManager": "pnpm@10.34.9"` cleanly across local Corepack and GitHub Actions (`pnpm/action-setup` conflict-free) while keeping all 19 `pnpm.overrides`, 0 lint warnings, and 0 audit advisories.
 
@@ -83,7 +87,7 @@ Local-first · no watermark · no credits · no length caps · no account
 
 [Try the 15-second review challenge in your browser](https://xixihhhh.github.io/hotclip/review-challenge.html?lang=en). Compare two real MP4 exports, submit the old approval to the corrected cut, and save the page to check again offline.
 
-Choose a [weekly recap, two-speaker podcast, gaming facecam or course layout](docs/recipes/README.md) in the app, CLI or MCP. Check private fields with `hotclip inspect-recipe` and share only the output of `hotclip sanitize-recipe`. Correct an SRT or timed JSON transcript with `clip --captions-only` to keep the exact cuts, pauses and frame count. A new review folder requires fresh approval. [Review guide](docs/review.md) · [Release notes](docs/releases/v0.43.1.md)
+Choose a [weekly recap, two-speaker podcast, gaming facecam or course layout](docs/recipes/README.md) in the app, CLI or MCP. Check private fields with `hotclip inspect-recipe` and share only the output of `hotclip sanitize-recipe`. Correct an SRT or timed JSON transcript with `clip --captions-only` to keep the exact cuts, pauses and frame count. A new review folder requires fresh approval. [Review guide](docs/review.md) · [Release notes](docs/releases/v0.43.2.md)
 
 ### v0.39.0
 
@@ -178,13 +182,13 @@ Use HotClip's **16-tool local MCP server** directly from Claude Code, Claude Des
 
 ```bash
 # Claude Code — one-line registration (GitHub Release tarball)
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.1/hotclip-mcp-0.43.1.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.2/hotclip-mcp-0.43.2.tgz
 
 # OpenAI Codex CLI
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.1/hotclip-mcp-0.43.1.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.2/hotclip-mcp-0.43.2.tgz
 
 # Or run directly via stdio
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.1/hotclip-mcp-0.43.1.tgz
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.2/hotclip-mcp-0.43.2.tgz
 ```
 
 Or add to your MCP client JSON config (`claude_desktop_config.json`, `.mcp.json`, etc.):
@@ -194,7 +198,7 @@ Or add to your MCP client JSON config (`claude_desktop_config.json`, `.mcp.json`
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.43.1/hotclip-mcp-0.43.1.tgz"],
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.43.2/hotclip-mcp-0.43.2.tgz"],
       "env": {
         "HOTCLIP_LLM_BASE_URL": "http://localhost:11434/v1",
         "HOTCLIP_LLM_MODEL": "qwen3:8b"
@@ -278,7 +282,7 @@ HotClip is part of an open-source, local-first **AI Video Suite** wired together
 - **Podcasters**: Pull directly from **Podcast RSS** or local multi-speaker recordings — **Multi-Cam Podcast Auto-Switching** tracks `S1`/`S2` active speakers into 9:16 or 2-up split-screen, and audio-only episodes render as branded **audiograms**.
 - **Commerce & multi-account teams (authorized clipping)**: Conversion-logic product mode, **120+ banned-word lint**, **Transform Score**, multi-version variants, and per-platform publish packs ready to upload.
 - **Educators, marketers & talking-head creators**: Silence & filler-word removal, inline transcript fixes with a persistent hotword glossary, full SRT export, and **AI Style Cloner** recipes for consistent series branding.
-- **AI coding agents & automation pipelines**: Drop in `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.1/hotclip-mcp-0.43.1.tgz` and let Claude Code, Codex, or your automation workflow ingest, detect, clone styles, render, export FCPXML / `review.html`, and audit clips locally.
+- **AI coding agents & automation pipelines**: Drop in `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.2/hotclip-mcp-0.43.2.tgz` and let Claude Code, Codex, or your automation workflow ingest, detect, clone styles, render, export FCPXML / `review.html`, and audit clips locally.
 
 ## Features
 
@@ -385,13 +389,14 @@ pnpm cli doctor --download                                                   # s
 pnpm quality:eval                                                            # local golden-set CER/WER & recall@K
 ```
 
-- **Zero-clone MCP**: `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.1/hotclip-mcp-0.43.1.tgz` (plus `.agents/plugins`, `.claude-plugin`, and `.clawhub`).
+- **Zero-clone MCP**: `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.2/hotclip-mcp-0.43.2.tgz` (plus `.agents/plugins`, `.claude-plugin`, and `.clawhub`).
 - **Local vision-model benchmark**: `HOTCLIP_VISION_MODELS=qwen3-vl:4b,qwen3.5:4b pnpm quality:eval:vision` compares local Ollama vision models on identical contact sheets.
 - **Choose your AI tools**. Local Ollama works offline once models are installed. Optional cloud services receive data as described in the [privacy policy](PRIVACY.md).
 </details>
 
 ## Recent Releases
 
+- **[v0.43.2](docs/releases/v0.43.2.md)** (2027-01-02) Security patch hardening IPv6 / IPv4-mapped SSRF protection against WHATWG hex normalization (`::ffff:7f00:1`), all 6 transition prefixes, zone-scoped/malformed IPv6, and HTTP redirect hops (thanks to `@KartikSgh` for surfacing the same class of issue in ClipForge); 20 new SSRF regression tests, 0 lint warnings & 0 audit advisories.
 - **[v0.43.1](docs/releases/v0.43.1.md)** (2026-12-31) SiliconFlow preset upgrade (`deepseek-ai/DeepSeek-V4-Flash`) with exact-match persisted migration, frontier rerank guard & model example refresh, and pinned `"packageManager": "pnpm@10.34.9"` across local Corepack and CI/Release.
 - **[v0.43.0](docs/releases/v0.43.0.md)** (2026-12-30) Bilingual subtitle optical layout & CPS proofing engine, broadcast two-pass EBU R128 loudness mastering with vocal-envelope BGM auto-ducking, 16-tool MCP, 0 lint warnings & 0 audit advisories.
 - **[v0.42.1](docs/releases/v0.42.1.md)** (2026-12-30) Reimport edited JSON, preserve speaker boundaries and retain inserted text in SRT exports.

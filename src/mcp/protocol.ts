@@ -19,7 +19,7 @@ import { LOUDNESS_PRESET_IDS } from "../shared/audio-mastering";
 export const MCP_PROTOCOL_VERSION = "2024-11-05";
 
 /** HotClip MCP Server 版本号。 */
-export const MCP_SERVER_VERSION = "0.43.1";
+export const MCP_SERVER_VERSION = "0.43.2";
 
 export interface JsonRpcMessage {
   jsonrpc?: string;

@@ -6,8 +6,8 @@ Security fixes are released on the latest `0.x` minor version:
 
 | Version | Supported |
 | --- | --- |
-| `0.41.x` (latest) | Yes |
-| `< 0.41.0` | No — please upgrade to the latest release |
+| `0.43.x` (latest) | Yes |
+| `< 0.43.0` | No — please upgrade to the latest release |
 
 ## Reporting a Vulnerability
 
@@ -33,3 +33,4 @@ We aim to acknowledge reports within **3 business days** and share a remediation
 - **Credential hygiene**: API keys are never persisted into transcript caches, evidence indexes, `clips.json`, `shot-manifest.json`, or error logs (echoed credentials are redacted).
 - **Model & tool integrity**: Downloaded single-file models (`silero_vad.onnx`, `dpdfnet2_48khz_hr.onnx`) and managed `yt-dlp` binaries are verified with SHA-256 checksums before execution.
 - **Zero-CDN offline artifacts**: Generated `review.html` pages embed all CSS/JS locally and HTML/JSON-escape every clip string to prevent script injection.
+- **IPv4/IPv6 SSRF protection**: Media URL ingestion (`validateMediaUrl()`) and HTTP redirect hops canonically parse IPv6 into 8 16-bit groups, unwrap embedded IPv4 across transition prefixes (`::ffff:0:0/96`, `::/96`, `::ffff:0:0:0/96`, `64:ff9b::/96`, `64:ff9b:1::/48`, `2002::/16`), and fail closed on private/loopback/metadata/link-local/ULA/multicast/zone-scoped literals.

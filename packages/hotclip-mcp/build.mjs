@@ -54,7 +54,7 @@ async function main() {
       "electron",
     ],
     banner: {
-      js: "#!/usr/bin/env node\n/* HotClip v0.43.1 — standalone bundle */",
+      js: "#!/usr/bin/env node\n/* HotClip v0.43.2 — standalone bundle */",
     },
   });
   const demo = join(outDir, "demo");

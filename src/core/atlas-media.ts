@@ -10,6 +10,8 @@
  * 纯 fetch 实现,超时/取消经 AbortSignal;失败抛错由调用方 fail-open。
  */
 
+import { validateMediaUrl } from "./url-import";
+
 /** 轮询间隔与总预算:图像 5-20s、音乐 30-90s 常见,预算给足由上层裁。 */
 const POLL_INTERVAL_MS = 2_000;
 
@@ -101,8 +103,22 @@ export async function generateMedia(
 
 /** 把产物 URL 下载到本地文件;调用方负责目录存在与命名。 */
 export async function downloadMedia(url: string, destPath: string, signal?: AbortSignal): Promise<void> {
-  const res = await fetch(url, { signal });
-  if (!res.ok) throw new Error(`download HTTP ${res.status}`);
+  let current = validateMediaUrl(url);
+  let res: Response | null = null;
+  for (let hop = 0; hop <= 5; hop += 1) {
+    const response = await fetch(current, { redirect: "manual", signal });
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get("location");
+      await response.body?.cancel().catch(() => {});
+      if (!location) throw new Error(`download redirect missing Location (HTTP ${response.status})`);
+      if (hop === 5) throw new Error("download: too many redirects");
+      current = validateMediaUrl(new URL(location, current).toString());
+      continue;
+    }
+    res = response;
+    break;
+  }
+  if (!res || !res.ok) throw new Error(`download HTTP ${res?.status ?? 0}`);
   const buf = Buffer.from(await res.arrayBuffer());
   if (buf.length === 0) throw new Error("download: empty body");
   const { writeFile } = await import("fs/promises");
