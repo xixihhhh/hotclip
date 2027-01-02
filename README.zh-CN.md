@@ -390,7 +390,7 @@ pnpm quality:eval                                                               
 
 - **零克隆 MCP**：`npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.2/hotclip-mcp-0.43.2.tgz`（附 `.agents/plugins`、`.claude-plugin` 与 `.clawhub`）。
 - **本机视觉模型对比**：`HOTCLIP_VISION_MODELS=qwen3-vl:4b,qwen3.5:4b pnpm quality:eval:vision` 在同一组接触表上横向评测本机 Ollama 视觉模型。
-- **自带模型更自由**：默认免费本地模型，也可一键接 [Atlas Cloud](https://www.atlascloud.ai)、DeepSeek、百炼、GLM、Kimi、硅基流动、OpenRouter、OpenAI、fal.ai 或本机 Ollama 全离线运行。
+- **自带模型更自由**：默认免费本地模型，也可一键接 [Atlas Cloud](https://www.atlascloud.ai)、DeepSeek、百炼、GLM、Kimi、硅基流动、OpenRouter、OpenAI、fal.ai、AI API (aiapi.network) 或本机 Ollama 全离线运行。
 </details>
 
 ## 最近更新

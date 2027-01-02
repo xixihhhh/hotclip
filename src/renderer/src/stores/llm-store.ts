@@ -135,6 +135,13 @@ export const LLM_PRESET_LIST: LlmPreset[] = [
     model: "qwen3:8b",
     keyUrl: "",
   },
+  {
+    id: "aiapi-network",
+    label: "AI API (aiapi.network)",
+    baseUrl: "https://api.aiapi.network/v1",
+    model: "glm-5.3-flash",
+    keyUrl: "https://aiapi.network/keys",
+  },
 ];
 
 /** 按 baseUrl 认出当前选的是哪家(用户改过 baseUrl 就认不出,返回 undefined)。 */

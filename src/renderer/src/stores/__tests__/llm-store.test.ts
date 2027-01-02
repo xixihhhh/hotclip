@@ -25,7 +25,7 @@ function createMemoryStorage(initial: Record<string, string> = {}) {
 }
 
 describe("LLM preset list & defaults", () => {
-  it("exposes all 9 provider presets with unique IDs/baseUrls and current default models", () => {
+  it("exposes all 10 provider presets with unique IDs/baseUrls and current default models", () => {
     expect(LLM_PRESET_LIST.map((p) => p.id)).toEqual([
       "atlas",
       "deepseek",
@@ -36,6 +36,7 @@ describe("LLM preset list & defaults", () => {
       "openrouter",
       "openai",
       "ollama",
+      "aiapi-network",
     ]);
 
     const baseUrls = new Set(LLM_PRESET_LIST.map((p) => p.baseUrl));
@@ -65,6 +66,12 @@ describe("LLM preset list & defaults", () => {
     expect(LLM_PRESETS.atlas).toBe(LLM_PRESET_LIST[0]);
     expect(LLM_PRESETS.atlas.model).toBe("qwen/qwen3.5-flash");
     expect(presetForBaseUrl("https://custom.example.com/v1")).toBeUndefined();
+
+    expect(presetForBaseUrl("https://api.aiapi.network/v1")).toMatchObject({
+      id: "aiapi-network",
+      model: "glm-5.3-flash",
+      keyUrl: "https://aiapi.network/keys",
+    });
   });
 
   it("keeps local prefilter/vision defaults and readiness checks intact", () => {
