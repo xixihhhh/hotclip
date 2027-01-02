@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HotClip Multi-Cam Studio · Zero-Upload Local Descript Playground</title>
+<meta name="description" content="Try HotClip v0.44.0 in your browser: GCC-PHAT multi-cam audio auto-sync, Active-Speaker Auto-Director, click-to-delete transcript ripple editing, and CutStudio/CutBridge export.">
+<link rel="canonical" href="https://xixihhhh.github.io/hotclip/multicam-studio.html">
+<link rel="alternate" hreflang="en" href="https://xixihhhh.github.io/hotclip/multicam-studio.html">
+<link rel="alternate" hreflang="zh-CN" href="https://xixihhhh.github.io/hotclip/zh/multicam-studio.html">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="multicam-studio.css?v=0.44.0">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="HotClip">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="HotClip Multi-Cam Studio · Zero-Upload Local Descript Playground">
+<meta property="og:description" content="GCC-PHAT millisecond multi-cam sync, Active-Speaker Auto-Director, and click-to-delete transcript ripple editing across 3 cameras — 100% local, zero upload.">
+<meta property="og:image" content="https://xixihhhh.github.io/hotclip/social-preview.png">
+<meta property="og:url" content="https://xixihhhh.github.io/hotclip/multicam-studio.html">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="HotClip Multi-Cam Studio · Local Descript Playground">
+<meta name="twitter:description" content="Click any word to ripple-cut 3 synced podcast cameras with 25ms audio crossfades and export CutStudio/CutBridge bundles.">
+<meta name="twitter:image" content="https://xixihhhh.github.io/hotclip/social-preview.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "HotClip Multi-Cam Studio Playground",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Web, macOS, Windows, Linux",
+  "softwareVersion": "0.44.0",
+  "inLanguage": "en",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "url": "https://xixihhhh.github.io/hotclip/multicam-studio.html",
+  "description": "Zero-upload browser playground for HotClip v0.44.0 multi-cam GCC-PHAT audio auto-sync, Active-Speaker Auto-Director, and text-driven ripple multi-cam video editing."
+}
+</script>
+</head>
+<body>
+<div class="studio-grid-bg" aria-hidden="true"></div>
+
+<div class="wrap">
+  <div class="suite-bar" role="navigation" aria-label="Open AI Video Suite">
+    <span class="suite-label">Open AI Video Suite</span>
+    <a href="https://xixihhhh.github.io/">Hub</a>
+    <span aria-hidden="true">·</span>
+    <strong>HotClip Multi-Cam</strong>
+    <span aria-hidden="true">·</span>
+    <a href="https://xixihhhh.github.io/cutstudio/">CutStudio</a>
+    <span aria-hidden="true">·</span>
+    <a href="https://xixihhhh.github.io/cutbridge/inspector.html">CutBridge</a>
+    <span aria-hidden="true">·</span>
+    <a href="https://xixihhhh.github.io/beatdeck/">BeatDeck</a>
+    <span aria-hidden="true">·</span>
+    <a href="https://xixihhhh.github.io/clipforge/gallery.html">ClipForge</a>
+  </div>
+
+  <header class="studio-nav">
+    <a class="nav-brand" href="en.html">
+      <img src="icon.png" alt="HotClip icon" width="30" height="30">
+      <span>HotClip</span>
+      <span class="tag">MULTI-CAM v0.44.0</span>
+    </a>
+    <nav class="nav-links" aria-label="Studio navigation">
+      <a class="nav-pill nav-secondary" href="en.html">Overview</a>
+      <a class="nav-pill nav-secondary" href="review-challenge.html?lang=en">Review Challenge</a>
+      <a class="nav-pill" href="zh/multicam-studio.html" hreflang="zh-CN">中文</a>
+      <a class="nav-pill primary" href="https://github.com/xixihhhh/hotclip/releases/tag/v0.44.0">Get HotClip</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero-bar">
+      <div class="hero-copy">
+        <div class="hero-eyebrow"><span class="dot" aria-hidden="true"></span> ZERO-UPLOAD BROWSER WORKSTATION · LOCAL DESCRIPT</div>
+        <h1>Multi-Cam Auto-Sync, Auto-Director &amp; Text Ripple Editor</h1>
+        <p class="hero-sub">Click any word in the podcast transcript or hit Auto-Cut Fillers — all 3 GCC-PHAT synced camera tracks ripple-collapse with 25ms audio micro-crossfades and live red tally switching.</p>
+      </div>
+      <div class="hero-metrics" aria-label="Live timeline metrics">
+        <div class="metric-chip"><span class="k">Saved Time</span><span class="v saved" id="metric-saved">-0.00s</span></div>
+        <div class="metric-chip"><span class="k">Program Dur</span><span class="v" id="metric-duration">28.00s</span></div>
+        <div class="metric-chip"><span class="k">Audio Splices</span><span class="v accent" id="metric-splices">0 × 25ms</span></div>
+        <div class="metric-chip"><span class="k">Director Cuts</span><span class="v" id="metric-shots">0</span></div>
+      </div>
+    </section>
+
+    <section class="workstation" aria-label="Quad-view preview and interactive transcript">
+      <!-- Left: Quad-View Multi-Cam Stage -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><span class="led live" aria-hidden="true"></span> QUAD-VIEW MULTI-CAM SWITCHER</div>
+          <span class="panel-meta">1920×1080 · 30fps · RED TALLY LIVE</span>
+        </div>
+        <div class="stage-body">
+          <div class="program-monitor" aria-label="Program output monitor">
+            <canvas id="canvas-program" width="768" height="432"></canvas>
+            <div class="pgm-hud-top">
+              <span class="tally-badge"><span class="pulse" aria-hidden="true"></span><span id="pgm-tally-label">ON AIR · WIDE</span></span>
+              <span class="reason-pill" id="pgm-reason">OPENING WIDE</span>
+              <span class="tc-badge" id="pgm-tc">00:00.000 / 00:28.000</span>
+            </div>
+            <div class="pgm-captions">
+              <div class="pgm-cap-primary" id="pgm-cap-primary">Welcome back to HotClip Studio</div>
+              <div class="pgm-cap-secondary" id="pgm-cap-secondary">欢迎回到 HotClip 多机位演播室</div>
+            </div>
+          </div>
+
+          <div class="cam-grid" aria-label="Synced camera monitors">
+            <button type="button" class="cam-card" data-cam-card="CAM_A">
+              <div class="cam-canvas-wrap">
+                <canvas id="canvas-CAM_A" width="320" height="180"></canvas>
+                <span class="cam-on-air">STANDBY</span>
+                <div class="cam-vu" aria-hidden="true"><div class="cam-vu-fill"></div></div>
+              </div>
+              <div class="cam-footer">
+                <span class="cam-name"><span class="cam-dot" style="background:var(--cam-a)"></span>CAM A · Host</span>
+                <span class="cam-offset">REF 0ms</span>
+              </div>
+            </button>
+
+            <button type="button" class="cam-card" data-cam-card="CAM_B">
+              <div class="cam-canvas-wrap">
+                <canvas id="canvas-CAM_B" width="320" height="180"></canvas>
+                <span class="cam-on-air">STANDBY</span>
+                <div class="cam-vu" aria-hidden="true"><div class="cam-vu-fill"></div></div>
+              </div>
+              <div class="cam-footer">
+                <span class="cam-name"><span class="cam-dot" style="background:var(--cam-b)"></span>CAM B · Guest</span>
+                <span class="cam-offset">+420ms · 0.96</span>
+              </div>
+            </button>
+
+            <button type="button" class="cam-card" data-cam-card="WIDE">
+              <div class="cam-canvas-wrap">
+                <canvas id="canvas-WIDE" width="320" height="180"></canvas>
+                <span class="cam-on-air">STANDBY</span>
+                <div class="cam-vu" aria-hidden="true"><div class="cam-vu-fill"></div></div>
+              </div>
+              <div class="cam-footer">
+                <span class="cam-name"><span class="cam-dot" style="background:var(--cam-wide)"></span>WIDE · Two-Shot</span>
+                <span class="cam-offset">-180ms · 0.94</span>
+              </div>
+            </button>
+          </div>
+
+          <div class="transport" aria-label="Playback transport">
+            <button type="button" class="btn primary" id="btn-play">▶ Play Program</button>
+            <button type="button" class="btn" id="btn-reset">↺ Reset</button>
+            <button type="button" class="btn" id="btn-speed">1×</button>
+            <div class="scrubber-wrap">
+              <input type="range" class="scrubber" id="transport-scrubber" min="0" max="28000" value="0" aria-label="Program timeline playhead">
+              <span class="time-readout" id="transport-time">00:00.000 / 00:28.000</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Click-to-Delete Document Transcript -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><span class="led" aria-hidden="true"></span> DOCUMENT TRANSCRIPT · CLICK TO RIPPLE-CUT</div>
+          <span class="panel-meta">2 SPEAKERS · BILINGUAL</span>
+        </div>
+        <div class="transcript-toolbar">
+          <button type="button" class="btn primary" id="btn-cut-fillers">Auto-Cut Fillers (um/uh/嗯/那个)</button>
+          <button type="button" class="btn" id="btn-undo">Undo</button>
+          <button type="button" class="btn danger-soft" id="btn-restore">Restore All</button>
+        </div>
+        <div class="transcript-hint">Click any word below to strike it through and immediately ripple-collapse CAM A, CAM B, WIDE, master audio, and bilingual captions. Highlighted amber tokens are detected fillers.</div>
+        <div class="transcript-body" id="transcript-body"></div>
+      </div>
+    </section>
+
+    <!-- Synchronized 3-Camera Ripple Timeline -->
+    <section class="panel timeline-panel" aria-label="Synchronized 3-camera ripple timeline">
+      <div class="panel-head">
+        <div class="panel-title"><span class="led live" aria-hidden="true"></span> SYNCHRONIZED 3-CAMERA RIPPLE TIMELINE</div>
+        <span class="panel-meta">YELLOW ✕ = 25ms AUDIO CROSSFADE SPLICE · CLICK ANY TRACK TO SEEK</span>
+      </div>
+      <div class="timeline-wrap">
+        <div class="timeline-inner" id="timeline-tracks"></div>
+      </div>
+    </section>
+
+    <!-- Sync Inspector + Auto-Director Controls + One-Click Exports -->
+    <section class="bottom-grid" aria-label="Sync inspector, director controls, and exports">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><span class="led" aria-hidden="true"></span> GCC-PHAT AUDIO SYNC INSPECTOR</div>
+          <span class="panel-meta">RADIX-2 FFT · 0 UPLOAD</span>
+        </div>
+        <div class="card-body">
+          <div class="sync-list" id="sync-list"></div>
+          <canvas class="gcc-canvas" id="gcc-canvas" width="380" height="76" aria-label="GCC-PHAT phase correlation peak plot"></canvas>
+          <button type="button" class="btn" id="btn-run-sync">Re-Run Live Browser GCC-PHAT Sync</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><span class="led" aria-hidden="true"></span> AUTO-DIRECTOR GUARDRAILS</div>
+          <span class="panel-meta">BROADCAST PACING</span>
+        </div>
+        <div class="card-body">
+          <div class="control-row">
+            <label for="ctrl-min-shot"><span>Min Shot Duration (Anti-Whiplash)</span><strong id="val-min-shot">2200ms</strong></label>
+            <input type="range" id="ctrl-min-shot" min="1000" max="5000" step="100" value="2200">
+          </div>
+          <div class="control-row">
+            <label for="ctrl-max-shot"><span>Max Continuous Shot (Cutaway)</span><strong id="val-max-shot">12000ms</strong></label>
+            <input type="range" id="ctrl-max-shot" min="6000" max="20000" step="500" value="12000">
+          </div>
+          <div class="control-row">
+            <label for="ctrl-preroll"><span>J-Cut Lead-In Pre-Roll</span><strong id="val-preroll">120ms</strong></label>
+            <input type="range" id="ctrl-preroll" min="0" max="300" step="20" value="120">
+          </div>
+          <div class="control-row">
+            <label for="ctrl-crossfade"><span>Audio Splice Crossfade</span><strong id="val-crossfade">25ms</strong></label>
+            <input type="range" id="ctrl-crossfade" min="0" max="80" step="5" value="25">
+          </div>
+          <label class="toggle-row" for="ctrl-crosstalk">
+            <span>Crosstalk (Both Speaking) → WIDE</span>
+            <input type="checkbox" id="ctrl-crosstalk" checked>
+          </label>
+          <label class="toggle-row" for="ctrl-opening-wide">
+            <span>Establishing Opening WIDE Shot</span>
+            <input type="checkbox" id="ctrl-opening-wide" checked>
+          </label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><span class="led" aria-hidden="true"></span> PORTABLE NLE / CLI EXPORT</div>
+          <span class="panel-meta">ZERO HOST PATH LEAKS</span>
+        </div>
+        <div class="card-body">
+          <div class="export-actions">
+            <button type="button" class="btn primary" id="btn-export-cutstudio">Export CutStudio Bundle JSON (v1)</button>
+            <button type="button" class="btn" id="btn-export-cutbridge">Export CutBridge Timeline Patch (v1)</button>
+            <button type="button" class="btn" id="btn-copy-cli">Copy Exact hotclip multicam CLI Command</button>
+          </div>
+          <div class="toast-status" id="export-toast" role="status" aria-live="polite"></div>
+          <pre class="cli-box" id="cli-cmd-box"></pre>
+          <pre class="export-preview" id="export-json-preview"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="studio-footer">
+    <span>HotClip v0.44.0 · AGPL-3.0 Open Source · Pure Local GCC-PHAT Multi-Cam Workstation (20 MCP Tools)</span>
+    <span>
+      <a href="en.html">Home</a> ·
+      <a href="zh/multicam-studio.html">中文版</a> ·
+      <a href="https://github.com/xixihhhh/hotclip">GitHub</a> ·
+      <a href="https://github.com/xixihhhh/hotclip/blob/v0.44.0/install.md">Install CLI &amp; MCP</a>
+    </span>
+  </footer>
+</div>
+
+<script src="multicam-studio.js?v=0.44.0"></script>
+</body>
+</html>

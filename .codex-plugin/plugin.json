@@ -1,8 +1,8 @@
 {
   "name": "hotclip",
-  "version": "0.43.4",
+  "version": "0.44.0",
   "icon": "./.claude-plugin/icon.png",
-  "description": "Local-first AI video clipping pipeline and 16-tool MCP server — turn long videos, livestream replays, and podcasts into 9:16 shorts, Jianying/CapCut drafts, FCPXML v1.10 timelines, offline review pages, and shot-manifest.json handoffs.",
+  "description": "Local-first AI video clipping, multi-cam GCC-PHAT auto-sync & Auto-Director pipeline with a 20-tool MCP server — turn long videos, livestream replays, and multi-cam podcasts into 9:16 shorts, switched multi-cam edits, Jianying/CapCut drafts, FCPXML v1.10 timelines, and CutStudio/CutBridge bundles.",
   "author": {
     "name": "xixihhhh",
     "url": "https://github.com/xixihhhh"
@@ -12,7 +12,7 @@
   "license": "AGPL-3.0-only",
   "interface": {
     "displayName": "HotClip",
-    "shortDescription": "Local-first AI video clipper & 16-tool MCP server",
+    "shortDescription": "Local-first AI video clipper, multi-cam Auto-Director & 20-tool MCP server",
     "longDescription": "Ingest long videos, livestream VODs, or podcasts locally; detect 10-signal highlights; render 9:16 vertical shorts with 12 motion caption templates; export Jianying drafts, FCPXML v1.10, offline review.html, and shot-manifest.json.",
     "developerName": "xixihhhh",
     "category": "Media & Video",
@@ -24,7 +24,7 @@
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz"]
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.44.0/hotclip-mcp-0.44.0.tgz"]
     }
   },
   "keywords": [

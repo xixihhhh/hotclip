@@ -2,8 +2,8 @@
   "schema_version": "1.0",
   "name": "hotclip",
   "display_name": "HotClip",
-  "version": "0.43.4",
-  "description": "Local-first AI video clipping pipeline and 16-tool MCP server — long videos, livestream VODs, and podcasts to 9:16 vertical shorts, Jianying drafts, FCPXML v1.10, offline review.html, and shot-manifest.json.",
+  "version": "0.44.0",
+  "description": "Local-first AI video clipping, multi-cam GCC-PHAT auto-sync & Auto-Director pipeline with a 20-tool MCP server — long videos, livestream VODs, and multi-cam podcasts to 9:16 vertical shorts, switched multi-cam edits, Jianying drafts, FCPXML v1.10, and CutStudio/CutBridge bundles.",
   "repository": "https://github.com/xixihhhh/hotclip",
   "homepage": "https://xixihhhh.github.io/hotclip/en.html",
   "license": "AGPL-3.0-only",
@@ -11,11 +11,11 @@
     {
       "name": "hotclip",
       "path": "skills/hotclip/SKILL.md",
-      "description": "Clip long videos, livestream replays, and podcasts locally via 17 composable MCP tools."
+      "description": "Clip long videos, livestream replays, and multi-cam podcasts locally via 20 composable MCP tools."
     }
   ],
   "install": {
-    "mcp": "npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz",
+    "mcp": "npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.44.0/hotclip-mcp-0.44.0.tgz",
     "guide": "install.md"
   },
   "tags": [

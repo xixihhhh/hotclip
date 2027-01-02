@@ -3,9 +3,9 @@
   "id": "xixihhhh/hotclip",
   "name": "hotclip",
   "display_name": "HotClip",
-  "version": "0.43.4",
+  "version": "0.44.0",
   "license": "AGPL-3.0-only",
-  "description": "Local-first AI video clipping pipeline and 16-tool MCP server — turn long videos, livestream replays, and podcasts into 9:16 vertical shorts, editable Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, offline phone-frame review.html pages, and cross-repo shot-manifest.json handoffs.",
+  "description": "Local-first AI video clipping, multi-cam GCC-PHAT auto-sync & Auto-Director pipeline with a 20-tool MCP server — turn long videos, livestream replays, and multi-cam podcasts into 9:16 vertical shorts, switched multi-cam edits, editable Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, and CutStudio/CutBridge bundles.",
   "homepage": "https://github.com/xixihhhh/hotclip",
   "repository": "https://github.com/xixihhhh/hotclip",
   "install_guide": "install.md",
@@ -19,7 +19,7 @@
     "hotclip": {
       "transport": "stdio",
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz"],
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.44.0/hotclip-mcp-0.44.0.tgz"],
       "tools": [
         "ingest_url",
         "transcribe_video",
@@ -36,7 +36,11 @@
         "inspect_recipe",
         "sanitize_recipe",
         "format_bilingual_subtitles",
-        "master_audio_track"
+        "master_audio_track",
+        "export_beatdeck_recipe",
+        "sync_multicam_angles",
+        "plan_multicam_director_cut",
+        "export_multicam_timeline"
       ],
       "env": {
         "HOTCLIP_LLM_BASE_URL": {

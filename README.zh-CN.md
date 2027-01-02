@@ -9,9 +9,9 @@
   <img src="docs/media/review-zh.jpg" alt="实测旧批准不能用于校字后的新版" width="100%">
 </a>
 
-# HotClip · 本地视频切片与锁剪点审片
+# HotClip · 本地视频切片、多机位播客演播室与锁剪点审片
 
-**[15 秒免安装审片挑战](https://xixihhhh.github.io/hotclip/review-challenge.html)** · [试剪有声示例](docs/offline-demo.md) · [本地 CLI 与源码构建](install.md) · [桌面包与签名说明](#下载安装)
+**[浏览器零上传体验多机位工作台](https://xixihhhh.github.io/hotclip/zh/multicam-studio.html)** · [15 秒免安装审片挑战](https://xixihhhh.github.io/hotclip/review-challenge.html) · [试剪有声示例](docs/offline-demo.md) · [本地 CLI 与源码构建](install.md) · [桌面包与签名说明](#下载安装)
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md)
 
@@ -26,7 +26,7 @@
   <a href="https://github.com/xixihhhh/hotclip/stargazers"><img src="https://img.shields.io/github/stars/xixihhhh/hotclip?style=social" alt="GitHub stars"></a>
 </p>
 
-**十路证据链找爆点 · 12 套动效字幕模板 · 双语光学断行与广播级 EBU R128 母带 · FCPXML v1.10 与离线审片 · 零克隆 16 工具 MCP**
+**多机位 GCC-PHAT 声波自动同步与自动导播 · 文稿删词联动剪辑 · 十路证据找爆点 · 双语光学断行与广播级 EBU R128 母带 · 零克隆 20 工具 MCP**
 
 本地优先 · 无水印 · 无积分制 · 不限时长 · 无需注册
 
@@ -46,7 +46,7 @@
 | **价格与限制** | **永久免费开源** · 无水印 · 无积分 · 不限时长 | $15–29+/月，按源分钟扣积分，[OpusClip Pro 未用额度可结转两个月](https://www.opus.pro/pricing)，免费档带水印 | 核心智能切片与字幕进会员 | 免费开源 |
 | **隐私边界** | [可离线剪辑，云端功能按需启用](PRIVACY.md) | 必须上传云端 | 云端处理为主 | 本地 / 自部署 |
 | **多模态与拼接** | **十路证据链**（ASR + 全球聊天 + B站/抖音显式弹幕导入与偏移 + YouTube 回放热区）+ **跨时段多片段拼接** | 黑盒打分，以连续区间为主 | 仅连续区间 | 主要依赖文本逐字稿 |
-| **后期与 Agent 接力** | **剪映草稿 · FCPXML v1.10 · CMX3600 EDL · 离线 `review.html` · `shot-manifest.json` v1.0 · 16 工具 MCP** | 付费档有限 XML | 封闭生态 | 仅 MP4 / SRT |
+| **后期与 Agent 接力** | **多机位 CutStudio / CutBridge · 剪映草稿 · FCPXML v1.10 · CMX3600 EDL · 离线 `review.html` · `shot-manifest.json` v1.0 · 20 工具 MCP** | 付费档有限 XML | 封闭生态 | 仅 MP4 / SRT |
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
@@ -69,6 +69,7 @@
 
 | 在线实验室 / 生态总台 | 零上传即刻体验 |
 |---|---|
+| **[HotClip 多机位演播室](https://xixihhhh.github.io/hotclip/zh/multicam-studio.html)** | 零上传开源本地 Descript：GCC-PHAT 三机位声波同步、红框 Tally 自动导播与点词即删三路联动重排 |
 | **[CutStudio](https://xixihhhh.github.io/cutstudio/)** | 统一 AI 制片总台，一键串联切片、短剧导演、带货工厂与非编工具 |
 | **[BeatDeck](https://xixihhhh.github.io/beatdeck/)** | 无代码卡点动态视频引擎，浏览器直出踩点视觉成片 |
 | **[CutBridge Inspector](https://xixihhhh.github.io/cutbridge/inspector.html)** | 零上传时间线诊断台（OTIO / FCPXML / Premiere / 剪映工程体检） |
@@ -76,7 +77,15 @@
 | **[ClipForge 交互画廊](https://xixihhhh.github.io/clipforge/gallery.html)** | 10 款带货动效贴片卡与多平台安全区在线交互实验室 |
 | **[Dramake 动态分镜 & 连续性实验室](https://xixihhhh.github.io/ai-short-drama-skill/animatic-lab.html?lang=zh)** | 在线播放与导出离线故事板 · [15 秒连续性穿帮挑战](https://xixihhhh.github.io/ai-short-drama-skill/continuity-lab.html?lang=zh) |
 
-## ✨ v0.43.4 更新亮点
+## ✨ v0.44.0 更新亮点
+
+**[开源本地 Descript：多机位 GCC-PHAT 声波自动同步 + 活跃发言人自动导播 + 文稿删词联动剪辑工作台（20 个 MCP 工具）](docs/releases/v0.44.0.md)**。
+- **纯 TypeScript 频域多机位声波自动同步（`src/shared/multicam-sync.ts`、`src/core/multicam-sync.ts`）**：零新增运行时依赖实现 Radix-2 FFT + GCC-PHAT，经 FFmpeg `execFile`（`shell: false`）提取 2–6 路单声道 8kHz PCM，精确恢复正负毫秒级偏移（实测偏置三机位 MP4 `CAM_B: +420ms` / `WIDE: -180ms` 误差 `0.00ms`）。
+- **活跃发言人自动导播（`src/shared/multicam-director.ts`）**：支持 `120ms` J-Cut 预切、抢话（`both_speaking`）自动切全景 `WIDE`、`minShotMs = 2200ms` 防闪烁锁与 `maxContinuousShotMs = 14000ms` 长镜头反应切镜，每段显式标注切镜理由。
+- **文稿删词联动波纹剪辑 + 真 FFmpeg 切机渲染与无损多轨导出（`src/shared/multicam-edit.ts`、`src/shared/multicam-render.ts`、`src/core/multicam-render.ts`）**：点删任意词或口头禅（`um`/`uh`/`like`/`嗯`/`啊`/`那个`）即同步重排全部机位入出点与双语字幕、补 `25ms` `acrossfade` 音频微淡化防爆音，真 FFmpeg 渲染 `ffprobe` 校验 MP4，并导出零路径泄漏的 `cutbridge.timeline-patch.v1` 与 `cutstudio.project.v1`（完整保留 `V1`/`V2`/`V3` + `A1`）。
+- **CLI（`hotclip multicam sync|direct|render|demo`）、20 个标准注解 MCP 工具与零上传在线工作台**：新增 `sync_multicam_angles`、`plan_multicam_director_cut`、`export_multicam_timeline`（全部 20 工具完整 4-boolean `annotations`），并上线零上传中英双语 [多机位演播室试玩台](https://xixihhhh.github.io/hotclip/zh/multicam-studio.html)（[English](https://xixihhhh.github.io/hotclip/multicam-studio.html)）。
+
+### v0.43.4
 
 **[一键导出 BeatDeck 卡点动效配方：CLI + 第 17 个 MCP 工具](docs/releases/v0.43.4.md)**。新增纯函数导出模块 `src/shared/beatdeck-export.ts`、CLI 命令 `hotclip export-beatdeck` 与第 17 个标准注解 MCP 工具 `export_beatdeck_recipe`（`readOnlyHint: true`、`destructiveHint: false`、`idempotentHint: true`、`openWorldHint: false`），将 HotClip 逐词时间戳字幕（`transcript.json` / `edit.json`，自动过滤划删词）与高光区间确定性转换为标准 `beatdeck.recipe.v1` JSON，自动切分 `kinetic-captions` / `podcast-audiogram` 多场景、设置节拍转场与双语字幕词卡，支持 `16:9` / `9:16` / `1:1` 与 `--template` 参数且零本机绝对路径泄漏；持续保持 `oxlint` `0/0`、`"packageManager": "pnpm@10.34.9"` 与全部 19 条 `pnpm.overrides` 完整。
 
@@ -108,7 +117,7 @@
 
 打开[15 秒免安装审片挑战](https://xixihhhh.github.io/hotclip/review-challenge.html)，把旧批准交给只改了一个数字的新片。页面下载后可离线复验。
 
-从[每周回顾、双人播客、游戏分屏和课程横竖双版](docs/recipes/README.md)中选择配方。分享前用 `inspect-recipe` 检查，再用 `sanitize-recipe` 生成脱敏 JSON。改错字时打开「仅校字幕，锁定剪点」，或运行 `clip --captions-only`，保留原剪点与停顿，自动生成新的审片包。[审片与回导](docs/review.md) · [发布说明](docs/releases/v0.43.4.md)
+从[每周回顾、双人播客、游戏分屏和课程横竖双版](docs/recipes/README.md)中选择配方。分享前用 `inspect-recipe` 检查，再用 `sanitize-recipe` 生成脱敏 JSON。改错字时打开「仅校字幕，锁定剪点」，或运行 `clip --captions-only`，保留原剪点与停顿，自动生成新的审片包。[审片与回导](docs/review.md) · [发布说明](docs/releases/v0.44.0.md)
 
 ### v0.39.0
 
@@ -203,13 +212,13 @@ scoop bucket add xixihhhh https://github.com/xixihhhh/scoop-bucket && scoop inst
 
 ```bash
 # Claude Code 一行注册（直接拉取 GitHub Release 压缩包）
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.44.0/hotclip-mcp-0.44.0.tgz
 
 # OpenAI Codex CLI 一行注册
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.44.0/hotclip-mcp-0.44.0.tgz
 
 # 或直接通过 stdio 启动
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.44.0/hotclip-mcp-0.44.0.tgz
 ```
 
 也可直接写入 MCP 客户端配置（`claude_desktop_config.json` / `.mcp.json` 等）：
@@ -219,7 +228,7 @@ npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz"],
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.44.0/hotclip-mcp-0.44.0.tgz"],
       "env": {
         "HOTCLIP_LLM_BASE_URL": "http://localhost:11434/v1",
         "HOTCLIP_LLM_MODEL": "qwen3:8b"
@@ -303,7 +312,7 @@ HotClip 与另外两个同作者开源项目通过统一的 **`shot-manifest.jso
 - **播客主 / 访谈节目**：支持直接订阅 **播客 RSS** 或导入多人对谈视频——**多机位播客自动切镜**按 `S1`/`S2` 发言人自动切竖屏或双人分屏，纯音频自动合成波形 **Audiogram** 视频。
 - **带货与多账号矩阵团队（已授权）**：商品转化逻辑选段、**120+ 违禁词扫描**、**变形度评分**、一片多版差异化包装与分平台发布包一次齐套。
 - **知识区 UP 主 / 口播创作者**：自动去气口剪口头禅、逐句稿即点即改与热词词表、完整 SRT 导出，以及 **AI 风格克隆**保持系列栏目统一调性。
-- **AI Agent 与自动化管线**：一行接入 `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz`，让 Claude Code、Codex 或自动化工作流全本地完成拉片、选段、克隆风格、导出 FCPXML / `review.html` 与出片。
+- **AI Agent 与自动化管线**：一行接入 `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.44.0/hotclip-mcp-0.44.0.tgz`，让 Claude Code、Codex 或自动化工作流全本地完成拉片、选段、克隆风格、导出 FCPXML / `review.html` 与出片。
 
 ## 功能一览
 
@@ -409,7 +418,7 @@ pnpm cli doctor --download                                                      
 pnpm quality:eval                                                                 # 本地黄金集 CER/WER 与 recall@K
 ```
 
-- **零克隆 MCP**：`npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz`（附 `.agents/plugins`、`.claude-plugin` 与 `.clawhub`）。
+- **零克隆 MCP**：`npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.44.0/hotclip-mcp-0.44.0.tgz`（附 `.agents/plugins`、`.claude-plugin` 与 `.clawhub`）。
 - **本机视觉模型对比**：`HOTCLIP_VISION_MODELS=qwen3-vl:4b,qwen3.5:4b pnpm quality:eval:vision` 在同一组接触表上横向评测本机 Ollama 视觉模型。
 - **自带模型更自由**：默认免费本地模型，也可一键接 [Atlas Cloud](https://www.atlascloud.ai)、DeepSeek、百炼、GLM、Kimi、硅基流动、OpenRouter、OpenAI、fal.ai 或本机 Ollama 全离线运行。
 </details>

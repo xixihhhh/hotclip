@@ -39,10 +39,13 @@ const EXPECTED_TOOL_NAMES = [
   "format_bilingual_subtitles",
   "master_audio_track",
   "export_beatdeck_recipe",
+  "sync_multicam_angles",
+  "plan_multicam_director_cut",
+  "export_multicam_timeline",
 ];
 
-describe("HotClip MCP protocol v0.43.4", () => {
-  it("initialize reports protocol version, capabilities, and default server version 0.43.4", async () => {
+describe("HotClip MCP protocol v0.44.0", () => {
+  it("initialize reports protocol version, capabilities, and default server version 0.44.0", async () => {
     const res = await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }, noop);
     expect(res).toEqual({
       jsonrpc: "2.0",
@@ -50,10 +53,10 @@ describe("HotClip MCP protocol v0.43.4", () => {
       result: {
         protocolVersion: MCP_PROTOCOL_VERSION,
         capabilities: { tools: {} },
-        serverInfo: { name: "hotclip", version: "0.43.4" },
+        serverInfo: { name: "hotclip", version: "0.44.0" },
       },
     });
-    expect(MCP_SERVER_VERSION).toBe("0.43.4");
+    expect(MCP_SERVER_VERSION).toBe("0.44.0");
   });
 
   it("notifications do not produce a response", async () => {
@@ -61,10 +64,10 @@ describe("HotClip MCP protocol v0.43.4", () => {
     expect(await handleMcpMessage({ jsonrpc: "2.0", method: "notifications/cancelled" }, noop)).toBeNull();
   });
 
-  it("tools/list exposes all 17 strongly-typed composable tools with complete standard annotations", async () => {
+  it("tools/list exposes all 20 strongly-typed composable tools with complete standard annotations", async () => {
     const res = await handleMcpMessage({ id: 2, method: "tools/list" }, noop);
     const tools = (res as { result: { tools: typeof MCP_TOOLS } }).result.tools;
-    expect(tools).toHaveLength(17);
+    expect(tools).toHaveLength(20);
     expect(tools.map((t) => t.name)).toEqual(EXPECTED_TOOL_NAMES);
     const seenTitles = new Set<string>();
     const readOnlyNames = new Set([
@@ -73,6 +76,9 @@ describe("HotClip MCP protocol v0.43.4", () => {
       "score_deformation",
       "inspect_recipe",
       "export_beatdeck_recipe",
+      "sync_multicam_angles",
+      "plan_multicam_director_cut",
+      "export_multicam_timeline",
     ]);
     const openWorldNames = new Set(["ingest_url", "detect_highlights", "clip_video"]);
     for (const t of tools) {
@@ -92,7 +98,7 @@ describe("HotClip MCP protocol v0.43.4", () => {
       expect(t.inputSchema).toHaveProperty("properties");
       expect(t.inputSchema).toHaveProperty("required");
     }
-    expect(seenTitles.size).toBe(17);
+    expect(seenTitles.size).toBe(20);
   });
 
   it("ping returns empty result and unknown method returns -32601", async () => {
@@ -654,5 +660,82 @@ describe("executable MCP tools (pure & local)", () => {
     expect(parsed.recipe.height).toBe(1080);
     expect(parsed.recipe.scenes[0].captions?.length).toBeGreaterThan(0);
     expect(parsed.recipe.scenes[0].bilingualSubtitle).toContain("BeatDeck motion recipes");
+  });
+
+  it("sync_multicam_angles (#18), plan_multicam_director_cut (#19), and export_multicam_timeline (#20) compose end-to-end via MCP", async () => {
+    // Deterministic 2s broadband signal at 4kHz with +200ms offset on CAM_B
+    const sr = 4000;
+    const refSamples: number[] = [];
+    let state = 0x51a7f319;
+    for (let i = 0; i < sr * 2; i++) {
+      state ^= state << 13;
+      state ^= state >>> 17;
+      state ^= state << 5;
+      refSamples.push((((state >>> 0) / 0xffffffff) * 2 - 1) * 0.6);
+    }
+    const shiftSamples = Math.round(0.2 * sr);
+    const camBSamples = [...Array.from({ length: shiftSamples }, () => 0), ...refSamples];
+
+    const syncRaw = await executeTool("sync_multicam_angles", {
+      sampleRate: sr,
+      maxLagSec: 1.5,
+      angles: [
+        { id: "CAM_A", role: "speaker", speakerId: "SPK_01", mediaFile: "/Users/secret/cam-a.mp4", pcmSamples: refSamples },
+        { id: "CAM_B", role: "speaker", speakerId: "SPK_02", mediaFile: "/Users/secret/cam-b.mp4", pcmSamples: camBSamples },
+      ],
+    });
+    const syncRes = JSON.parse(syncRaw) as {
+      allLocked: boolean;
+      angles: Array<{ id: string; offsetMs: number; confidence: number; mediaFile: string }>;
+    };
+    expect(syncRes.allLocked).toBe(true);
+    expect(Math.abs(syncRes.angles[1].offsetMs - 200)).toBeLessThanOrEqual(3);
+    expect(syncRes.angles[0].mediaFile).toBe("cam-a.mp4");
+
+    const planRaw = await executeTool("plan_multicam_director_cut", {
+      angles: [
+        { id: "CAM_A", role: "speaker", speakerId: "SPK_01", mediaFile: "cam-a.mp4", offsetMs: 0, durationMs: 10000 },
+        { id: "CAM_B", role: "speaker", speakerId: "SPK_02", mediaFile: "cam-b.mp4", offsetMs: 200, durationMs: 10200 },
+        { id: "WIDE", role: "wide", mediaFile: "wide.mp4", offsetMs: -100, durationMs: 9900 },
+      ],
+      transcriptSegments: [
+        { id: "s1", startMs: 0, endMs: 4500, speakerId: "SPK_01" },
+        { id: "s2", startMs: 4500, endMs: 10000, speakerId: "SPK_02" },
+      ],
+      transcriptWords: [
+        { id: "w1", text: "Hello", startMs: 200, endMs: 1000, speakerId: "SPK_01" },
+        { id: "w2", text: "um", startMs: 1200, endMs: 1800, speakerId: "SPK_01" },
+        { id: "w3", text: "world", startMs: 2000, endMs: 4000, speakerId: "SPK_01" },
+        { id: "w4", text: "great", startMs: 5000, endMs: 9000, speakerId: "SPK_02" },
+      ],
+      autoCutFillers: true,
+      openingWideMs: 2200,
+    });
+    const planRes = JSON.parse(planRaw) as {
+      directorPlan: { segments: Array<{ reason: string }> };
+      compiledEdit: { savedMs: number; deletedWordIds: string[]; audioSplices: Array<{ crossfadeMs: number }> };
+    };
+    expect(planRes.directorPlan.segments.some((s) => s.reason === "opening_wide")).toBe(true);
+    expect(planRes.compiledEdit.deletedWordIds).toEqual(["w2"]);
+    expect(planRes.compiledEdit.savedMs).toBe(600);
+    expect(planRes.compiledEdit.audioSplices[0].crossfadeMs).toBe(25);
+
+    const exportRaw = await executeTool("export_multicam_timeline", {
+      compiledEdit: planRes.compiledEdit,
+      title: "MCP Multi-Cam Test",
+      fps: 30,
+    });
+    const exportRes = JSON.parse(exportRaw) as {
+      schema: string;
+      cutbridgePatch: { schema: string; metadata: { multicam: { tracks: Array<{ trackId: string }> } } };
+      cutstudioProject: { schema: string; multicamTracks: { videoTracks: Array<{ trackId: string }> } };
+      ffmpegFilterGraph: { filterComplex: string };
+    };
+    expect(exportRes.schema).toBe("hotclip.multicam-export.v1");
+    expect(exportRes.cutbridgePatch.schema).toBe("cutbridge.timeline-patch.v1");
+    expect(exportRes.cutbridgePatch.metadata.multicam.tracks.map((t) => t.trackId)).toEqual(["V1", "V2", "V3", "A1"]);
+    expect(exportRes.cutstudioProject.schema).toBe("cutstudio.project.v1");
+    expect(exportRes.cutstudioProject.multicamTracks.videoTracks.map((t) => t.trackId)).toEqual(["V1", "V2", "V3"]);
+    expect(exportRes.ffmpegFilterGraph.filterComplex).toContain("acrossfade");
   });
 });

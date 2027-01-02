@@ -1,8 +1,8 @@
 {
   "name": "hotclip",
-  "version": "0.43.4",
+  "version": "0.44.0",
   "icon": "./.claude-plugin/icon.png",
-  "description": "Turn long videos, livestream VODs, and podcasts into 9:16 shorts, Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, offline phone-frame review.html pages, and cross-repo shot-manifest.json handoffs. Use 17 MCP tools for local editing, bilingual optical subtitles, broadcast loudness mastering, and cut-locked caption review.",
+  "description": "Turn long videos, livestream VODs, and multi-cam podcasts into 9:16 shorts, GCC-PHAT synced Auto-Director edits, Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, CutStudio/CutBridge bundles, and offline review pages. Use 20 MCP tools for local multi-cam sync, text-driven ripple editing, bilingual optical subtitles, and broadcast loudness mastering.",
   "author": {
     "name": "xixihhhh",
     "url": "https://github.com/xixihhhh"
@@ -14,7 +14,7 @@
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz"]
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.44.0/hotclip-mcp-0.44.0.tgz"]
     }
   },
   "keywords": [

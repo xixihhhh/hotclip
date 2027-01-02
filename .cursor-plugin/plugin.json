@@ -1,9 +1,9 @@
 {
   "name": "hotclip",
   "displayName": "HotClip",
-  "version": "0.43.4",
+  "version": "0.44.0",
   "icon": "./.claude-plugin/icon.png",
-  "description": "Local-first AI video clipping pipeline and 16-tool MCP server for long videos, livestream VODs, and podcasts.",
+  "description": "Local-first AI video clipping, multi-cam GCC-PHAT auto-sync & Auto-Director pipeline with a 20-tool MCP server for long videos, livestream VODs, and podcasts.",
   "author": {
     "name": "xixihhhh",
     "url": "https://github.com/xixihhhh"
@@ -15,7 +15,7 @@
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz"]
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.44.0/hotclip-mcp-0.44.0.tgz"]
     }
   },
   "keywords": [

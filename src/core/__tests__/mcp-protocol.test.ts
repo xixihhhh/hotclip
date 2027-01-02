@@ -49,7 +49,7 @@ describe("handleMcpMessage", () => {
     expect(await handleMcpMessage({ jsonrpc: "2.0", method: "notifications/initialized" }, noop, "0")).toBeNull();
   });
 
-  it("tools/list 列出十七个工具且带 schema", async () => {
+  it("tools/list 列出二十个工具且带 schema", async () => {
     const res = await handleMcpMessage({ id: 2, method: "tools/list" }, noop, "0");
     const tools = (res as { result: { tools: typeof MCP_TOOLS } }).result.tools;
     expect(tools.map((t) => t.name)).toEqual([
@@ -70,6 +70,9 @@ describe("handleMcpMessage", () => {
       "format_bilingual_subtitles",
       "master_audio_track",
       "export_beatdeck_recipe",
+      "sync_multicam_angles",
+      "plan_multicam_director_cut",
+      "export_multicam_timeline",
     ]);
     for (const t of tools) expect(t.inputSchema).toHaveProperty("properties");
   });

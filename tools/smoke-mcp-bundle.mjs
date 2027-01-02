@@ -65,6 +65,32 @@ const calls = [
       },
     },
   },
+  {
+    id: 9,
+    method: "tools/call",
+    params: {
+      name: "plan_multicam_director_cut",
+      arguments: {
+        angles: [
+          { id: "CAM_A", label: "Host", role: "speaker", speakerId: "SPK_01", mediaFile: "cam-a.mp4", offsetMs: 0, durationMs: 10000 },
+          { id: "CAM_B", label: "Guest", role: "speaker", speakerId: "SPK_02", mediaFile: "cam-b.mp4", offsetMs: 420, durationMs: 10420 },
+          { id: "WIDE", label: "Two-Shot", role: "wide", mediaFile: "wide.mp4", offsetMs: -180, durationMs: 9820 },
+        ],
+        transcriptSegments: [
+          { id: "s1", startMs: 0, endMs: 4800, speakerId: "SPK_01" },
+          { id: "s2", startMs: 4200, endMs: 9800, speakerId: "SPK_02" },
+        ],
+        transcriptWords: [
+          { id: "w1", text: "Welcome", startMs: 100, endMs: 900, speakerId: "SPK_01" },
+          { id: "w2", text: "um", startMs: 1200, endMs: 1800, speakerId: "SPK_01" },
+          { id: "w3", text: "sync", startMs: 2000, endMs: 4000, speakerId: "SPK_01" },
+          { id: "w4", text: "locally", startMs: 5000, endMs: 9000, speakerId: "SPK_02" },
+        ],
+        autoCutFillers: true,
+        openingWideMs: 2200,
+      },
+    },
+  },
 ];
 const entry = process.argv[2] || local("packages/hotclip-mcp/bin/hotclip-mcp.mjs");
 const cli = join(dirname(entry), "..", "dist", "cli.cjs");
@@ -77,9 +103,9 @@ const stdout = execFileSync(process.execPath, [entry], {
 });
 const messages = stdout.trim().split("\n").map((line) => JSON.parse(line));
 const result = (id) => messages.find((message) => message.id === id).result;
-assert.equal(messages.length, 8);
+assert.equal(messages.length, 9);
 assert.equal(result(1).serverInfo.version, version);
-assert.equal(result(2).tools.length, 17);
+assert.equal(result(2).tools.length, 20);
 for (const tool of result(2).tools) {
   assert.equal(typeof tool.annotations?.title, "string", `${tool.name} missing annotations.title`);
   assert.ok(tool.annotations.title.trim().length > 0, `${tool.name} empty annotations.title`);
@@ -101,6 +127,19 @@ assert.deepEqual(beatdeckTool.annotations, {
   idempotentHint: true,
   openWorldHint: false,
 });
+for (const mcName of ["sync_multicam_angles", "plan_multicam_director_cut", "export_multicam_timeline"]) {
+  const mcTool = result(2).tools.find((tool) => tool.name === mcName);
+  assert.ok(mcTool, `missing ${mcName}`);
+  assert.equal(mcTool.annotations.readOnlyHint, true);
+  assert.equal(mcTool.annotations.destructiveHint, false);
+  assert.equal(mcTool.annotations.idempotentHint, true);
+  assert.equal(mcTool.annotations.openWorldHint, false);
+}
+const mcPlan = JSON.parse(result(9).content[0].text);
+assert.equal(mcPlan.directorPlan.schema, "hotclip.multicam-director.v1");
+assert.equal(mcPlan.compiledEdit.schema, "hotclip.multicam-edit.v1");
+assert.equal(mcPlan.compiledEdit.savedMs, 600);
+assert.deepEqual(mcPlan.compiledEdit.deletedWordIds, ["w2"]);
 const bilingual = JSON.parse(result(7).content[0].text);
 assert.equal(bilingual.report.cueCount, 1);
 assert.equal(bilingual.report.alignedCount, 1);
@@ -125,4 +164,4 @@ assert.equal(handoff.manifest.shots[0].source_in_s, source.source_in_s);
 assert.equal(handoff.manifest.shots[0].subtitles[0].dialogue_id, "same");
 assert.equal(handoff.manifest.fps, manifest.fps);
 assert.deepEqual(handoff.manifest.extensions, manifest.extensions);
-console.log("HotClip MCP", version, "OK: 17 tools, BeatDeck recipe export, bilingual optical layout, audio mastering, recipe inspection/sanitization, overrides, visual track isolation and NTSC readback.");
+console.log("HotClip MCP", version, "OK: 20 tools, multi-cam GCC-PHAT sync & Auto-Director, BeatDeck recipe export, bilingual optical layout, audio mastering, recipe inspection/sanitization, overrides, visual track isolation and NTSC readback.");

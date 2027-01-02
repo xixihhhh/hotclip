@@ -2,6 +2,15 @@
 
 All notable changes to HotClip are documented here and in full per-release notes under [`docs/releases/`](docs/releases/).
 
+## [v0.44.0](docs/releases/v0.44.0.md) — 2027-01-02
+
+### Added
+- **Pure-TypeScript GCC-PHAT Multi-Cam Audio Auto-Sync (`src/shared/multicam-sync.ts`, `src/core/multicam-sync.ts`)**: Zero-dependency Radix-2 FFT + Generalized Cross-Correlation with Phase Transform (GCC-PHAT) over FFmpeg-extracted mono 8kHz float32 PCM (`execFile`, `shell: false`) across 2–6 camera/audio files, recovering exact signed millisecond offsets (`offsetMs`, `lagSamples`, `confidence`, `peakToMeanRatio`) and per-angle RMS energy curves.
+- **Active-Speaker Auto-Director Engine (`src/shared/multicam-director.ts`)**: Broadcast-paced multi-cam switching with J-cut pre-roll (`120ms`), automatic `WIDE` cut on crosstalk (`both_speaking`), anti-whiplash lock (`minShotMs = 2200ms`), and `maxContinuousShotMs = 14000ms` pacing cutaways (`opening_wide`, `speaker_turn`, `crosstalk_wide`, `pacing_cutaway`, `anti_whiplash_hold`).
+- **Text-Driven Multi-Cam Ripple Editor, FFmpeg Switched MP4 Renderer & NLE Export (`src/shared/multicam-edit.ts`, `src/shared/multicam-render.ts`, `src/core/multicam-render.ts`)**: Deleting words or EN/ZH fillers (`um`, `uh`, `like`, `嗯`, `啊`, `那个`) ripples all synced camera tracks, re-times bilingual captions, inserts drift-compensated `25ms` `acrossfade` audio splices, renders real `ffprobe`-verified switched multi-cam MP4s, and exports portable `cutbridge.timeline-patch.v1` and `cutstudio.project.v1` bundles (`V1`/`V2`/`V3` + `A1`, zero host path leaks).
+- **CLI (`hotclip multicam sync|direct|render|demo`) & 3 new annotated MCP tools (17 → 20 MCP tools)**: Added `sync_multicam_angles`, `plan_multicam_director_cut`, and `export_multicam_timeline` (all 20 tools carrying full 4-boolean `annotations`).
+- **Zero-Upload Multi-Cam Studio Playground (`docs/multicam-studio.html`, `docs/zh/multicam-studio.html`)**: Interactive Quad-View Red Tally broadcast switcher, click-to-delete document transcript, live in-browser GCC-PHAT peak visualization, Auto-Director controls, and one-click CutStudio / CutBridge / CLI export.
+
 ## [v0.43.4](docs/releases/v0.43.4.md) — 2027-01-02
 
 ### Added

@@ -1,6 +1,6 @@
 {
   "name": "hotclip",
-  "version": "0.43.4",
+  "version": "0.44.0",
   "packageManager": "pnpm@10.34.9",
   "description": "Local-first video clipping, cut-locked caption corrections and offline review. 本地视频切片、锁剪点校字幕与离线审片。",
   "main": "./out/main/index.js",

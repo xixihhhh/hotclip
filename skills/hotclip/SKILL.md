@@ -1,14 +1,14 @@
 ---
 name: hotclip
-version: 0.43.4
-description: Turn long videos, livestream replays, and podcasts into 9:16 shorts, editable Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, offline phone-frame review.html pages, or cross-repo shot-manifest.json handoffs via 17 composable MCP tools from the GitHub Release tarball or the CLI. Covers URL/podcast ingest, on-device ASR, transcript & OCR evidence search, bilingual optical subtitle layout & CPS proofing, broadcast two-pass EBU R128 mastering with BGM auto-ducking, AI style cloner, multi-cam podcast auto-switch, highlight detection, anti-repost deformation scoring, render-QA self-repair, FCPXML v1.10 export, offline review pages, and performance feedback loops. Use when the user asks to clip / cut / 切片 / 剪 a long video, podcast, or stream replay into short clips, find highlights / 爆点, format bilingual subtitles, master audio loudness with BGM ducking, stitch segments, export Jianying/CapCut drafts or FCPXML, generate an offline review page, or hand off cuts to clipforge/dramake. Cloud services are optional and have separate data boundaries.
+version: 0.44.0
+description: Turn long videos, livestream replays, and multi-cam podcasts into 9:16 shorts, GCC-PHAT synced Auto-Director multi-cam edits, editable Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, CutStudio/CutBridge bundles, offline phone-frame review.html pages, or cross-repo shot-manifest.json handoffs via 20 composable MCP tools from the GitHub Release tarball or the CLI. Covers GCC-PHAT multi-cam audio sync, Active-Speaker Auto-Director, text-driven ripple multi-cam editing, URL/podcast ingest, on-device ASR, transcript & OCR evidence search, bilingual optical subtitle layout & CPS proofing, broadcast two-pass EBU R128 mastering with BGM auto-ducking, AI style cloner, highlight detection, anti-repost deformation scoring, render-QA self-repair, FCPXML v1.10 export, offline review pages, and performance feedback loops. Use when the user asks to clip / cut / 切片 / 剪 a long video, multi-cam podcast, or stream replay into short clips, sync multi-cam audio, auto-direct speaker switches, ripple-edit by deleting transcript words, find highlights / 爆点, format bilingual subtitles, master audio loudness with BGM ducking, stitch segments, export Jianying/CapCut drafts, CutStudio/CutBridge bundles, or FCPXML. Cloud services are optional and have separate data boundaries.
 ---
 
-# HotClip v0.43.4 — Local AI Clipping Pipeline & 17-Tool MCP Server
+# HotClip v0.44.0 — Local AI Clipping, Multi-Cam Podcast Workstation & 20-Tool MCP Server
 
 HotClip (AGPL-3.0) turns multi-hour livestream replays, podcasts, and long-form videos into publish-ready vertical shorts, editable Jianying/CapCut drafts, FCPXML v1.10 timelines, offline phone-frame `review.html` pages, or unified `shot-manifest.json` handoffs. Local media, an existing SRT and manual selections can be processed offline.
 
-> 中文速览：HotClip 本地长视频/直播回放/播客切片管线。按下方安装步骤使用 GitHub Release 压缩包即可接入 17 个可组合 MCP 工具（公网链接/播客抓取、端侧转写、证据检索、AI 爆点检测与风格克隆、多机位播客自动切镜头、双语字幕光学断行与 CPS 校对、广播级两遍 EBU R128 响度母带与 BGM 自动避让、一键出片与质检自修复、多段拼接、剪映草稿导出、FCPXML v1.10 专业后期导出、离线手机框 `review.html` 审片页、`shot-manifest.json` 跨仓交接给 `clipforge` / `dramake`、反搬运变形度评分、平台表现反馈闭环）。本地素材和已有字幕可离线剪辑。云端转写发送音频，云端视觉发送抽帧 JPEG 拼图，云端文本模型接收文字稿和简要元数据。
+> 中文速览：HotClip 本地长视频/直播回放/播客切片管线。按下方安装步骤使用 GitHub Release 压缩包即可接入 20 个可组合 MCP 工具（多机位 GCC-PHAT 声波自动同步、活跃发言人自动导播、文稿删词三机位联动重排与 CutStudio/CutBridge 导出、公网链接/播客抓取、端侧转写、证据检索、AI 爆点检测与风格克隆、多机位播客自动切镜头、双语字幕光学断行与 CPS 校对、广播级两遍 EBU R128 响度母带与 BGM 自动避让、一键出片与质检自修复、多段拼接、剪映草稿导出、FCPXML v1.10 专业后期导出、离线手机框 `review.html` 审片页、`shot-manifest.json` 跨仓交接给 `clipforge` / `dramake`、反搬运变形度评分、平台表现反馈闭环）。本地素材和已有字幕可离线剪辑。云端转写发送音频，云端视觉发送抽帧 JPEG 拼图，云端文本模型接收文字稿和简要元数据。
 
 ## Zero-Clone Setup (Preferred: GitHub Release Tarball)
 
@@ -16,19 +16,19 @@ Register the standalone MCP server using the versioned GitHub Release tarball. N
 
 ```bash
 # Claude Code
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.44.0/hotclip-mcp-0.44.0.tgz
 
 # OpenAI Codex CLI
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.44.0/hotclip-mcp-0.44.0.tgz
 
 # Print ready-to-paste JSON for Cursor / Claude Desktop, or run diagnostics
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz --print-config
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz --doctor
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.44.0/hotclip-mcp-0.44.0.tgz --print-config
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.44.0/hotclip-mcp-0.44.0.tgz --doctor
 ```
 
 ### Offline first run
 
-Use the companion CLI from the same package to verify a workstation. Run `hotclip doctor --out exports --json` and add `--windows` for Windows guidance. The [included 60-second synthetic interview](https://github.com/xixihhhh/hotclip/blob/v0.43.4/docs/offline-demo.md) needs no model or key. Run `hotclip demo-export --out first`, then `hotclip demo-export --captions-only --clips first/clips.json --out revised`. Keep the working directories private and share only the new review folder. For production use the creator's authorized source. The [shared title contract](https://github.com/xixihhhh/hotclip/tree/v0.43.4/docs/brand-style) accepts a preset ID or v1 object in `brand.titleDesign` inside a recipe.
+Use the companion CLI from the same package to verify a workstation. Run `hotclip doctor --out exports --json` and add `--windows` for Windows guidance. The [included 60-second synthetic interview](https://github.com/xixihhhh/hotclip/blob/v0.44.0/docs/offline-demo.md) needs no model or key. Run `hotclip demo-export --out first`, then `hotclip demo-export --captions-only --clips first/clips.json --out revised`. Keep the working directories private and share only the new review folder. For production use the creator's authorized source. The [shared title contract](https://github.com/xixihhhh/hotclip/tree/v0.44.0/docs/brand-style) accepts a preset ID or v1 object in `brand.titleDesign` inside a recipe.
 
 ### LLM configuration for automatic highlight selection
 
@@ -41,11 +41,11 @@ export HOTCLIP_LLM_MODEL=qwen3:8b
 export HOTCLIP_LLM_API_KEY=sk-...
 ```
 
-If missing when calling `detect_highlights` or `clip_video`, ask the user which endpoint/model to use — never guess API keys. The other 15 tools work without any LLM configuration.
+If missing when calling `detect_highlights` or `clip_video`, ask the user which endpoint/model to use — never guess API keys. The other 18 tools work without any LLM configuration.
 
 First `transcribe_video` / `clip_video` run auto-downloads the default int8 SenseVoice ASR model (~158 MiB, CN mirror first). Warn the user once that initial model download may take a minute.
 
-## 17 Composable MCP Tools
+## 20 Composable MCP Tools
 
 1. **`ingest_url`** — Download a public HTTP(S) video, livestream replay, or podcast URL (YouTube, Bilibili, Twitch, X, RSS audio, etc.) into the local workspace via SHA-256-verified `yt-dlp`. Returns `{ filePath, media }`.
 2. **`transcribe_video`** — On-device word-aligned ASR (`sensevoice` / `paraformer` / `fireredasr` / `qwen3`, cached by file fingerprint) or SRT/WebVTT subtitle import. Supports `format: "text" | "json"`.
@@ -64,6 +64,9 @@ First `transcribe_video` / `clip_video` run auto-downloads the default int8 Sens
 15. **`format_bilingual_subtitles`** aligns primary and secondary tracks (JSON/SRT/WebVTT), applies CJK/Latin optical line wrapping (kinsoku line-start/line-end rules, anti-orphan, two-line balance), computes script-aware CPS heat alerts, and exports dual-style ASS, bilingual SRT, or bilingual WebVTT locally with zero external APIs.
 16. **`master_audio_track`** runs broadcast-grade two-pass FFmpeg EBU R128 loudness mastering (`youtube` -14 LUFS / `bilibili` & `podcast` -16 LUFS / `broadcast` -23 LUFS) with optional vocal-envelope BGM auto-ducking (`sidechaincompress`), lossless `-c:v copy` video passthrough, and before/after measured LUFS/True Peak QC telemetry.
 17. **`export_beatdeck_recipe`** deterministically converts HotClip word-timed transcripts (`transcript.json` / `edit.json`, SRT/WebVTT) and highlight intervals (`clips.json`) into a standard portable `beatdeck.recipe.v1` JSON recipe (`kinetic-captions`, `podcast-audiogram`, `beat-flash`, `alpha-overlay`, etc.) across `16:9` / `9:16` / `1:1` with beat-snapped transitions and aligned bilingual word cards (`readOnlyHint: true`, zero local absolute paths leaked).
+18. **`sync_multicam_angles`** runs pure-TS Radix-2 FFT + GCC-PHAT audio cross-correlation across 2–6 camera/audio files (via FFmpeg mono 8kHz float32 PCM extraction) or inline PCM buffers to recover exact signed millisecond offsets, `lagSamples`, `confidence`, `peakToMeanRatio`, and per-angle RMS energy curves (`readOnlyHint: true`).
+19. **`plan_multicam_director_cut`** runs the Active-Speaker Auto-Director (J-cut pre-roll, crosstalk-to-`WIDE`, `minShotMs` anti-whiplash lock, `maxContinuousShotMs` pacing cutaways) and optionally compiles Descript-style text deletion ripple edits with `25ms` audio crossfade splice specs (`readOnlyHint: true`).
+20. **`export_multicam_timeline`** exports non-destructive multi-track `cutbridge.timeline-patch.v1` JSON, `cutstudio.project.v1` JSON, and FFmpeg switched `filter_complex` graphs preserving all camera tracks (`V1`/`V2`/`V3` + master audio `A1`) with zero host absolute paths leaked (`readOnlyHint: true`).
 
 For a caption correction, use `clip_video` with `captionsOnly: true`, `videoPath`, the prior `clipsPath`, a corrected `subtitlePath` and a fresh `outDir`. Use source time or `subtitleTime: "clip"` for one finished clip. Keep old approvals with their original delivery. The official `recipe` IDs are `weekly-recap`, `podcast-dual-speaker`, `gaming-facecam-pip`, and `course-chapter-reel`.
 
@@ -105,6 +108,10 @@ pnpm cli clip --recipe <file.hotclip.json> --preview-recipe
 pnpm cli review <export-dir> --portable --out <new-folder>
 pnpm cli review <delivery-folder> --feedback <returned.json>
 pnpm cli export-beatdeck <transcript.json|edit.json> [--clips clips.json] [--secondary en.srt] [--aspect 9:16|16:9|1:1] [--template kinetic-captions|podcast-audiogram] [--out recipe.beatdeck.json] [--json]
+pnpm cli multicam sync <camA.mp4> <camB.mp4> [wide.mp4] [--out sync.json] [--json]
+pnpm cli multicam direct --sync sync.json --transcript transcript.json [--auto-cut-fillers] [--crossfade-ms 25] --out plan.json --cutstudio-out studio.json --cutbridge-out patch.json
+pnpm cli multicam render --plan plan.json --out program-multicam.mp4
+pnpm cli multicam demo --out-dir ./multicam-demo --json
 pnpm cli clip <video> [--recipe FILE] [--music PATH] [--logo PATH] [--max-clips N] [--reference REF] [--no-vertical] [--no-captions] [--out DIR] [--json]
 ```
 

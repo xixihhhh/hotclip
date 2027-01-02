@@ -9,9 +9,9 @@
   <img src="docs/media/review-en.jpg" alt="The old approval is rejected on the corrected cut" width="100%">
 </a>
 
-# HotClip · Local video clipping and cut-locked caption review
+# HotClip · Local video clipping, multi-cam podcast studio & cut-locked review
 
-**[Try the 15-second review challenge in your browser](https://xixihhhh.github.io/hotclip/review-challenge.html?lang=en)** · [Export the 60s demo](docs/offline-demo.md) · [Local CLI and source build](install.md) · [Desktop packages and signatures](#download)
+**[Try Multi-Cam Studio in your browser (Zero-Upload)](https://xixihhhh.github.io/hotclip/multicam-studio.html)** · [15s review challenge](https://xixihhhh.github.io/hotclip/review-challenge.html?lang=en) · [Export the 60s demo](docs/offline-demo.md) · [Local CLI and source build](install.md) · [Desktop packages and signatures](#download)
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md)
 
@@ -26,7 +26,7 @@
   <a href="https://github.com/xixihhhh/hotclip/stargazers"><img src="https://img.shields.io/github/stars/xixihhhh/hotclip?style=social" alt="GitHub stars"></a>
 </p>
 
-**10-signal AI highlight detection · 12 motion caption templates · bilingual optical layout & broadcast EBU R128 mastering · FCPXML v1.10 & offline review · zero-clone 16-tool MCP**
+**Multi-cam GCC-PHAT auto-sync & Active-Speaker Auto-Director · Descript-style text ripple editing · 10-signal AI highlights · bilingual optical subtitles & EBU R128 mastering · zero-clone 20-tool MCP**
 
 Local-first · no watermark · no credits · no length caps · no account
 
@@ -46,7 +46,7 @@ Local-first · no watermark · no credits · no length caps · no account
 | **Cost & Limits** | **Free forever** · 0 watermark · 0 credits · unlimited length | $15–29+/mo, [OpusClip Pro rolls unused credits over for two months](https://www.opus.pro/pricing), free tier watermark | Smart clipping & auto-captions paywalled | Free & open source |
 | **Privacy** | [Offline editing, optional cloud tools](PRIVACY.md) | Mandatory cloud video upload | Mostly cloud-processed | Local / self-hosted |
 | **Multimodal & Stitching** | **10 signals** (ASR + global live chat + Bilibili/Douyin danmaku import + YouTube heatmap) + **non-contiguous stitching** | Black-box score, mostly continuous | Continuous ranges only | Primarily transcript text |
-| **Pro NLE & Agent Handoff** | **Jianying drafts · FCPXML v1.10 · CMX3600 EDL · offline `review.html` · `shot-manifest.json` v1.0 · 16-tool MCP** | Limited XML on paid plans | Closed ecosystem | MP4 / SRT only |
+| **Pro NLE & Agent Handoff** | **Multi-cam CutStudio / CutBridge · Jianying drafts · FCPXML v1.10 · CMX3600 EDL · offline `review.html` · `shot-manifest.json` v1.0 · 20-tool MCP** | Limited XML on paid plans | Closed ecosystem | MP4 / SRT only |
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
@@ -69,6 +69,7 @@ Try the Open AI Video Suite directly in your browser — zero uploads, zero API 
 
 | Tool / Lab | What You Can Try Instantly |
 |---|---|
+| **[HotClip Multi-Cam Studio](https://xixihhhh.github.io/hotclip/multicam-studio.html)** | Zero-upload open-source local Descript: GCC-PHAT 3-camera sync, Red Tally Auto-Director & click-to-delete ripple editor |
 | **[CutStudio](https://xixihhhh.github.io/cutstudio/)** | Unified AI video production hub connecting Clipping, Drama, Commerce & NLE tools |
 | **[BeatDeck](https://xixihhhh.github.io/beatdeck/)** | Zero-code beat-synced kinetic video engine right in the browser |
 | **[CutBridge Inspector](https://xixihhhh.github.io/cutbridge/inspector.html)** | Zero-upload OTIO / FCPXML / Premiere / Jianying timeline diagnostics |
@@ -76,7 +77,15 @@ Try the Open AI Video Suite directly in your browser — zero uploads, zero API 
 | **[ClipForge Visual Gallery](https://xixihhhh.github.io/clipforge/gallery.html)** | Interactive 10 kinetic e-commerce overlay cards & platform safe-zone lab |
 | **[Dramake Animatic & Continuity Lab](https://xixihhhh.github.io/ai-short-drama-skill/animatic-lab.html)** | Browser-playable AI short-drama beatboards & [15s continuity lab](https://xixihhhh.github.io/ai-short-drama-skill/continuity-lab.html) |
 
-## ✨ What's New in v0.43.4
+## ✨ What's New in v0.44.0
+
+**[Open-Source Local Descript: Multi-Cam GCC-PHAT Auto-Sync, Active-Speaker Auto-Director & Text Ripple Workstation (20 MCP Tools)](docs/releases/v0.44.0.md).**
+- **Pure-TS Radix-2 FFT + GCC-PHAT Audio Auto-Sync (`src/shared/multicam-sync.ts`, `src/core/multicam-sync.ts`)**: Extracts mono 8kHz float32 PCM from 2–6 camera/audio files via FFmpeg (`execFile`, `shell: false`) and recovers exact signed millisecond offsets (`offsetMs`, `lagSamples`, `confidence`, `peakToMeanRatio`) — verified on real offset MP4 fixtures (`CAM_B: +420ms`, `WIDE: -180ms`) with sub-millisecond accuracy.
+- **Active-Speaker Auto-Director (`src/shared/multicam-director.ts`)**: Switches `CAM_A` / `CAM_B` / `WIDE` from speaker-labeled transcripts or per-angle RMS energy curves with J-cut pre-roll (`120ms`), automatic `crosstalk_wide` switching, `minShotMs` (`2200ms`) anti-whiplash lock, and `maxContinuousShotMs` (`14000ms`) pacing cutaways.
+- **Text-Driven Multi-Cam Ripple Editor, FFmpeg Switched Renderer & Portable NLE Export (`src/shared/multicam-edit.ts`, `src/shared/multicam-render.ts`, `src/core/multicam-render.ts`)**: Deleting words or EN/ZH fillers (`um`, `uh`, `like`, `嗯`, `啊`, `那个`) ripples every camera track, re-times bilingual captions, attaches drift-compensated `25ms` `acrossfade` audio splices, renders real `ffprobe`-verified switched MP4s, and exports portable `cutbridge.timeline-patch.v1` and `cutstudio.project.v1` bundles (`V1`/`V2`/`V3` + `A1`, zero host path leakage).
+- **CLI (`hotclip multicam sync|direct|render|demo`), 20 Annotated MCP Tools & Zero-Upload Browser Studio**: Added `sync_multicam_angles`, `plan_multicam_director_cut`, and `export_multicam_timeline` (all 20 MCP tools carrying complete 4-boolean `annotations`), plus the interactive [Multi-Cam Studio Playground](https://xixihhhh.github.io/hotclip/multicam-studio.html) ([中文版](https://xixihhhh.github.io/hotclip/zh/multicam-studio.html)).
+
+### v0.43.4
 
 **[One-Click BeatDeck Motion Recipe Export: CLI & 17th MCP Tool](docs/releases/v0.43.4.md).** Deterministically convert HotClip word-timed transcripts (`transcript.json` / `edit.json`, honoring struck-through `excluded` words) and highlight intervals (`clips.json`) into standard `beatdeck.recipe.v1` JSON via `src/shared/beatdeck-export.ts`, `hotclip export-beatdeck`, and the 17th annotated MCP tool `export_beatdeck_recipe` (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`). Splits highlight lines into `kinetic-captions` / `podcast-audiogram` multi-scene beats with word highlight cards, aligned bilingual subtitles, `16:9` / `9:16` / `1:1` aspect ratios, and `--template` support — zero local absolute paths leaked, while keeping `oxlint` `0/0`, `"packageManager": "pnpm@10.34.9"`, and all 19 `pnpm.overrides` intact.
 
@@ -108,7 +117,7 @@ Try the Open AI Video Suite directly in your browser — zero uploads, zero API 
 
 [Try the 15-second review challenge in your browser](https://xixihhhh.github.io/hotclip/review-challenge.html?lang=en). Compare two real MP4 exports, submit the old approval to the corrected cut, and save the page to check again offline.
 
-Choose a [weekly recap, two-speaker podcast, gaming facecam or course layout](docs/recipes/README.md) in the app, CLI or MCP. Check private fields with `hotclip inspect-recipe` and share only the output of `hotclip sanitize-recipe`. Correct an SRT or timed JSON transcript with `clip --captions-only` to keep the exact cuts, pauses and frame count. A new review folder requires fresh approval. [Review guide](docs/review.md) · [Release notes](docs/releases/v0.43.4.md)
+Choose a [weekly recap, two-speaker podcast, gaming facecam or course layout](docs/recipes/README.md) in the app, CLI or MCP. Check private fields with `hotclip inspect-recipe` and share only the output of `hotclip sanitize-recipe`. Correct an SRT or timed JSON transcript with `clip --captions-only` to keep the exact cuts, pauses and frame count. A new review folder requires fresh approval. [Review guide](docs/review.md) · [Release notes](docs/releases/v0.44.0.md)
 
 ### v0.39.0
 
@@ -203,13 +212,13 @@ Use HotClip's **16-tool local MCP server** directly from Claude Code, Claude Des
 
 ```bash
 # Claude Code — one-line registration (GitHub Release tarball)
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.44.0/hotclip-mcp-0.44.0.tgz
 
 # OpenAI Codex CLI
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.44.0/hotclip-mcp-0.44.0.tgz
 
 # Or run directly via stdio
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.44.0/hotclip-mcp-0.44.0.tgz
 ```
 
 Or add to your MCP client JSON config (`claude_desktop_config.json`, `.mcp.json`, etc.):
@@ -219,7 +228,7 @@ Or add to your MCP client JSON config (`claude_desktop_config.json`, `.mcp.json`
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz"],
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.44.0/hotclip-mcp-0.44.0.tgz"],
       "env": {
         "HOTCLIP_LLM_BASE_URL": "http://localhost:11434/v1",
         "HOTCLIP_LLM_MODEL": "qwen3:8b"
@@ -303,7 +312,7 @@ HotClip is part of an open-source, local-first **AI Video Suite** wired together
 - **Podcasters**: Pull directly from **Podcast RSS** or local multi-speaker recordings — **Multi-Cam Podcast Auto-Switching** tracks `S1`/`S2` active speakers into 9:16 or 2-up split-screen, and audio-only episodes render as branded **audiograms**.
 - **Commerce & multi-account teams (authorized clipping)**: Conversion-logic product mode, **120+ banned-word lint**, **Transform Score**, multi-version variants, and per-platform publish packs ready to upload.
 - **Educators, marketers & talking-head creators**: Silence & filler-word removal, inline transcript fixes with a persistent hotword glossary, full SRT export, and **AI Style Cloner** recipes for consistent series branding.
-- **AI coding agents & automation pipelines**: Drop in `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz` and let Claude Code, Codex, or your automation workflow ingest, detect, clone styles, render, export FCPXML / `review.html`, and audit clips locally.
+- **AI coding agents & automation pipelines**: Drop in `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.44.0/hotclip-mcp-0.44.0.tgz` and let Claude Code, Codex, or your automation workflow ingest, detect, clone styles, render, export FCPXML / `review.html`, and audit clips locally.
 
 ## Features
 
@@ -410,7 +419,7 @@ pnpm cli doctor --download                                                   # s
 pnpm quality:eval                                                            # local golden-set CER/WER & recall@K
 ```
 
-- **Zero-clone MCP**: `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz` (plus `.agents/plugins`, `.claude-plugin`, and `.clawhub`).
+- **Zero-clone MCP**: `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.44.0/hotclip-mcp-0.44.0.tgz` (plus `.agents/plugins`, `.claude-plugin`, and `.clawhub`).
 - **Local vision-model benchmark**: `HOTCLIP_VISION_MODELS=qwen3-vl:4b,qwen3.5:4b pnpm quality:eval:vision` compares local Ollama vision models on identical contact sheets.
 - **Choose your AI tools**. Local Ollama works offline once models are installed. Optional cloud services receive data as described in the [privacy policy](PRIVACY.md).
 </details>

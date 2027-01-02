@@ -62,7 +62,25 @@ import { ALL_CAPTION_STYLE_CHOICES, isCaptionStyleChoice } from "../shared/capti
 import { writeFcpxml, type FcpxmlClipInput } from "../core/fcpxml";
 import { loadReviewPageInputFromDir, verifyReviewFeedback, writePortableReview, writeReviewPage } from "../core/review-page";
 import { probeMedia } from "../core/probe";
-import type { BrandStyle, CaptionStyleChoice, DetectionOptions } from "../shared/api-types";
+import { syncMultiCamFiles } from "../core/multicam-sync";
+import { renderMultiCamMp4, runMultiCamDemo } from "../core/multicam-render";
+import {
+  planMultiCamDirectorCut,
+  transcriptToSpeakerSegments,
+  type MultiCamAngleDefinition,
+  type MultiCamDirectorPlan,
+  type MultiCamSpeakerSegment,
+} from "../shared/multicam-director";
+import {
+  compileMultiCamRippleEdit,
+  exportMultiCamCutBridgePatch,
+  exportMultiCamCutStudioBundle,
+  transcriptToMultiCamWords,
+  type CompiledMultiCamEdit,
+  type MultiCamTranscriptWord,
+} from "../shared/multicam-edit";
+import type { MultiCamSyncReport } from "../shared/multicam-sync";
+import type { BrandStyle, CaptionStyleChoice, DetectionOptions, Transcript } from "../shared/api-types";
 
 const USAGE = `HotClip CLI —— 本地剪辑、字幕与审片
 
@@ -124,6 +142,15 @@ const USAGE = `HotClip CLI —— 本地剪辑、字幕与审片
 
   pnpm cli export-beatdeck <transcript.json|edit.json|字幕.srt|.vtt> [--clips <clips.json>] [--secondary <译文.srt|.vtt|.json>] [--aspect 16:9|9:16|1:1] [--template kinetic-captions|podcast-audiogram|beat-flash|...] [--theme slate-pro|ivory-studio|obsidian-mono|vermilion-press] [--resolution 720p|1080p|4k] [--fps N] [--bpm N] [--title 标题] [--max-scenes N] [--out recipe.beatdeck.json] [--json]
       将逐词时间戳字幕与高光区间确定性转换为标准 BeatDeck 动效配方（beatdeck.recipe.v1 JSON），自动切分多场景、对齐双语词卡并设置节拍转场（零本机绝对路径泄漏）
+
+  pnpm cli multicam sync <camA> <camB> [camC ...] [--max-lag 15] [--sample-rate 8000] [--out sync.json] [--json]
+      纯本地 Radix-2 FFT + GCC-PHAT 声波多机位自动同步（2–6 机位），恢复毫秒级偏移、置信度与各机位 RMS 能量曲线
+  pnpm cli multicam direct --sync <sync.json> [--transcript <transcript.json>] [--pre-roll-ms 120] [--min-shot-ms 2200] [--max-shot-ms 14000] [--no-crosstalk-wide] [--opening-wide-ms 2400] [--auto-cut-fillers] [--delete-words id1,id2] [--crossfade-ms 25] [--out director.json] [--cutbridge-out patch.json] [--cutstudio-out project.json] [--json]
+      活跃发言人自动导播（J-cut 预切、抢话自动切全景、防闪烁锁与长镜头反应切镜）+ 文本删词多机位联动波纹重排
+  pnpm cli multicam render --plan <compiled-or-director.json> --out <program.mp4> [--width 1280] [--height 720] [--fps 30] [--crossfade-ms 25] [--json]
+      调用本地 FFmpeg 渲染可播放的多机位切机成片（自动微淡化拼接音频消除爆音，并经 ffprobe 验片）
+  pnpm cli multicam demo --out-dir <目录> [--width 640] [--height 360] [--fps 24] [--json]
+      一键合成 3 机位偏置播客素材 → GCC-PHAT 自动同步 → 自动导播 + 去口头禅波纹剪辑 → 输出真切机 MP4 与 CutStudio/CutBridge 工程包
 
   pnpm cli review <输出目录或 clips.json> [--out review.html] [--platform tiktok|douyin|reels|shorts] [--json]
       生成离线审片页，核对视频后可添加意见
@@ -219,6 +246,26 @@ export interface CliArgs extends DetectionOptions, RecipeOptions {
   beatdeckBpm?: number;
   beatdeckTitle?: string;
   beatdeckMaxScenes?: number;
+  /** multicam 子命令参数。 */
+  multicamAction?: "sync" | "direct" | "render" | "demo";
+  multicamInputs?: string[];
+  multicamSyncPath?: string;
+  multicamTranscriptPath?: string;
+  multicamPlanPath?: string;
+  multicamCutBridgeOut?: string;
+  multicamCutStudioOut?: string;
+  multicamMaxLagSec?: number;
+  multicamSampleRate?: number;
+  multicamPreRollMs?: number;
+  multicamMinShotMs?: number;
+  multicamMaxShotMs?: number;
+  multicamOpeningWideMs?: number;
+  multicamCrosstalkWide?: boolean;
+  multicamAutoCutFillers?: boolean;
+  multicamDeleteWords?: string[];
+  multicamCrossfadeMs?: number;
+  multicamWidth?: number;
+  multicamHeight?: number;
 }
 
 export function parseCliArgs(argv: string[]): CliArgs {
@@ -227,6 +274,95 @@ export function parseCliArgs(argv: string[]): CliArgs {
     throw new Error(USAGE);
   }
   const args: CliArgs = { command, videoPath: "", captions: true, autoEnhance: false, json: false, download: false };
+  if (command === "multicam") {
+    const [sub, ...subRest] = rest;
+    if (sub !== "sync" && sub !== "direct" && sub !== "render" && sub !== "demo") {
+      throw new Error("multicam 子命令应为: sync | direct | render | demo\n\n" + USAGE);
+    }
+    args.multicamAction = sub;
+    args.multicamInputs = [];
+    args.multicamCrosstalkWide = true;
+    for (let i = 0; i < subRest.length; i++) {
+      const a = subRest[i];
+      if (a === "--json") args.json = true;
+      else if (a === "--out" || a === "--out-dir") {
+        const v = subRest[++i];
+        if (!v?.trim() || v.startsWith("--")) throw new Error(`${a} 需要输出路径`);
+        args.outDir = v;
+      } else if (a === "--sync") {
+        const v = subRest[++i];
+        if (!v?.trim() || v.startsWith("--")) throw new Error("--sync 需要同步报告 JSON 路径");
+        args.multicamSyncPath = v;
+      } else if (a === "--transcript") {
+        const v = subRest[++i];
+        if (!v?.trim() || v.startsWith("--")) throw new Error("--transcript 需要字幕 JSON 路径");
+        args.multicamTranscriptPath = v;
+      } else if (a === "--plan") {
+        const v = subRest[++i];
+        if (!v?.trim() || v.startsWith("--")) throw new Error("--plan 需要导播/剪辑计划 JSON 路径");
+        args.multicamPlanPath = v;
+      } else if (a === "--cutbridge-out") {
+        const v = subRest[++i];
+        if (!v?.trim() || v.startsWith("--")) throw new Error("--cutbridge-out 需要输出文件路径");
+        args.multicamCutBridgeOut = v;
+      } else if (a === "--cutstudio-out") {
+        const v = subRest[++i];
+        if (!v?.trim() || v.startsWith("--")) throw new Error("--cutstudio-out 需要输出文件路径");
+        args.multicamCutStudioOut = v;
+      } else if (a === "--no-crosstalk-wide") {
+        args.multicamCrosstalkWide = false;
+      } else if (a === "--crosstalk-wide") {
+        args.multicamCrosstalkWide = true;
+      } else if (a === "--auto-cut-fillers") {
+        args.multicamAutoCutFillers = true;
+      } else if (a === "--delete-words") {
+        const v = subRest[++i];
+        if (!v?.trim() || v.startsWith("--")) throw new Error("--delete-words 需要逗号分隔的词 ID");
+        args.multicamDeleteWords = v.split(",").map((s) => s.trim()).filter(Boolean);
+      } else if (
+        a === "--max-lag" ||
+        a === "--sample-rate" ||
+        a === "--pre-roll-ms" ||
+        a === "--min-shot-ms" ||
+        a === "--max-shot-ms" ||
+        a === "--opening-wide-ms" ||
+        a === "--crossfade-ms" ||
+        a === "--width" ||
+        a === "--height" ||
+        a === "--fps"
+      ) {
+        const n = Number(subRest[++i]);
+        if (!Number.isFinite(n) || n < 0) throw new Error(`${a} 需要非负数字`);
+        if (a === "--max-lag") args.multicamMaxLagSec = n;
+        else if (a === "--sample-rate") args.multicamSampleRate = Math.round(n);
+        else if (a === "--pre-roll-ms") args.multicamPreRollMs = Math.round(n);
+        else if (a === "--min-shot-ms") args.multicamMinShotMs = Math.round(n);
+        else if (a === "--max-shot-ms") args.multicamMaxShotMs = Math.round(n);
+        else if (a === "--opening-wide-ms") args.multicamOpeningWideMs = Math.round(n);
+        else if (a === "--crossfade-ms") args.multicamCrossfadeMs = Math.round(n);
+        else if (a === "--width") args.multicamWidth = Math.round(n);
+        else if (a === "--height") args.multicamHeight = Math.round(n);
+        else if (a === "--fps") args.fps = n;
+      } else if (a.startsWith("--")) {
+        throw new Error(`multicam ${sub} 未知选项: ${a}`);
+      } else {
+        args.multicamInputs.push(a);
+      }
+    }
+    if (sub === "sync" && args.multicamInputs.length < 2) {
+      throw new Error("multicam sync 至少需要 2 个机位音视频文件");
+    }
+    if (sub === "direct" && !args.multicamSyncPath) {
+      throw new Error("multicam direct 需要 --sync <sync.json>");
+    }
+    if (sub === "render" && (!args.multicamPlanPath || !args.outDir)) {
+      throw new Error("multicam render 需要 --plan <plan.json> 和 --out <output.mp4>");
+    }
+    if (sub === "demo" && !args.outDir) {
+      throw new Error("multicam demo 需要 --out-dir <目录>");
+    }
+    return args;
+  }
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
     if (a === "--no-vertical" || a === "--vertical") args.vertical = a === "--vertical";
@@ -846,6 +982,202 @@ async function main(signal?: AbortSignal): Promise<void> {
       process.stdout.write(`${JSON.stringify(exported.recipe, null, 2)}\n`);
     }
     return;
+  }
+
+  if (args.command === "multicam") {
+    if (args.multicamAction === "sync") {
+      const files = args.multicamInputs ?? [];
+      const angleInputs = files.map((filePath, idx) => {
+        const id = idx === 0 ? "CAM_A" : idx === 1 ? "CAM_B" : idx === 2 ? "WIDE" : `CAM_${idx + 1}`;
+        const role = id === "WIDE" ? ("wide" as const) : ("speaker" as const);
+        const speakerId = role === "speaker" ? `SPK_${String(idx + 1).padStart(2, "0")}` : undefined;
+        return { id, label: `${id} (${basename(filePath)})`, role, speakerId, filePath };
+      });
+      const report = await syncMultiCamFiles(angleInputs, {
+        maxLagSec: args.multicamMaxLagSec,
+        sampleRate: args.multicamSampleRate,
+        signal,
+      });
+      // Include source file paths sidecar when writing sync.json so direct/render can chain seamlessly
+      const reportWithSources = {
+        ...report,
+        angles: report.angles.map((a, idx) => ({ ...a, filePath: resolve(files[idx]) })),
+      };
+      if (args.outDir) {
+        const outPath = resolve(args.outDir);
+        await mkdir(dirname(outPath), { recursive: true });
+        await writeFile(outPath, `${JSON.stringify(reportWithSources, null, 2)}\n`, "utf8");
+      }
+      if (args.json) {
+        process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+      } else {
+        process.stdout.write(`GCC-PHAT 多机位同步完成 (参考机位: ${report.referenceAngleId}, 共同重叠: ${report.sharedOverlapMs}ms)\n`);
+        for (const a of report.angles) {
+          const sign = a.offsetMs >= 0 ? "+" : "";
+          process.stdout.write(
+            `  - ${a.id} [${a.role}]: ${sign}${a.offsetMs}ms (lag=${a.lagSamples}, conf=${a.confidence}, p2m=${a.peakToMeanRatio}, ${a.locked ? "LOCKED" : "LOW_CONF"})\n`
+          );
+        }
+      }
+      return;
+    }
+
+    if (args.multicamAction === "direct") {
+      type SyncFileAngle = MultiCamSyncReport["angles"][number] & { filePath?: string };
+      const syncRaw = JSON.parse(await readFile(resolve(args.multicamSyncPath!), "utf8")) as Omit<MultiCamSyncReport, "angles"> & {
+        angles: SyncFileAngle[];
+      };
+      let speakerSegments: MultiCamSpeakerSegment[] = [];
+      let transcriptWords: MultiCamTranscriptWord[] = [];
+      if (args.multicamTranscriptPath) {
+        const tRaw = JSON.parse(await readFile(resolve(args.multicamTranscriptPath), "utf8")) as unknown;
+        const obj = tRaw as { segments?: unknown[]; words?: MultiCamTranscriptWord[] };
+        if (Array.isArray(obj.segments) && obj.segments.length > 0) {
+          const first = obj.segments[0] as Record<string, unknown>;
+          if (typeof first.startSec === "number") {
+            speakerSegments = transcriptToSpeakerSegments(tRaw as Transcript);
+            transcriptWords = transcriptToMultiCamWords(tRaw as Transcript);
+          } else {
+            speakerSegments = obj.segments as MultiCamSpeakerSegment[];
+            transcriptWords = Array.isArray(obj.words) ? obj.words : [];
+          }
+        }
+      }
+
+      const angleDefs: MultiCamAngleDefinition[] = syncRaw.angles.map((a) => ({
+        id: a.id,
+        label: a.label,
+        role: a.role,
+        speakerId: a.speakerId,
+        mediaFile: a.mediaFile,
+        filePath: a.filePath,
+        offsetMs: a.offsetMs,
+        confidence: a.confidence,
+        durationMs: a.durationMs,
+        rmsEnergy: a.rmsEnergy,
+        rmsHopMs: a.rmsHopMs,
+      }));
+      const directorPlan = planMultiCamDirectorCut(angleDefs, speakerSegments, {
+        preRollMs: args.multicamPreRollMs,
+        minShotMs: args.multicamMinShotMs,
+        maxContinuousShotMs: args.multicamMaxShotMs,
+        crosstalkToWide: args.multicamCrosstalkWide,
+        openingWideMs: args.multicamOpeningWideMs,
+      });
+
+      const compiledEdit = compileMultiCamRippleEdit(
+        directorPlan,
+        transcriptWords,
+        args.multicamDeleteWords ?? [],
+        {
+          autoCutFillers: args.multicamAutoCutFillers === true,
+          crossfadeMs: args.multicamCrossfadeMs,
+        }
+      );
+
+      if (args.outDir) {
+        const outPath = resolve(args.outDir);
+        await mkdir(dirname(outPath), { recursive: true });
+        await writeFile(outPath, `${JSON.stringify({ directorPlan, compiledEdit }, null, 2)}\n`, "utf8");
+      }
+      if (args.multicamCutBridgeOut) {
+        const p = resolve(args.multicamCutBridgeOut);
+        await mkdir(dirname(p), { recursive: true });
+        await writeFile(p, `${JSON.stringify(exportMultiCamCutBridgePatch(compiledEdit, { fps: args.fps }), null, 2)}\n`, "utf8");
+      }
+      if (args.multicamCutStudioOut) {
+        const p = resolve(args.multicamCutStudioOut);
+        await mkdir(dirname(p), { recursive: true });
+        await writeFile(
+          p,
+          `${JSON.stringify(exportMultiCamCutStudioBundle(compiledEdit, { fps: args.fps, width: args.multicamWidth, height: args.multicamHeight }), null, 2)}\n`,
+          "utf8"
+        );
+      }
+
+      if (args.json) {
+        process.stdout.write(`${JSON.stringify({ directorPlan, compiledEdit }, null, 2)}\n`);
+      } else {
+        process.stdout.write(
+          `自动导播完成: ${directorPlan.stats.shotCount} 镜 (平均 ${directorPlan.stats.avgShotMs}ms, 抢话全景 ${directorPlan.stats.crosstalkCuts}, 节奏切镜 ${directorPlan.stats.pacingCutaways}), 文本删剪节省 ${compiledEdit.savedMs}ms\n`
+        );
+      }
+      return;
+    }
+
+    if (args.multicamAction === "render") {
+      const rawPlan = JSON.parse(await readFile(resolve(args.multicamPlanPath!), "utf8")) as
+        | CompiledMultiCamEdit
+        | MultiCamDirectorPlan
+        | { compiledEdit?: CompiledMultiCamEdit; directorPlan?: MultiCamDirectorPlan };
+      let compiled: CompiledMultiCamEdit;
+      if ("compiledEdit" in rawPlan && rawPlan.compiledEdit) {
+        compiled = rawPlan.compiledEdit;
+      } else if ("schema" in rawPlan && rawPlan.schema === "hotclip.multicam-edit.v1") {
+        compiled = rawPlan;
+      } else if ("schema" in rawPlan && rawPlan.schema === "hotclip.multicam-director.v1") {
+        compiled = compileMultiCamRippleEdit(rawPlan, [], [], { crossfadeMs: args.multicamCrossfadeMs });
+      } else if ("directorPlan" in rawPlan && rawPlan.directorPlan) {
+        compiled = compileMultiCamRippleEdit(rawPlan.directorPlan, [], [], { crossfadeMs: args.multicamCrossfadeMs });
+      } else {
+        throw new Error("无效的多机位计划文件：需要 compiledEdit 或 directorPlan JSON");
+      }
+
+      const result = await renderMultiCamMp4(compiled, resolve(args.outDir!), {
+        width: args.multicamWidth,
+        height: args.multicamHeight,
+        fps: args.fps,
+        crossfadeMs: args.multicamCrossfadeMs,
+        signal,
+      });
+
+      if (args.multicamCutBridgeOut) {
+        const p = resolve(args.multicamCutBridgeOut);
+        await mkdir(dirname(p), { recursive: true });
+        await writeFile(p, `${JSON.stringify(exportMultiCamCutBridgePatch(compiled, { fps: result.graph.fps }), null, 2)}\n`, "utf8");
+      }
+      if (args.multicamCutStudioOut) {
+        const p = resolve(args.multicamCutStudioOut);
+        await mkdir(dirname(p), { recursive: true });
+        await writeFile(
+          p,
+          `${JSON.stringify(exportMultiCamCutStudioBundle(compiled, { fps: result.graph.fps, width: result.graph.width, height: result.graph.height }), null, 2)}\n`,
+          "utf8"
+        );
+      }
+
+      if (args.json) {
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      } else {
+        process.stdout.write(
+          `多机位成片已渲染: ${result.outputPath} (${result.probe.width}×${result.probe.height}, ${result.probe.durationSec.toFixed(2)}s, ${(result.sizeBytes / 1024).toFixed(1)} KB)\n`
+        );
+      }
+      return;
+    }
+
+    if (args.multicamAction === "demo") {
+      const demo = await runMultiCamDemo(resolve(args.outDir!), {
+        width: args.multicamWidth,
+        height: args.multicamHeight,
+        fps: args.fps,
+        signal,
+      });
+      if (args.json) {
+        process.stdout.write(`${JSON.stringify(demo, null, 2)}\n`);
+      } else {
+        const camB = demo.syncReport.angles.find((a) => a.id === "CAM_B");
+        const wide = demo.syncReport.angles.find((a) => a.id === "WIDE");
+        process.stdout.write(
+          `HotClip Multi-Cam Demo 完成 → ${demo.outDir}\n` +
+            `  GCC-PHAT 同步: CAM_B ${camB?.offsetMs ?? 0}ms (真值 +420ms, conf=${camB?.confidence ?? 0}), WIDE ${wide?.offsetMs ?? 0}ms (真值 -180ms, conf=${wide?.confidence ?? 0})\n` +
+            `  自动导播 + 文本删词: ${demo.compiledEdit.segments.length} 段切机, 删词 ${demo.compiledEdit.deletedWordCount} 个, 省 ${demo.compiledEdit.savedMs}ms, 音频微淡化 ${demo.compiledEdit.audioSplices.length} 处\n` +
+            `  成片 MP4: ${demo.files.programMp4} (${demo.renderResult.probe.width}×${demo.renderResult.probe.height}, ${demo.renderResult.probe.durationSec.toFixed(2)}s)\n` +
+            `  工程包: cutbridge.timeline-patch.v1.json & cutstudio.project.v1.json\n`
+        );
+      }
+      return;
+    }
   }
 
   const glossary = args.clipsPath || args.previewRecipe ? [] : await loadGlossary(userDataDir());

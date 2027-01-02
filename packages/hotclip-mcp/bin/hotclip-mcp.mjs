@@ -6,7 +6,7 @@ import { homedir } from "os";
 import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
 
-const VERSION = "0.43.4";
+const VERSION = "0.44.0";
 const RELEASE_TARBALL = `https://github.com/xixihhhh/hotclip/releases/download/v${VERSION}/hotclip-mcp-${VERSION}.tgz`;
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const pkgRoot = resolve(__dirname, "..");
@@ -31,6 +31,10 @@ const TOOLS = [
   "sanitize_recipe",
   "format_bilingual_subtitles",
   "master_audio_track",
+  "export_beatdeck_recipe",
+  "sync_multicam_angles",
+  "plan_multicam_director_cut",
+  "export_multicam_timeline",
 ];
 
 function userDataDir() {
@@ -40,7 +44,7 @@ function userDataDir() {
 }
 
 function printHelp() {
-  process.stdout.write(`hotclip-mcp v${VERSION} — Local AI video clipping MCP server (16 composable tools)
+  process.stdout.write(`hotclip-mcp v${VERSION} — Local AI video clipping & multi-cam MCP server (${TOOLS.length} composable tools)
 
 Usage:
   hotclip-mcp                 Start MCP server over stdio (default)

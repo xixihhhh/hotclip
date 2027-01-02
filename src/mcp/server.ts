@@ -2,7 +2,7 @@
  * HotClip MCP Server 入口(stdio):
  *   pnpm mcp（仓库内开发），或按 install.md 从 GitHub Release 安装。
  * 在 Claude Code / Claude Desktop / Cursor / Codex / OpenClaw 注册后,
- * Agent 可直接组合调用 17 个本地视频管线工具(素材全程不出电脑)。
+ * Agent 可直接组合调用 20 个本地视频管线工具(素材全程不出电脑)。
  * 协议逻辑见 protocol.ts,管线实现与桌面端/录播监听共用 core/pipeline.ts。
  *
  * LLM 配置走环境变量:HOTCLIP_LLM_BASE_URL / HOTCLIP_LLM_MODEL /
@@ -87,6 +87,30 @@ import {
   parseHotClipHighlightsInput,
   type BeatDeckHighlightInput,
 } from "../shared/beatdeck-export";
+import { syncMultiCamFiles } from "../core/multicam-sync";
+import {
+  analyzeMultiCamOffsetsFromPcm,
+  parseF32lePcm,
+  type MultiCamAngleRole,
+  type MultiCamPcmTrackInput,
+} from "../shared/multicam-sync";
+import {
+  planMultiCamDirectorCut,
+  transcriptToSpeakerSegments,
+  type MultiCamAngleDefinition,
+  type MultiCamDirectorPlan,
+  type MultiCamSpeakerSegment,
+} from "../shared/multicam-director";
+import {
+  compileMultiCamRippleEdit,
+  exportMultiCamCutBridgePatch,
+  exportMultiCamCutStudioBundle,
+  transcriptToMultiCamWords,
+  type CompiledMultiCamEdit,
+  type MultiCamTranscriptWord,
+} from "../shared/multicam-edit";
+import { buildMultiCamFfmpegFilterGraph } from "../shared/multicam-render";
+import type { Transcript } from "../shared/api-types";
 
 function fmtClock(sec: number): string {
   const s = Math.max(0, sec);
@@ -202,6 +226,198 @@ const DEFORMATION_HINTS: Record<keyof TransformInputs, string> = {
 
 /** 工具实现:返回给 Agent 的文本。 */
 export async function executeTool(name: string, args: Record<string, unknown>): Promise<string> {
+  if (name === "sync_multicam_angles") {
+    const rawAngles = Array.isArray(args.angles) ? (args.angles as Array<Record<string, unknown>>) : [];
+    const sampleRate = typeof args.sampleRate === "number" ? args.sampleRate : undefined;
+    const maxLagSec = typeof args.maxLagSec === "number" ? args.maxLagSec : undefined;
+    const maxAnalysisSec = typeof args.maxAnalysisSec === "number" ? args.maxAnalysisSec : undefined;
+    const minConfidence = typeof args.minConfidence === "number" ? args.minConfidence : undefined;
+    const referenceAngleId = typeof args.referenceAngleId === "string" ? args.referenceAngleId : undefined;
+
+    const allHaveFilePath = rawAngles.every((a) => typeof a.filePath === "string" && a.filePath.trim().length > 0);
+    if (allHaveFilePath) {
+      const report = await syncMultiCamFiles(
+        rawAngles.map((a) => ({
+          id: String(a.id),
+          filePath: String(a.filePath),
+          label: typeof a.label === "string" ? a.label : undefined,
+          role: a.role as MultiCamAngleRole | undefined,
+          speakerId: typeof a.speakerId === "string" ? a.speakerId : undefined,
+        })),
+        { referenceAngleId, sampleRate, maxLagSec, maxAnalysisSec, minConfidence }
+      );
+      return JSON.stringify(report, null, 2);
+    }
+
+    const pcmTracks: MultiCamPcmTrackInput[] = rawAngles.map((a) => {
+      let pcm: Float32Array;
+      if (Array.isArray(a.pcmSamples)) {
+        pcm = Float32Array.from(a.pcmSamples.map((v) => Number(v) || 0));
+      } else if (typeof a.pcmBase64 === "string" && a.pcmBase64.trim()) {
+        pcm = parseF32lePcm(Buffer.from(a.pcmBase64.trim(), "base64"));
+      } else {
+        throw new Error(`angles["${String(a.id)}"] requires filePath, pcmSamples, or pcmBase64`);
+      }
+      return {
+        id: String(a.id),
+        label: typeof a.label === "string" ? a.label : undefined,
+        role: a.role as MultiCamAngleRole | undefined,
+        speakerId: typeof a.speakerId === "string" ? a.speakerId : undefined,
+        mediaFile: typeof a.mediaFile === "string" ? a.mediaFile : undefined,
+        pcm,
+        durationMs: typeof a.durationMs === "number" ? a.durationMs : undefined,
+      };
+    });
+
+    const report = analyzeMultiCamOffsetsFromPcm(pcmTracks, {
+      referenceAngleId,
+      sampleRate,
+      maxLagSec,
+      maxAnalysisSec,
+      minConfidence,
+    });
+    return JSON.stringify(report, null, 2);
+  }
+
+  if (name === "plan_multicam_director_cut") {
+    const rawAngles = Array.isArray(args.angles) ? (args.angles as MultiCamAngleDefinition[]) : [];
+    let speakerSegments: MultiCamSpeakerSegment[] = Array.isArray(args.transcriptSegments)
+      ? (args.transcriptSegments as MultiCamSpeakerSegment[])
+      : [];
+    let transcriptWords: MultiCamTranscriptWord[] = Array.isArray(args.transcriptWords)
+      ? (args.transcriptWords as MultiCamTranscriptWord[])
+      : [];
+
+    if (speakerSegments.length === 0 && (args.transcript || typeof args.transcriptPath === "string")) {
+      const rawTranscript =
+        typeof args.transcriptPath === "string" && args.transcriptPath.trim()
+          ? (JSON.parse(await readFile(resolve(args.transcriptPath.trim()), "utf8")) as Transcript)
+          : (args.transcript as Transcript);
+      if (rawTranscript && Array.isArray(rawTranscript.segments)) {
+        speakerSegments = transcriptToSpeakerSegments(rawTranscript);
+        if (transcriptWords.length === 0) {
+          transcriptWords = transcriptToMultiCamWords(rawTranscript);
+        }
+      }
+    }
+
+    const directorPlan = planMultiCamDirectorCut(rawAngles, speakerSegments, {
+      preRollMs: typeof args.preRollMs === "number" ? args.preRollMs : undefined,
+      minShotMs: typeof args.minShotMs === "number" ? args.minShotMs : undefined,
+      maxContinuousShotMs: typeof args.maxContinuousShotMs === "number" ? args.maxContinuousShotMs : undefined,
+      cutawayDurationMs: typeof args.cutawayDurationMs === "number" ? args.cutawayDurationMs : undefined,
+      crosstalkWindowMs: typeof args.crosstalkWindowMs === "number" ? args.crosstalkWindowMs : undefined,
+      crosstalkToWide: typeof args.crosstalkToWide === "boolean" ? args.crosstalkToWide : undefined,
+      openingWideMs: typeof args.openingWideMs === "number" ? args.openingWideMs : undefined,
+      totalDurationMs: typeof args.totalDurationMs === "number" ? args.totalDurationMs : undefined,
+    });
+
+    const sanitizedPlan: MultiCamDirectorPlan = {
+      ...directorPlan,
+      angles: directorPlan.angles.map(({ filePath: _fp, ...rest }) => rest),
+    };
+
+    const deletedWordIds = Array.isArray(args.deletedWordIds)
+      ? args.deletedWordIds.filter((s): s is string => typeof s === "string")
+      : [];
+    const shouldCompile =
+      transcriptWords.length > 0 || deletedWordIds.length > 0 || args.autoCutFillers === true;
+
+    const compiledEdit = shouldCompile
+      ? compileMultiCamRippleEdit(sanitizedPlan, transcriptWords, deletedWordIds, {
+          autoCutFillers: args.autoCutFillers === true,
+          crossfadeMs: typeof args.crossfadeMs === "number" ? args.crossfadeMs : undefined,
+        })
+      : null;
+
+    return JSON.stringify(
+      {
+        directorPlan: sanitizedPlan,
+        ...(compiledEdit ? { compiledEdit } : {}),
+      },
+      null,
+      2
+    );
+  }
+
+  if (name === "export_multicam_timeline") {
+    let compiled: CompiledMultiCamEdit;
+    if (args.compiledEdit && typeof args.compiledEdit === "object" && !Array.isArray(args.compiledEdit)) {
+      compiled = args.compiledEdit as CompiledMultiCamEdit;
+    } else if (args.directorPlan && typeof args.directorPlan === "object" && !Array.isArray(args.directorPlan)) {
+      const plan = args.directorPlan as MultiCamDirectorPlan;
+      const words = Array.isArray(args.transcriptWords) ? (args.transcriptWords as MultiCamTranscriptWord[]) : [];
+      const deletedIds = Array.isArray(args.deletedWordIds)
+        ? args.deletedWordIds.filter((s): s is string => typeof s === "string")
+        : [];
+      const secondaryCues = Array.isArray(args.secondaryCues)
+        ? (args.secondaryCues as Array<{ startMs: number; endMs: number; text: string }>)
+        : undefined;
+      compiled = compileMultiCamRippleEdit(plan, words, deletedIds, {
+        autoCutFillers: args.autoCutFillers === true,
+        crossfadeMs: typeof args.crossfadeMs === "number" ? args.crossfadeMs : undefined,
+        secondaryCues,
+      });
+    } else {
+      throw new Error("缺少必填参数 compiledEdit 或 directorPlan（至少提供一个）");
+    }
+
+    const formats = new Set<string>(
+      Array.isArray(args.formats) && args.formats.length > 0
+        ? args.formats.map((f) => String(f))
+        : ["cutbridge", "cutstudio", "ffmpeg"]
+    );
+    const fps = typeof args.fps === "number" ? args.fps : 30;
+    const width = typeof args.width === "number" ? args.width : 1920;
+    const height = typeof args.height === "number" ? args.height : 1080;
+    const title = typeof args.title === "string" && args.title.trim() ? args.title.trim() : undefined;
+    const titleZh = typeof args.titleZh === "string" && args.titleZh.trim() ? args.titleZh.trim() : undefined;
+
+    const payload: Record<string, unknown> = {
+      schema: "hotclip.multicam-export.v1",
+      summary: {
+        angleCount: compiled.angles.length,
+        segmentCount: compiled.segments.length,
+        keepRangeCount: compiled.keepRanges.length,
+        spliceCount: compiled.audioSplices.length,
+        originalDurationMs: compiled.originalDurationMs,
+        rippledDurationMs: compiled.rippledDurationMs,
+        savedMs: compiled.savedMs,
+        fps,
+        width,
+        height,
+      },
+    };
+    if (formats.has("cutbridge")) {
+      payload.cutbridgePatch = exportMultiCamCutBridgePatch(compiled, {
+        title,
+        titleZh,
+        fps,
+        hotclipVersion: MCP_SERVER_VERSION,
+      });
+    }
+    if (formats.has("cutstudio")) {
+      payload.cutstudioProject = exportMultiCamCutStudioBundle(compiled, {
+        title,
+        titleZh,
+        fps,
+        width,
+        height,
+        hotclipVersion: MCP_SERVER_VERSION,
+      });
+    }
+    if (formats.has("ffmpeg")) {
+      payload.ffmpegFilterGraph = buildMultiCamFfmpegFilterGraph(compiled, {
+        width,
+        height,
+        fps,
+        crossfadeMs: typeof args.crossfadeMs === "number" ? args.crossfadeMs : undefined,
+        portablePathsOnly: true,
+      });
+    }
+    return JSON.stringify(payload, null, 2);
+  }
+
   if (name === "export_beatdeck_recipe") {
     const inferExt = (p: string): SubtitleTrackFormat | undefined => {
       const ext = extname(p).toLowerCase();

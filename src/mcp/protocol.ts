@@ -1,7 +1,7 @@
 /**
  * HotClip MCP 协议层(stdio JSON-RPC 2.0,零依赖手写):
  * 「本地 MCP 切片器」——让 Claude / Codex / Cursor / OpenClaw 等 Agent
- * 组合调用 17 个强类型本地视频管线工具,素材全程不出本机。
+ * 组合调用 20 个强类型本地视频管线工具,素材全程不出本机。
  *
  * 实现 MCP 核心面:initialize / tools/list / tools/call / ping。
  * 本文件是纯逻辑(消息进→响应出,工具执行通过注入),可完整单测;
@@ -25,7 +25,7 @@ import {
 export const MCP_PROTOCOL_VERSION = "2024-11-05";
 
 /** HotClip MCP Server 版本号。 */
-export const MCP_SERVER_VERSION = "0.43.4";
+export const MCP_SERVER_VERSION = "0.44.0";
 
 export interface JsonRpcMessage {
   jsonrpc?: string;
@@ -915,6 +915,249 @@ export const MCP_TOOLS: McpToolDef[] = [
       required: [],
     },
   },
+  {
+    name: "sync_multicam_angles",
+    description:
+      "Synchronize 2–6 multi-cam video or audio tracks locally using Radix-2 FFT + GCC-PHAT (Generalized Cross-Correlation with Phase Transform) on mono 8kHz float32 PCM. Returns signed millisecond offsets, lagSamples, confidence (0..1), peakToMeanRatio, and per-angle audio RMS curves without modifying any files.",
+    annotations: {
+      title: "Sync Multi-Cam Angles (GCC-PHAT)",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        angles: {
+          type: "array",
+          minItems: 2,
+          description:
+            "2–6 camera/audio angle entries. Each entry accepts either a local filePath (extracted via FFmpeg) or inline pcmSamples/pcmBase64 (float32le) for pure-memory testing.",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string", description: "Unique camera ID (e.g. CAM_A, CAM_B, WIDE)." },
+              label: { type: "string", description: "Optional display label." },
+              role: { type: "string", enum: ["speaker", "wide", "reaction", "screen"] },
+              speakerId: { type: "string", description: "Optional bound speaker ID (e.g. SPK_01, SPK_02)." },
+              filePath: { type: "string", description: "Local path to video/audio file." },
+              mediaFile: { type: "string", description: "Optional portable filename override." },
+              pcmSamples: {
+                type: "array",
+                items: { type: "number" },
+                description: "Optional inline mono float32 PCM samples (for zero-disk sync).",
+              },
+              pcmBase64: {
+                type: "string",
+                description: "Optional base64-encoded little-endian float32 PCM buffer.",
+              },
+              durationMs: { type: "number", minimum: 0 },
+            },
+            required: ["id"],
+          },
+        },
+        referenceAngleId: {
+          type: "string",
+          description: "Optional reference angle ID (defaults to the first angle).",
+        },
+        sampleRate: {
+          type: "number",
+          minimum: 1000,
+          maximum: 48000,
+          description: "Analysis PCM sample rate in Hz (default 8000).",
+        },
+        maxLagSec: {
+          type: "number",
+          minimum: 0.1,
+          maximum: 120,
+          description: "Maximum search lag radius in seconds (default 15).",
+        },
+        maxAnalysisSec: {
+          type: "number",
+          minimum: 1,
+          maximum: 300,
+          description: "Maximum audio window analyzed per track in seconds (default 45).",
+        },
+        minConfidence: {
+          type: "number",
+          minimum: 0,
+          maximum: 1,
+          description: "Minimum confidence threshold to report locked: true (default 0.45).",
+        },
+      },
+      required: ["angles"],
+    },
+  },
+  {
+    name: "plan_multicam_director_cut",
+    description:
+      "Run the deterministic Active-Speaker Auto-Director over synchronized multi-cam angles and speaker-labeled transcript segments (or per-angle audio RMS curves). Applies J-cut pre-roll, crosstalk-to-WIDE switching, anti-whiplash minShotMs lock, and maxContinuousShotMs pacing cutaways; optionally compiles Descript-style text deletion ripple edits and audio crossfade splices.",
+    annotations: {
+      title: "Plan Multi-Cam Auto-Director Cut",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        angles: {
+          type: "array",
+          minItems: 2,
+          description: "Synchronized camera angle definitions (e.g. CAM_A -> SPK_01, CAM_B -> SPK_02, WIDE).",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              label: { type: "string" },
+              role: { type: "string", enum: ["speaker", "wide", "reaction", "screen"] },
+              speakerId: { type: "string" },
+              mediaFile: { type: "string" },
+              filePath: { type: "string" },
+              offsetMs: { type: "number" },
+              confidence: { type: "number", minimum: 0, maximum: 1 },
+              durationMs: { type: "number", minimum: 0 },
+              rmsEnergy: { type: "array", items: { type: "number" } },
+              rmsHopMs: { type: "number", minimum: 10, maximum: 1000 },
+            },
+            required: ["id", "role"],
+          },
+        },
+        transcriptSegments: {
+          type: "array",
+          description: "Speaker-labeled transcript turns ({ startMs, endMs, speakerId, text }).",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              startMs: { type: "number", minimum: 0 },
+              endMs: { type: "number", minimum: 0 },
+              speakerId: { type: "string" },
+              text: { type: "string" },
+              secondaryText: { type: "string" },
+            },
+            required: ["startMs", "endMs", "speakerId"],
+          },
+        },
+        transcript: {
+          type: "object",
+          description: "Optional HotClip Transcript JSON object (alternative to transcriptSegments).",
+        },
+        transcriptPath: {
+          type: "string",
+          description: "Optional local path to a HotClip transcript.json file.",
+        },
+        transcriptWords: {
+          type: "array",
+          description: "Optional word-timed tokens for immediate text-driven ripple compilation.",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              text: { type: "string" },
+              startMs: { type: "number", minimum: 0 },
+              endMs: { type: "number", minimum: 0 },
+              speakerId: { type: "string" },
+              isFiller: { type: "boolean" },
+              excluded: { type: "boolean" },
+              secondaryText: { type: "string" },
+            },
+            required: ["id", "text", "startMs", "endMs"],
+          },
+        },
+        deletedWordIds: {
+          type: "array",
+          items: { type: "string" },
+          description: "Word IDs struck through in the transcript to ripple-delete across all camera tracks.",
+        },
+        autoCutFillers: {
+          type: "boolean",
+          description: "Automatically cut EN/ZH filler words (um, uh, like, 嗯, 啊, 那个) when compiling ripple edit.",
+        },
+        preRollMs: { type: "number", minimum: 0, maximum: 1000, description: "J-cut lead-in in ms (default 120)." },
+        minShotMs: { type: "number", minimum: 250, maximum: 15000, description: "Anti-whiplash lock in ms (default 2200)." },
+        maxContinuousShotMs: { type: "number", minimum: 2000, maximum: 60000, description: "Max close-up hold before cutaway in ms (default 14000)." },
+        cutawayDurationMs: { type: "number", minimum: 500, maximum: 15000, description: "Pacing cutaway duration in ms (default 2800)." },
+        crosstalkWindowMs: { type: "number", minimum: 100, maximum: 5000, description: "Minimum overlap duration for crosstalk_wide in ms (default 350)." },
+        crosstalkToWide: { type: "boolean", description: "Switch to WIDE on overlapping speech (default true)." },
+        openingWideMs: { type: "number", minimum: 0, maximum: 15000, description: "Establishing WIDE opening duration in ms (default 2400; 0 disables)." },
+        crossfadeMs: { type: "number", minimum: 0, maximum: 250, description: "Audio splice micro-crossfade in ms (default 25)." },
+        totalDurationMs: { type: "number", minimum: 500 },
+      },
+      required: ["angles"],
+    },
+  },
+  {
+    name: "export_multicam_timeline",
+    description:
+      "Compile and export a portable, non-destructive multi-cam timeline bundle (cutbridge.timeline-patch.v1 JSON, cutstudio.project.v1 JSON, and FFmpeg switched filter_complex spec) preserving all synchronized camera tracks (V1/V2/V3 + master audio A1), audio crossfade splices, and re-timed bilingual captions with zero host absolute paths leaked.",
+    annotations: {
+      title: "Export Multi-Cam Timeline Bundle",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        compiledEdit: {
+          type: "object",
+          description: "Pre-compiled hotclip.multicam-edit.v1 object (from plan_multicam_director_cut).",
+        },
+        directorPlan: {
+          type: "object",
+          description: "Optional hotclip.multicam-director.v1 plan (compiled on the fly if compiledEdit is omitted).",
+        },
+        transcriptWords: {
+          type: "array",
+          description: "Optional timed words used when compiling from directorPlan.",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              text: { type: "string" },
+              startMs: { type: "number", minimum: 0 },
+              endMs: { type: "number", minimum: 0 },
+              speakerId: { type: "string" },
+              isFiller: { type: "boolean" },
+              excluded: { type: "boolean" },
+              secondaryText: { type: "string" },
+            },
+            required: ["id", "text", "startMs", "endMs"],
+          },
+        },
+        deletedWordIds: { type: "array", items: { type: "string" } },
+        autoCutFillers: { type: "boolean" },
+        secondaryCues: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              startMs: { type: "number", minimum: 0 },
+              endMs: { type: "number", minimum: 0 },
+              text: { type: "string" },
+            },
+            required: ["startMs", "endMs", "text"],
+          },
+        },
+        formats: {
+          type: "array",
+          items: { type: "string", enum: ["cutbridge", "cutstudio", "ffmpeg"] },
+          description: "Subset of export payloads to include (default: all three).",
+        },
+        title: { type: "string" },
+        titleZh: { type: "string" },
+        fps: { type: "number", minimum: 10, maximum: 120 },
+        width: { type: "number", minimum: 320, maximum: 7680 },
+        height: { type: "number", minimum: 240, maximum: 4320 },
+        crossfadeMs: { type: "number", minimum: 0, maximum: 250 },
+      },
+      required: [],
+    },
+  },
 ];
 
 interface SchemaNode {
@@ -1037,6 +1280,32 @@ export function validateToolArgs(tool: McpToolDef, args: Record<string, unknown>
     const hasObj = typeof args.transcript === "object" && args.transcript !== null && !Array.isArray(args.transcript);
     if (!hasPath && !hasText && !hasObj) {
       return "缺少必填参数 transcriptPath、transcriptText 或 transcript（至少提供一个）";
+    }
+  }
+  if (tool.name === "sync_multicam_angles") {
+    if (!Array.isArray(args.angles) || args.angles.length < 2 || args.angles.length > 6) {
+      return "参数 angles 需要 2–6 个机位对象";
+    }
+    for (let i = 0; i < args.angles.length; i++) {
+      const a = args.angles[i] as Record<string, unknown>;
+      const hasFile = typeof a?.filePath === "string" && a.filePath.trim().length > 0;
+      const hasSamples = Array.isArray(a?.pcmSamples) && a.pcmSamples.length > 0;
+      const hasB64 = typeof a?.pcmBase64 === "string" && a.pcmBase64.trim().length > 0;
+      if (!hasFile && !hasSamples && !hasB64) {
+        return `angles[${i}] 需要提供 filePath、pcmSamples 或 pcmBase64`;
+      }
+    }
+  }
+  if (tool.name === "plan_multicam_director_cut") {
+    if (!Array.isArray(args.angles) || args.angles.length < 2) {
+      return "参数 angles 至少需要 2 个机位定义";
+    }
+  }
+  if (tool.name === "export_multicam_timeline") {
+    const hasCompiled = typeof args.compiledEdit === "object" && args.compiledEdit !== null && !Array.isArray(args.compiledEdit);
+    const hasDirector = typeof args.directorPlan === "object" && args.directorPlan !== null && !Array.isArray(args.directorPlan);
+    if (!hasCompiled && !hasDirector) {
+      return "缺少必填参数 compiledEdit 或 directorPlan（至少提供一个）";
     }
   }
   return null;

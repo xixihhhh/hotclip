@@ -290,4 +290,71 @@ describe("caption-style, fcpxml, and review CLI commands", () => {
     expect(() => parseCliArgs(["export-beatdeck", "/work/t.json", "--bpm", "400"])).toThrow(/60-200/);
     expect(() => parseCliArgs(["clip", "/v/a.mp4", "--template", "kinetic-captions"])).toThrow(/export-beatdeck/);
   });
+
+  it("parses multicam sync, direct, render, and demo subcommands", () => {
+    const sync = parseCliArgs(["multicam", "sync", "/a.mp4", "/b.mp4", "/wide.mp4", "--max-lag", "12", "--out", "/sync.json", "--json"]);
+    expect(sync).toMatchObject({
+      command: "multicam",
+      multicamAction: "sync",
+      multicamInputs: ["/a.mp4", "/b.mp4", "/wide.mp4"],
+      multicamMaxLagSec: 12,
+      outDir: "/sync.json",
+      json: true,
+    });
+
+    const direct = parseCliArgs([
+      "multicam",
+      "direct",
+      "--sync",
+      "/sync.json",
+      "--transcript",
+      "/t.json",
+      "--min-shot-ms",
+      "2400",
+      "--auto-cut-fillers",
+      "--delete-words",
+      "w1,w4",
+      "--crossfade-ms",
+      "30",
+      "--cutbridge-out",
+      "/patch.json",
+      "--cutstudio-out",
+      "/studio.json",
+    ]);
+    expect(direct).toMatchObject({
+      command: "multicam",
+      multicamAction: "direct",
+      multicamSyncPath: "/sync.json",
+      multicamTranscriptPath: "/t.json",
+      multicamMinShotMs: 2400,
+      multicamAutoCutFillers: true,
+      multicamDeleteWords: ["w1", "w4"],
+      multicamCrossfadeMs: 30,
+      multicamCutBridgeOut: "/patch.json",
+      multicamCutStudioOut: "/studio.json",
+    });
+
+    const render = parseCliArgs(["multicam", "render", "--plan", "/plan.json", "--out", "/program.mp4", "--width", "1280", "--height", "720", "--fps", "30"]);
+    expect(render).toMatchObject({
+      command: "multicam",
+      multicamAction: "render",
+      multicamPlanPath: "/plan.json",
+      outDir: "/program.mp4",
+      multicamWidth: 1280,
+      multicamHeight: 720,
+      fps: 30,
+    });
+
+    const demo = parseCliArgs(["multicam", "demo", "--out-dir", "/tmp/mc-demo", "--json"]);
+    expect(demo).toMatchObject({
+      command: "multicam",
+      multicamAction: "demo",
+      outDir: "/tmp/mc-demo",
+      json: true,
+    });
+
+    expect(() => parseCliArgs(["multicam", "unknown"])).toThrow(/sync \| direct \| render \| demo/);
+    expect(() => parseCliArgs(["multicam", "sync", "/only-one.mp4"])).toThrow(/至少需要 2 个/);
+    expect(() => parseCliArgs(["multicam", "demo"])).toThrow(/--out-dir/);
+  });
 });

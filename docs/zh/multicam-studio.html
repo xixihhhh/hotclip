@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HotClip 多机位演播室 · 零上传开源本地 Descript 工作台</title>
+<meta name="description" content="在浏览器零上传体验 HotClip v0.44.0：GCC-PHAT 声波毫秒级多机位自动同步、活跃发言人自动导播、删字即删视频联动重排与 CutStudio/CutBridge 工程导出。">
+<link rel="canonical" href="https://xixihhhh.github.io/hotclip/zh/multicam-studio.html">
+<link rel="alternate" hreflang="zh-CN" href="https://xixihhhh.github.io/hotclip/zh/multicam-studio.html">
+<link rel="alternate" hreflang="en" href="https://xixihhhh.github.io/hotclip/multicam-studio.html">
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../multicam-studio.css?v=0.44.0">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="HotClip">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="HotClip 多机位演播室 · 零上传开源本地 Descript 工作台">
+<meta property="og:description" content="GCC-PHAT 声波多机位自动同步、活跃发言人自动导播、点词即删三路机位联动重排（25ms 音频微淡化）——纯本地零上传。">
+<meta property="og:image" content="https://xixihhhh.github.io/hotclip/social-preview.png">
+<meta property="og:url" content="https://xixihhhh.github.io/hotclip/zh/multicam-studio.html">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="HotClip 多机位演播室 · 开源本地 Descript">
+<meta name="twitter:description" content="点删逐字稿任意词语或口头禅，三机位时间轴与双语字幕实时联动重排，一键导出 CutStudio 与 CutBridge。">
+<meta name="twitter:image" content="https://xixihhhh.github.io/hotclip/social-preview.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "HotClip 多机位演播室试玩台",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Web, macOS, Windows, Linux",
+  "softwareVersion": "0.44.0",
+  "inLanguage": "zh-CN",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" },
+  "url": "https://xixihhhh.github.io/hotclip/zh/multicam-studio.html",
+  "description": "HotClip v0.44.0 浏览器零上传多机位播客剪辑试玩台：内置 Radix-2 FFT GCC-PHAT 声波同步、活跃发言人自动导播与文稿删词三机位波纹剪辑。"
+}
+</script>
+</head>
+<body>
+<div class="studio-grid-bg" aria-hidden="true"></div>
+
+<div class="wrap">
+  <div class="suite-bar" role="navigation" aria-label="Open AI Video Suite">
+    <span class="suite-label">Open AI Video Suite</span>
+    <a href="https://xixihhhh.github.io/">总览 Hub</a>
+    <span aria-hidden="true">·</span>
+    <strong>HotClip 多机位工作台</strong>
+    <span aria-hidden="true">·</span>
+    <a href="https://xixihhhh.github.io/cutstudio/">CutStudio</a>
+    <span aria-hidden="true">·</span>
+    <a href="https://xixihhhh.github.io/cutbridge/inspector.html">CutBridge</a>
+    <span aria-hidden="true">·</span>
+    <a href="https://xixihhhh.github.io/beatdeck/">BeatDeck</a>
+    <span aria-hidden="true">·</span>
+    <a href="https://xixihhhh.github.io/clipforge/gallery.html">ClipForge</a>
+  </div>
+
+  <header class="studio-nav">
+    <a class="nav-brand" href="../index.html">
+      <img src="../icon.png" alt="HotClip 图标" width="30" height="30">
+      <span>HotClip</span>
+      <span class="tag">多机位 v0.44.0</span>
+    </a>
+    <nav class="nav-links" aria-label="演播室导航">
+      <a class="nav-pill nav-secondary" href="../index.html">返回首页</a>
+      <a class="nav-pill nav-secondary" href="../review-challenge.html">审片挑战</a>
+      <a class="nav-pill" href="../multicam-studio.html" hreflang="en">English</a>
+      <a class="nav-pill primary" href="https://github.com/xixihhhh/hotclip/releases/tag/v0.44.0">下载 HotClip</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero-bar">
+      <div class="hero-copy">
+        <div class="hero-eyebrow"><span class="dot" aria-hidden="true"></span> 浏览器零上传试玩 · 开源本地 DESCRIPT</div>
+        <h1>多机位声波自动同步 · 自动导播 · 文稿删词联动剪辑</h1>
+        <p class="hero-sub">在右侧播客逐字稿里点删任意词语或一键去口头禅——下方三路 GCC-PHAT 同步机位立即联动波纹收拢、自动补 25ms 音频微淡化，并由红框 Tally 实时切机播出。</p>
+      </div>
+      <div class="hero-metrics" aria-label="实时剪辑指标">
+        <div class="metric-chip"><span class="k">已节省时长</span><span class="v saved" id="metric-saved">-0.00s</span></div>
+        <div class="metric-chip"><span class="k">成片总时长</span><span class="v" id="metric-duration">28.00s</span></div>
+        <div class="metric-chip"><span class="k">音频微淡化</span><span class="v accent" id="metric-splices">0 × 25ms</span></div>
+        <div class="metric-chip"><span class="k">自动切镜数</span><span class="v" id="metric-shots">0</span></div>
+      </div>
+    </section>
+
+    <section class="workstation" aria-label="四画面导播监看与交互式逐字稿">
+      <!-- 左侧：四画面多机位导播监看台 -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><span class="led live" aria-hidden="true"></span> 四画面多机位导播监看台</div>
+          <span class="panel-meta">1920×1080 · 30fps · 红色 TALLY 实时切机</span>
+        </div>
+        <div class="stage-body">
+          <div class="program-monitor" aria-label="主输出监看画面">
+            <canvas id="canvas-program" width="768" height="432"></canvas>
+            <div class="pgm-hud-top">
+              <span class="tally-badge"><span class="pulse" aria-hidden="true"></span><span id="pgm-tally-label">播出中 ON AIR · WIDE</span></span>
+              <span class="reason-pill" id="pgm-reason">开场全景建置</span>
+              <span class="tc-badge" id="pgm-tc">00:00.000 / 00:28.000</span>
+            </div>
+            <div class="pgm-captions">
+              <div class="pgm-cap-primary" id="pgm-cap-primary">欢迎回到 HotClip 演播室</div>
+              <div class="pgm-cap-secondary" id="pgm-cap-secondary">Welcome to HotClip Studio</div>
+            </div>
+          </div>
+
+          <div class="cam-grid" aria-label="三路同步机位画面">
+            <button type="button" class="cam-card" data-cam-card="CAM_A">
+              <div class="cam-canvas-wrap">
+                <canvas id="canvas-CAM_A" width="320" height="180"></canvas>
+                <span class="cam-on-air">待机</span>
+                <div class="cam-vu" aria-hidden="true"><div class="cam-vu-fill"></div></div>
+              </div>
+              <div class="cam-footer">
+                <span class="cam-name"><span class="cam-dot" style="background:var(--cam-a)"></span>CAM A · 主播</span>
+                <span class="cam-offset">REF 0ms</span>
+              </div>
+            </button>
+
+            <button type="button" class="cam-card" data-cam-card="CAM_B">
+              <div class="cam-canvas-wrap">
+                <canvas id="canvas-CAM_B" width="320" height="180"></canvas>
+                <span class="cam-on-air">待机</span>
+                <div class="cam-vu" aria-hidden="true"><div class="cam-vu-fill"></div></div>
+              </div>
+              <div class="cam-footer">
+                <span class="cam-name"><span class="cam-dot" style="background:var(--cam-b)"></span>CAM B · 嘉宾</span>
+                <span class="cam-offset">+420ms · 0.96</span>
+              </div>
+            </button>
+
+            <button type="button" class="cam-card" data-cam-card="WIDE">
+              <div class="cam-canvas-wrap">
+                <canvas id="canvas-WIDE" width="320" height="180"></canvas>
+                <span class="cam-on-air">待机</span>
+                <div class="cam-vu" aria-hidden="true"><div class="cam-vu-fill"></div></div>
+              </div>
+              <div class="cam-footer">
+                <span class="cam-name"><span class="cam-dot" style="background:var(--cam-wide)"></span>WIDE · 双人全景</span>
+                <span class="cam-offset">-180ms · 0.94</span>
+              </div>
+            </button>
+          </div>
+
+          <div class="transport" aria-label="播放控制栏">
+            <button type="button" class="btn primary" id="btn-play">▶ 播放成片</button>
+            <button type="button" class="btn" id="btn-reset">↺ 归零</button>
+            <button type="button" class="btn" id="btn-speed">1×</button>
+            <div class="scrubber-wrap">
+              <input type="range" class="scrubber" id="transport-scrubber" min="0" max="28000" value="0" aria-label="主时间线进度条">
+              <span class="time-readout" id="transport-time">00:00.000 / 00:28.000</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧：像改文档一样剪视频的逐字稿 -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><span class="led" aria-hidden="true"></span> 逐字稿文稿剪辑 · 点词即联动删剪</div>
+          <span class="panel-meta">双发言人 · 中英双语字幕</span>
+        </div>
+        <div class="transcript-toolbar">
+          <button type="button" class="btn primary" id="btn-cut-fillers">一键去口头禅（嗯/那个/um）</button>
+          <button type="button" class="btn" id="btn-undo">撤销</button>
+          <button type="button" class="btn danger-soft" id="btn-restore">全部恢复</button>
+        </div>
+        <div class="transcript-hint">点击下方任意词语划删，左侧主输出与下方三路同步机位时间线、双语字幕和 25ms 音频拼接点会同步重算。琥珀色高亮词为检测到的口头禅。</div>
+        <div class="transcript-body" id="transcript-body"></div>
+      </div>
+    </section>
+
+    <!-- 三机位同步波纹时间轴 -->
+    <section class="panel timeline-panel" aria-label="三机位同步波纹时间轴">
+      <div class="panel-head">
+        <div class="panel-title"><span class="led live" aria-hidden="true"></span> 三机位同步波纹时间轴（V1 / V2 / V3 + A1）</div>
+        <span class="panel-meta">黄色 ✕ = 25ms 音频微淡化拼接点 · 点击任意轨道跳转播放头</span>
+      </div>
+      <div class="timeline-wrap">
+        <div class="timeline-inner" id="timeline-tracks"></div>
+      </div>
+    </section>
+
+    <!-- 同步偏移检视 + 自动导播控制 + 一键工程导出 -->
+    <section class="bottom-grid" aria-label="声波同步检视、导播规则与工程导出">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><span class="led" aria-hidden="true"></span> GCC-PHAT 声波同步检视</div>
+          <span class="panel-meta">RADIX-2 FFT · 零上传</span>
+        </div>
+        <div class="card-body">
+          <div class="sync-list" id="sync-list"></div>
+          <canvas class="gcc-canvas" id="gcc-canvas" width="380" height="76" aria-label="GCC-PHAT 广义互相关相位主峰曲线"></canvas>
+          <button type="button" class="btn" id="btn-run-sync">浏览器端重新运行 GCC-PHAT 同步</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><span class="led" aria-hidden="true"></span> 自动导播节奏护栏</div>
+          <span class="panel-meta">广播级切镜策略</span>
+        </div>
+        <div class="card-body">
+          <div class="control-row">
+            <label for="ctrl-min-shot"><span>最短持镜时长（防闪烁锁）</span><strong id="val-min-shot">2200ms</strong></label>
+            <input type="range" id="ctrl-min-shot" min="1000" max="5000" step="100" value="2200">
+          </div>
+          <div class="control-row">
+            <label for="ctrl-max-shot"><span>单镜最长连续时长（切反应/全景）</span><strong id="val-max-shot">12000ms</strong></label>
+            <input type="range" id="ctrl-max-shot" min="6000" max="20000" step="500" value="12000">
+          </div>
+          <div class="control-row">
+            <label for="ctrl-preroll"><span>J-Cut 说话前预切提前量</span><strong id="val-preroll">120ms</strong></label>
+            <input type="range" id="ctrl-preroll" min="0" max="300" step="20" value="120">
+          </div>
+          <div class="control-row">
+            <label for="ctrl-crossfade"><span>删剪拼接音频微淡化</span><strong id="val-crossfade">25ms</strong></label>
+            <input type="range" id="ctrl-crossfade" min="0" max="80" step="5" value="25">
+          </div>
+          <label class="toggle-row" for="ctrl-crosstalk">
+            <span>双方抢话（Crosstalk）自动切双人全景</span>
+            <input type="checkbox" id="ctrl-crosstalk" checked>
+          </label>
+          <label class="toggle-row" for="ctrl-opening-wide">
+            <span>开场自动建置全景镜头</span>
+            <input type="checkbox" id="ctrl-opening-wide" checked>
+          </label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title"><span class="led" aria-hidden="true"></span> 无损多轨工程 / CLI 一键导出</div>
+          <span class="panel-meta">零本机路径泄漏</span>
+        </div>
+        <div class="card-body">
+          <div class="export-actions">
+            <button type="button" class="btn primary" id="btn-export-cutstudio">导出 CutStudio 工程包 JSON（v1）</button>
+            <button type="button" class="btn" id="btn-export-cutbridge">导出 CutBridge 时间线补丁（v1）</button>
+            <button type="button" class="btn" id="btn-copy-cli">复制当前参数 hotclip multicam 命令</button>
+          </div>
+          <div class="toast-status" id="export-toast" role="status" aria-live="polite"></div>
+          <pre class="cli-box" id="cli-cmd-box"></pre>
+          <pre class="export-preview" id="export-json-preview"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="studio-footer">
+    <span>HotClip v0.44.0 · AGPL-3.0 开源免费 · 纯本地 GCC-PHAT 多机位工作台（20 个 MCP 工具）</span>
+    <span>
+      <a href="../index.html">首页</a> ·
+      <a href="../multicam-studio.html">English</a> ·
+      <a href="https://github.com/xixihhhh/hotclip">GitHub</a> ·
+      <a href="https://github.com/xixihhhh/hotclip/blob/v0.44.0/install.md">安装 CLI 与 MCP</a>
+    </span>
+  </footer>
+</div>
+
+<script src="../multicam-studio.js?v=0.44.0"></script>
+</body>
+</html>
