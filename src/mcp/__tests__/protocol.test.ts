@@ -40,8 +40,8 @@ const EXPECTED_TOOL_NAMES = [
   "master_audio_track",
 ];
 
-describe("HotClip MCP protocol v0.43.2", () => {
-  it("initialize reports protocol version, capabilities, and default server version 0.43.2", async () => {
+describe("HotClip MCP protocol v0.43.3", () => {
+  it("initialize reports protocol version, capabilities, and default server version 0.43.3", async () => {
     const res = await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }, noop);
     expect(res).toEqual({
       jsonrpc: "2.0",
@@ -49,10 +49,10 @@ describe("HotClip MCP protocol v0.43.2", () => {
       result: {
         protocolVersion: MCP_PROTOCOL_VERSION,
         capabilities: { tools: {} },
-        serverInfo: { name: "hotclip", version: "0.43.2" },
+        serverInfo: { name: "hotclip", version: "0.43.3" },
       },
     });
-    expect(MCP_SERVER_VERSION).toBe("0.43.2");
+    expect(MCP_SERVER_VERSION).toBe("0.43.3");
   });
 
   it("notifications do not produce a response", async () => {
@@ -60,17 +60,32 @@ describe("HotClip MCP protocol v0.43.2", () => {
     expect(await handleMcpMessage({ jsonrpc: "2.0", method: "notifications/cancelled" }, noop)).toBeNull();
   });
 
-  it("tools/list exposes all 16 strongly-typed composable tools", async () => {
+  it("tools/list exposes all 16 strongly-typed composable tools with complete standard annotations", async () => {
     const res = await handleMcpMessage({ id: 2, method: "tools/list" }, noop);
     const tools = (res as { result: { tools: typeof MCP_TOOLS } }).result.tools;
     expect(tools).toHaveLength(16);
     expect(tools.map((t) => t.name)).toEqual(EXPECTED_TOOL_NAMES);
+    const seenTitles = new Set<string>();
+    const readOnlyNames = new Set(["search_evidence", "detect_highlights", "score_deformation", "inspect_recipe"]);
+    const openWorldNames = new Set(["ingest_url", "detect_highlights", "clip_video"]);
     for (const t of tools) {
       expect(t.description.trim().length).toBeGreaterThan(20);
+      expect(t.annotations, `${t.name} missing annotations`).toBeDefined();
+      expect(typeof t.annotations.title).toBe("string");
+      expect(t.annotations.title.trim().length).toBeGreaterThan(2);
+      seenTitles.add(t.annotations.title);
+      expect(typeof t.annotations.readOnlyHint).toBe("boolean");
+      expect(typeof t.annotations.destructiveHint).toBe("boolean");
+      expect(typeof t.annotations.idempotentHint).toBe("boolean");
+      expect(typeof t.annotations.openWorldHint).toBe("boolean");
+      expect(t.annotations.destructiveHint).toBe(false);
+      expect(t.annotations.readOnlyHint).toBe(readOnlyNames.has(t.name));
+      expect(t.annotations.openWorldHint).toBe(openWorldNames.has(t.name));
       expect(t.inputSchema).toMatchObject({ type: "object" });
       expect(t.inputSchema).toHaveProperty("properties");
       expect(t.inputSchema).toHaveProperty("required");
     }
+    expect(seenTitles.size).toBe(16);
   });
 
   it("ping returns empty result and unknown method returns -32601", async () => {

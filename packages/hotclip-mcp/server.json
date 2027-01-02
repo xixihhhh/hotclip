@@ -3,11 +3,11 @@
   "name": "io.github.xixihhhh/hotclip-mcp",
   "title": "HotClip MCP Server",
   "description": "Clip videos, sanitize recipes, correct captions with locked cuts and verify reviews locally.",
-  "version": "0.43.2",
+  "version": "0.43.3",
   "repository": {
     "url": "https://github.com/xixihhhh/hotclip",
     "source": "github",
     "subfolder": "packages/hotclip-mcp"
   },
-  "websiteUrl": "https://github.com/xixihhhh/hotclip/blob/v0.43.2/install.md"
+  "websiteUrl": "https://github.com/xixihhhh/hotclip/blob/v0.43.3/install.md"
 }

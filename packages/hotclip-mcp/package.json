@@ -1,7 +1,7 @@
 {
   "name": "hotclip-mcp",
   "mcpName": "io.github.xixihhhh/hotclip-mcp",
-  "version": "0.43.2",
+  "version": "0.43.3",
   "description": "Zero-clone local AI video clipping MCP server for HotClip — 16 composable tools for bilingual optical subtitles, broadcast two-pass EBU R128 mastering with BGM auto-ducking, private recipe checks, locked caption revisions, URL/podcast ingest, on-device ASR, evidence search, highlight detection, 9:16 vertical clipping, segment stitching, Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, offline phone-frame review.html pages, cross-repo shot-manifest.json export, deformation scoring, and performance feedback.",
   "license": "AGPL-3.0-only",
   "type": "module",

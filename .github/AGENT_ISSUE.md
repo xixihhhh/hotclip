@@ -6,11 +6,11 @@ This document tells AI coding agents how to diagnose and report reproducible iss
 
 1. Run local diagnostics first:
    ```bash
-   npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.2/hotclip-mcp-0.43.2.tgz --doctor
+   npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.3/hotclip-mcp-0.43.3.tgz --doctor
    # or inside a repo checkout:
    pnpm cli doctor
    ```
-2. Verify you are on the latest release (`v0.43.2`) and search existing Issues / Discussions for duplicates.
+2. Verify you are on the latest release (`v0.43.3`) and search existing Issues / Discussions for duplicates.
 3. Redact all secrets (`HOTCLIP_LLM_API_KEY`, tokens, local usernames/private paths) before submitting.
 
 ## Required Payload for Agent Reports

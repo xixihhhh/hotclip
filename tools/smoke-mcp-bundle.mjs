@@ -47,6 +47,13 @@ const result = (id) => messages.find((message) => message.id === id).result;
 assert.equal(messages.length, 7);
 assert.equal(result(1).serverInfo.version, version);
 assert.equal(result(2).tools.length, 16);
+for (const tool of result(2).tools) {
+  assert.equal(typeof tool.annotations?.title, "string", `${tool.name} missing annotations.title`);
+  assert.ok(tool.annotations.title.trim().length > 0, `${tool.name} empty annotations.title`);
+  for (const hint of ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"]) {
+    assert.equal(typeof tool.annotations?.[hint], "boolean", `${tool.name} missing boolean annotations.${hint}`);
+  }
+}
 assert.equal(JSON.parse(result(5).content[0].text).safeToShare, true);
 assert.equal(JSON.parse(result(6).content[0].text).settings.gameCameraEnabled, true);
 assert.ok(result(2).tools.find((tool) => tool.name === "clip_video").inputSchema.properties.recipe);

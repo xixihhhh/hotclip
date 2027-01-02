@@ -2,6 +2,13 @@
 
 All notable changes to HotClip are documented here and in full per-release notes under [`docs/releases/`](docs/releases/).
 
+## [v0.43.3](docs/releases/v0.43.3.md) — 2027-01-02
+
+### Added
+- **100% standard MCP `annotations` across all 16 tools (`src/mcp/protocol.ts`, `src/mcp/__tests__/protocol.test.ts`, `tools/smoke-mcp-bundle.mjs`)**: Added explicit `title`, `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint` to every `hotclip-mcp` tool with automated unit and standalone bundle assertions.
+- **512×512 PNG plugin brand icon (`.claude-plugin/icon.png`)**: Added minimalist geometric 512×512 PNG icon and declared `"icon": "./.claude-plugin/icon.png"` across `plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, and `.cursor-plugin/plugin.json`; cleaned unknown `metadata` fields from `.claude-plugin/marketplace.json` so `claude plugin validate --strict .` passes with 0 warnings and 0 `ICON_MISSING`.
+- **Zero-Upload Playgrounds & Unified Video Suite navigation (`README.md`, `README.zh-CN.md`)**: Added concise cross-suite showcase linking CutStudio, BeatDeck, CutBridge Inspector, MCPTape SkillGate, ClipForge Visual Gallery, and Dramake Animatic & Continuity Labs.
+
 ## [v0.43.2](docs/releases/v0.43.2.md) — 2027-01-02
 
 ### Security

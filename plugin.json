@@ -1,7 +1,8 @@
 {
   "name": "hotclip",
   "displayName": "HotClip",
-  "version": "0.43.2",
+  "version": "0.43.3",
+  "icon": "./.claude-plugin/icon.png",
   "description": "Turn long videos, livestream VODs, and podcasts into 9:16 shorts, Jianying/CapCut drafts, FCPXML v1.10 NLE timelines, offline phone-frame review.html pages, and cross-repo shot-manifest.json handoffs. Use 16 MCP tools for local editing, bilingual optical subtitles, broadcast loudness mastering, and cut-locked caption review.",
   "author": {
     "name": "xixihhhh",
@@ -14,7 +15,7 @@
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.43.2/hotclip-mcp-0.43.2.tgz"]
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.43.3/hotclip-mcp-0.43.3.tgz"]
     }
   },
   "interop": {
@@ -38,7 +39,7 @@
     "com.openai": {
       "pluginManifest": "./.codex-plugin/plugin.json",
       "marketplace": "./.agents/plugins/marketplace.json",
-      "installCommand": "codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.2/hotclip-mcp-0.43.2.tgz"
+      "installCommand": "codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.3/hotclip-mcp-0.43.3.tgz"
     }
   }
 }

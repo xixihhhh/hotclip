@@ -19,7 +19,7 @@ import { LOUDNESS_PRESET_IDS } from "../shared/audio-mastering";
 export const MCP_PROTOCOL_VERSION = "2024-11-05";
 
 /** HotClip MCP Server 版本号。 */
-export const MCP_SERVER_VERSION = "0.43.2";
+export const MCP_SERVER_VERSION = "0.43.3";
 
 export interface JsonRpcMessage {
   jsonrpc?: string;
@@ -28,9 +28,18 @@ export interface JsonRpcMessage {
   params?: Record<string, unknown>;
 }
 
+export interface McpToolAnnotations {
+  title: string;
+  readOnlyHint: boolean;
+  destructiveHint: boolean;
+  idempotentHint: boolean;
+  openWorldHint: boolean;
+}
+
 export interface McpToolDef {
   name: string;
   description: string;
+  annotations: McpToolAnnotations;
   inputSchema: Record<string, unknown>;
 }
 
@@ -89,6 +98,13 @@ export const MCP_TOOLS: McpToolDef[] = [
     name: "ingest_url",
     description:
       "Download a public video, livestream replay, or podcast URL (YouTube, Bilibili, Twitch, X, direct RSS media, etc.) into the local workspace via verified yt-dlp. Returns the downloaded local file path and probed media metadata. Rejects private/local network URLs and credentials.",
+    annotations: {
+      title: "Ingest Remote Media URL",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
     inputSchema: {
       type: "object",
       properties: {
@@ -108,6 +124,13 @@ export const MCP_TOOLS: McpToolDef[] = [
     name: "transcribe_video",
     description:
       "Local on-device ASR transcription (SenseVoice / Paraformer / FireRedASR / Qwen3) or SRT/WebVTT subtitle import. Results are cached by file fingerprint so repeat calls return instantly. No LLM configuration required.",
+    annotations: {
+      title: "Transcribe Video Locally",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: "object",
       properties: {
@@ -126,6 +149,13 @@ export const MCP_TOOLS: McpToolDef[] = [
     name: "search_evidence",
     description:
       "Search a video's cached transcript and cached visual/OCR notes for a keyword or phrase. Returns exact (and optionally 1-edit fuzzy) timestamped transcript hits plus matching screen-text/visual evidence hits.",
+    annotations: {
+      title: "Search Transcript & Visual Evidence",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: "object",
       properties: {
@@ -152,6 +182,13 @@ export const MCP_TOOLS: McpToolDef[] = [
     name: "detect_highlights",
     description:
       "Find highlight candidates without rendering: transcribes (from cache) and scores viral moments using multi-signal evidence + LLM. Returns candidate JSON with timestamps, title, hook, score, reason, recommendation, and review note. Requires HOTCLIP_LLM_* env vars.",
+    annotations: {
+      title: "Detect Highlight Candidates",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
     inputSchema: {
       type: "object",
       properties: {
@@ -172,6 +209,13 @@ export const MCP_TOOLS: McpToolDef[] = [
     name: "clip_video",
     description:
       "End-to-end local clipping pipeline: transcribes a long video/podcast/VOD, detects AI highlights, reframes to 9:16 vertical with burned-in captions, runs render-QA and self-repair, and exports MP4s + covers + clips.json. AI selection requires HOTCLIP_LLM_* env vars. Recipe previews and fixed cuts need no LLM.",
+    annotations: {
+      title: "Clip Video to Vertical Shorts",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
     inputSchema: {
       type: "object",
       properties: {
@@ -220,6 +264,13 @@ export const MCP_TOOLS: McpToolDef[] = [
     name: "stitch_segments",
     description:
       "Cut and concatenate explicit non-contiguous [startSec, endSec] segments from a local video into a single output MP4 with 30ms anti-pop edge fades, optional 9:16 reframe, denoise, and -14 LUFS loudness normalization. No LLM required.",
+    annotations: {
+      title: "Stitch Video Segments Locally",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: "object",
       properties: {
@@ -245,6 +296,13 @@ export const MCP_TOOLS: McpToolDef[] = [
     name: "export_jianying",
     description:
       "Export one or more multi-segment clips (with optional editable captions/title cues) directly into editable Jianying / CapCut desktop draft folders (draft_content.json + draft_meta_info.json) linked to the source video.",
+    annotations: {
+      title: "Export Jianying / CapCut Draft",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: "object",
       properties: {
@@ -294,6 +352,13 @@ export const MCP_TOOLS: McpToolDef[] = [
     name: "export_shot_manifest",
     description:
       "Serialize a list of clips/segments (with optional title, hook, score, reason, and subtitles) into the unified cross-repo shot-manifest.json (schema_version '1.0', source_tool 'hotclip') for seamless handoff to ClipForge, DraMake, or other video agents.",
+    annotations: {
+      title: "Export Cross-Repo Shot Manifest",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: "object",
       properties: {
@@ -353,6 +418,13 @@ export const MCP_TOOLS: McpToolDef[] = [
     name: "score_deformation",
     description:
       "Compute HotClip's anti-repost transformation / deformation score (0-100) for a set of clip edits (vertical reframe, captions, jump-cuts, cold open, title overlay, auto-zoom, BGM, multi-segment stitch, SFX, translation, watermark) and return top actionable upgrades if below threshold.",
+    annotations: {
+      title: "Score Anti-Repost Transformation",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: "object",
       properties: {
@@ -375,6 +447,13 @@ export const MCP_TOOLS: McpToolDef[] = [
     name: "ingest_feedback",
     description:
       "Import real platform post-performance metrics from a CSV/JSON file or an inline metrics array into HotClip's local performance memory so future highlight detection learns from what actually performed well.",
+    annotations: {
+      title: "Ingest Post Performance Feedback",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: "object",
       properties: {
@@ -417,6 +496,13 @@ export const MCP_TOOLS: McpToolDef[] = [
     name: "export_fcpxml",
     description:
       "Export single-span or multi-segment stitched/jump-cut clips (with optional markers for hook/virality score/reason, CropPlan reframe transforms, and connected editable caption titles) into a Final Cut Pro XML v1.10 (.fcpxml) timeline for Final Cut Pro and DaVinci Resolve. For Premiere Pro, convert with CutBridge to FCP7 XML (xmeml) or use OTIO with a compatible importer. Check fallback and rework markers.",
+    annotations: {
+      title: "Export FCPXML v1.10 Timeline",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: "object",
       properties: {
@@ -482,6 +568,13 @@ export const MCP_TOOLS: McpToolDef[] = [
     name: "export_review_page",
     description:
       "Generate a self-contained offline phone-frame review.html page displaying exported clips inside an interactive 9:16 phone bezel with toggleable TikTok/Douyin/Reels/Shorts safe-zone overlays, Transform Score badges, live caption preview, and click-to-annotate feedback that synthesizes a structured revision prompt for coding agents.",
+    annotations: {
+      title: "Export Offline Review Page",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: "object",
       properties: {
@@ -530,6 +623,13 @@ export const MCP_TOOLS: McpToolDef[] = [
   {
     name: "inspect_recipe",
     description: "Inspect local HotClip recipe fields before sharing. Lists retained, removed and replaced fields without revealing private values.",
+    annotations: {
+      title: "Inspect HotClip Recipe Privacy",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: "object",
       properties: {
@@ -542,6 +642,13 @@ export const MCP_TOOLS: McpToolDef[] = [
   {
     name: "sanitize_recipe",
     description: "Rebuild a shareable HotClip recipe from public layout fields and anonymous asset slots. Returns JSON without private values.",
+    annotations: {
+      title: "Sanitize Shareable Recipe",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: "object",
       properties: {
@@ -556,6 +663,13 @@ export const MCP_TOOLS: McpToolDef[] = [
     name: "format_bilingual_subtitles",
     description:
       "Align primary and secondary subtitle tracks (JSON/SRT/WebVTT), apply CJK/Latin optical line wrapping (kinsoku line-start/line-end rules, anti-orphan, two-line balance), compute script-aware CPS heat alerts, and export dual-style ASS, bilingual SRT, or bilingual WebVTT locally with zero external APIs.",
+    annotations: {
+      title: "Format Bilingual Optical Subtitles",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: "object",
       properties: {
@@ -640,6 +754,13 @@ export const MCP_TOOLS: McpToolDef[] = [
     name: "master_audio_track",
     description:
       "Run broadcast-grade two-pass FFmpeg EBU R128 loudness mastering (youtube -14 LUFS / bilibili & podcast -16 LUFS / broadcast -23 LUFS) with optional vocal-envelope BGM auto-ducking via sidechaincompress. Copies video streams untouched and returns before/after measured LUFS and True Peak QC telemetry.",
+    annotations: {
+      title: "Master Audio Track (EBU R128)",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: "object",
       properties: {
