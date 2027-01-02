@@ -1,6 +1,6 @@
 # Installing HotClip (For AI Agents & Developers)
 
-> **Version**: `v0.43.3` · **License**: `AGPL-3.0-only` · **Runtime**: Node.js `>=20` · **Local-first editing**
+> **Version**: `v0.43.4` · **License**: `AGPL-3.0-only` · **Runtime**: Node.js `>=20` · **Local-first editing**
 
 This file is the canonical, machine-readable install guide for coding agents (Claude Code, OpenAI Codex, Cursor, Windsurf, OpenClaw, Antigravity) and automation pipelines.
 
@@ -15,13 +15,13 @@ Install directly from the official GitHub Release tarball:
 ### Claude Code
 
 ```bash
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.3/hotclip-mcp-0.43.3.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz
 ```
 
 ### OpenAI Codex CLI
 
 ```bash
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.3/hotclip-mcp-0.43.3.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz
 ```
 
 ### Cursor / Claude Desktop / Generic MCP JSON
@@ -35,7 +35,7 @@ Add to `~/.cursor/mcp.json`, `claude_desktop_config.json`, or `.mcp.json`:
       "command": "npx",
       "args": [
         "-y",
-        "https://github.com/xixihhhh/hotclip/releases/download/v0.43.3/hotclip-mcp-0.43.3.tgz"
+        "https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz"
       ],
       "env": {
         "HOTCLIP_LLM_BASE_URL": "http://localhost:11434/v1",
@@ -50,13 +50,13 @@ Add to `~/.cursor/mcp.json`, `claude_desktop_config.json`, or `.mcp.json`:
 
 ```bash
 # Check version
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.3/hotclip-mcp-0.43.3.tgz --version
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz --version
 
 # Run local environment diagnostics (Node, FFmpeg/FFprobe, MCP bundle, LLM env)
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.3/hotclip-mcp-0.43.3.tgz --doctor
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz --doctor
 
 # Print ready-to-paste client JSON config
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.3/hotclip-mcp-0.43.3.tgz --print-config
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz --print-config
 ```
 
 ### Run the bundled CLI
@@ -64,7 +64,7 @@ npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.3/hotclip-mcp
 The release tarball includes both `hotclip-mcp` and `hotclip`. The default command still starts the MCP server. To run the CLI from a clean working directory, use the package flag or install the tarball into a local project.
 
 ```sh
-pkg=https://github.com/xixihhhh/hotclip/releases/download/v0.43.3/hotclip-mcp-0.43.3.tgz
+pkg=https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz
 npx -y --package="$pkg" hotclip doctor --windows --json
 npx -y --package="$pkg" hotclip demo-export --out first
 npx -y --package="$pkg" hotclip demo-export --captions-only --clips first/clips.json --out revised

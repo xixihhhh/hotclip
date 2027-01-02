@@ -2,6 +2,12 @@
 
 All notable changes to HotClip are documented here and in full per-release notes under [`docs/releases/`](docs/releases/).
 
+## [v0.43.4](docs/releases/v0.43.4.md) — 2027-01-02
+
+### Added
+- **One-click BeatDeck motion recipe export (`src/shared/beatdeck-export.ts`, `hotclip export-beatdeck`, MCP #17 `export_beatdeck_recipe`)**: Deterministically converts HotClip word-timed transcripts (`transcript.json` / `edit.json`, honoring `excluded` text cuts) and highlight intervals (`clips.json`) into standard portable `beatdeck.recipe.v1` JSON with multi-scene splitting, kinetic word cards, aligned bilingual subtitles, beat-snapped transitions, `16:9` / `9:16` / `1:1` aspect ratios, and `--template` (`kinetic-captions`, `podcast-audiogram`, `beat-flash`, `alpha-overlay`, etc.) with zero local absolute paths leaked.
+- **17th annotated MCP tool (`export_beatdeck_recipe`)**: Shipped with complete boolean `annotations` (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`) plus full unit and standalone bundle smoke coverage.
+
 ## [v0.43.3](docs/releases/v0.43.3.md) — 2027-01-02
 
 ### Added

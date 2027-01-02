@@ -29,6 +29,22 @@ import {
   type BilingualExportFormat,
   type SubtitleTrackFormat,
 } from "../shared/bilingual-subtitles";
+import {
+  BEATDECK_ASPECT_RATIOS,
+  BEATDECK_RESOLUTIONS,
+  BEATDECK_TEMPLATE_CHOICES,
+  BEATDECK_THEMES,
+  buildBeatDeckRecipeFromHotClip,
+  isBeatDeckAspectRatio,
+  isBeatDeckResolution,
+  isBeatDeckTemplateChoice,
+  isBeatDeckThemeId,
+  parseHotClipHighlightsInput,
+  type BeatDeckAspectRatio,
+  type BeatDeckResolution,
+  type BeatDeckTemplateChoice,
+  type BeatDeckThemeId,
+} from "../shared/beatdeck-export";
 import { formatRecipeInspection } from "../core/recipe-inspection";
 import { recipeLibrary } from "../core/recipe-library";
 import { checkRecipeFile, resolveClipRecipe, type RecipeOptions } from "../core/episode-recipe-file";
@@ -105,6 +121,9 @@ const USAGE = `HotClip CLI —— 本地剪辑、字幕与审片
 
   pnpm cli fcpxml <视频路径> --clips <clips.json> [--out timeline.fcpxml] [--no-vertical] [--fps N] [--json]
       导出 FCPXML v1.10，供 Final Cut Pro 和 DaVinci Resolve 原生导入。Premiere Pro 需用 CutBridge 转为 FCP7 XML (xmeml) 或通过兼容的 OTIO 导入器接收转换结果。
+
+  pnpm cli export-beatdeck <transcript.json|edit.json|字幕.srt|.vtt> [--clips <clips.json>] [--secondary <译文.srt|.vtt|.json>] [--aspect 16:9|9:16|1:1] [--template kinetic-captions|podcast-audiogram|beat-flash|...] [--theme slate-pro|ivory-studio|obsidian-mono|vermilion-press] [--resolution 720p|1080p|4k] [--fps N] [--bpm N] [--title 标题] [--max-scenes N] [--out recipe.beatdeck.json] [--json]
+      将逐词时间戳字幕与高光区间确定性转换为标准 BeatDeck 动效配方（beatdeck.recipe.v1 JSON），自动切分多场景、对齐双语词卡并设置节拍转场（零本机绝对路径泄漏）
 
   pnpm cli review <输出目录或 clips.json> [--out review.html] [--platform tiktok|douyin|reels|shorts] [--json]
       生成离线审片页，核对视频后可添加意见
@@ -192,6 +211,14 @@ export interface CliArgs extends DetectionOptions, RecipeOptions {
   duckDb?: number;
   attackMs?: number;
   releaseMs?: number;
+  /** export-beatdeck 专用参数。 */
+  beatdeckAspectRatio?: BeatDeckAspectRatio;
+  beatdeckTemplate?: BeatDeckTemplateChoice;
+  beatdeckTheme?: BeatDeckThemeId;
+  beatdeckResolution?: BeatDeckResolution;
+  beatdeckBpm?: number;
+  beatdeckTitle?: string;
+  beatdeckMaxScenes?: number;
 }
 
 export function parseCliArgs(argv: string[]): CliArgs {
@@ -336,6 +363,34 @@ export function parseCliArgs(argv: string[]): CliArgs {
       else if (a === "--duck-db") args.duckDb = n;
       else if (a === "--attack") args.attackMs = n;
       else if (a === "--release") args.releaseMs = n;
+    } else if (a === "--aspect" || a === "--aspect-ratio") {
+      const v = rest[++i];
+      if (!isBeatDeckAspectRatio(v)) throw new Error(`${a} 应为: ${BEATDECK_ASPECT_RATIOS.join(" | ")}`);
+      args.beatdeckAspectRatio = v;
+    } else if (a === "--template") {
+      const v = rest[++i];
+      if (!isBeatDeckTemplateChoice(v)) throw new Error(`--template 应为: ${BEATDECK_TEMPLATE_CHOICES.join(" | ")}`);
+      args.beatdeckTemplate = v;
+    } else if (a === "--theme") {
+      const v = rest[++i];
+      if (!isBeatDeckThemeId(v)) throw new Error(`--theme 应为: ${BEATDECK_THEMES.join(" | ")}`);
+      args.beatdeckTheme = v;
+    } else if (a === "--resolution") {
+      const v = rest[++i];
+      if (!isBeatDeckResolution(v)) throw new Error(`--resolution 应为: ${BEATDECK_RESOLUTIONS.join(" | ")}`);
+      args.beatdeckResolution = v;
+    } else if (a === "--bpm") {
+      const n = Number(rest[++i]);
+      if (!Number.isFinite(n) || n < 60 || n > 200) throw new Error("--bpm 需要 60-200 之间的数字");
+      args.beatdeckBpm = Math.round(n);
+    } else if (a === "--title") {
+      const v = rest[++i];
+      if (!v?.trim() || v.startsWith("--")) throw new Error("--title 需要一段标题文本");
+      args.beatdeckTitle = v.trim();
+    } else if (a === "--max-scenes") {
+      const n = Number(rest[++i]);
+      if (!Number.isFinite(n) || n < 1 || n > 32) throw new Error("--max-scenes 需要 1-32 之间的数字");
+      args.beatdeckMaxScenes = Math.round(n);
     } else if (a.startsWith("--")) {
       throw new Error(`未知选项: ${a}\n\n${USAGE}`);
     } else if (!args.videoPath) {
@@ -370,12 +425,20 @@ export function parseCliArgs(argv: string[]): CliArgs {
     args.recipePath = undefined;
     if (!args.videoPath || (args.outDir && command === "inspect-recipe")) throw new Error("请指定要检查的配方，另存文件请用 sanitize-recipe");
   }
-  if (args.vertical === undefined && !args.recipePath && !args.captionsOnly && command !== "bilingual" && command !== "master") args.vertical = true;
-  if ((args.secondaryPath || args.bilingualFormat || args.maxPrimaryUnits !== undefined || args.maxSecondaryUnits !== undefined ||
+  if (args.vertical === undefined && !args.recipePath && !args.captionsOnly && command !== "bilingual" && command !== "master" && command !== "export-beatdeck") args.vertical = true;
+  if (args.secondaryPath && command !== "bilingual" && command !== "export-beatdeck") {
+    throw new Error("--secondary 仅用于 bilingual 或 export-beatdeck 命令");
+  }
+  if ((args.bilingualFormat || args.maxPrimaryUnits !== undefined || args.maxSecondaryUnits !== undefined ||
       args.primarySize !== undefined || args.secondarySize !== undefined || args.primaryColor || args.secondaryColor ||
       args.primaryMarginV !== undefined || args.secondaryMarginV !== undefined || args.cjkCps !== undefined || args.latinCps !== undefined) &&
       command !== "bilingual") {
     throw new Error("双语排版选项仅用于 bilingual 命令");
+  }
+  if ((args.beatdeckAspectRatio || args.beatdeckTemplate || args.beatdeckTheme || args.beatdeckResolution ||
+      args.beatdeckBpm !== undefined || args.beatdeckTitle || args.beatdeckMaxScenes !== undefined) &&
+      command !== "export-beatdeck") {
+    throw new Error("BeatDeck 配方参数仅用于 export-beatdeck 命令");
   }
   if ((args.bgmPath || args.bgmGainDb !== undefined || args.duckDb !== undefined || args.attackMs !== undefined ||
       args.releaseMs !== undefined || args.targetI !== undefined || args.targetTp !== undefined || args.targetLra !== undefined) &&
@@ -716,6 +779,71 @@ async function main(signal?: AbortSignal): Promise<void> {
       );
     } else {
       process.stdout.write(`已导出 FCPXML v1.10 时间线(${fcpxmlClips.length} 条切片): ${outPath}\n`);
+    }
+    return;
+  }
+
+  if (args.command === "export-beatdeck") {
+    const transcriptFile = resolve(args.videoPath);
+    const transcriptRaw = await readFile(transcriptFile, "utf8");
+    const inferExt = (p: string): SubtitleTrackFormat | undefined => {
+      const ext = extname(p).toLowerCase();
+      if (ext === ".srt") return "srt";
+      if (ext === ".vtt") return "vtt";
+      if (ext === ".json") return "json";
+      return undefined;
+    };
+    const highlights = args.clipsPath
+      ? parseHotClipHighlightsInput(await readFile(resolve(args.clipsPath), "utf8"))
+      : undefined;
+    const secondaryCues = args.secondaryPath
+      ? parseSubtitleCues(await readFile(resolve(args.secondaryPath), "utf8"), inferExt(args.secondaryPath))
+      : undefined;
+    const aspectRatio =
+      args.beatdeckAspectRatio ??
+      (args.vertical === false ? "16:9" : args.vertical === true ? "9:16" : undefined);
+
+    const exported = buildBeatDeckRecipeFromHotClip(transcriptRaw, {
+      title: args.beatdeckTitle,
+      template: args.beatdeckTemplate,
+      aspectRatio,
+      theme: args.beatdeckTheme,
+      resolution: args.beatdeckResolution,
+      fps: args.fps,
+      bpm: args.beatdeckBpm,
+      highlights,
+      secondaryCues,
+      maxScenes: args.beatdeckMaxScenes,
+    });
+
+    let writtenPath: string | null = null;
+    if (args.outDir) {
+      writtenPath = resolve(args.outDir);
+      await mkdir(dirname(writtenPath), { recursive: true });
+      await writeFile(writtenPath, `${JSON.stringify(exported.recipe, null, 2)}\n`, "utf8");
+    }
+
+    if (args.json) {
+      process.stdout.write(
+        `${JSON.stringify(
+          {
+            outputPath: writtenPath,
+            summary: exported.summary,
+            transitions: exported.transitions,
+            recipe: exported.recipe,
+          },
+          null,
+          2,
+        )}\n`,
+      );
+    } else if (writtenPath) {
+      process.stdout.write(
+        `已导出 BeatDeck 动效配方 (${exported.summary.requestedTemplate} → ${exported.summary.resolvedTemplate}, ` +
+          `${exported.summary.aspectRatio} ${exported.summary.width}×${exported.summary.height}@${exported.summary.fps}fps, ` +
+          `${exported.summary.sceneCount} 个场景, ${exported.summary.bpm} BPM): ${writtenPath}\n`,
+      );
+    } else {
+      process.stdout.write(`${JSON.stringify(exported.recipe, null, 2)}\n`);
     }
     return;
   }

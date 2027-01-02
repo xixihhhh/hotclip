@@ -1,6 +1,6 @@
 {
   "name": "hotclip",
-  "version": "0.43.3",
+  "version": "0.43.4",
   "icon": "./.claude-plugin/icon.png",
   "description": "Local-first AI video clipping pipeline and 16-tool MCP server — turn long videos, livestream replays, and podcasts into 9:16 shorts, Jianying/CapCut drafts, FCPXML v1.10 timelines, offline review pages, and shot-manifest.json handoffs.",
   "author": {
@@ -24,7 +24,7 @@
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.43.3/hotclip-mcp-0.43.3.tgz"]
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz"]
     }
   },
   "keywords": [

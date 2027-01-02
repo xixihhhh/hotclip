@@ -38,10 +38,11 @@ const EXPECTED_TOOL_NAMES = [
   "sanitize_recipe",
   "format_bilingual_subtitles",
   "master_audio_track",
+  "export_beatdeck_recipe",
 ];
 
-describe("HotClip MCP protocol v0.43.3", () => {
-  it("initialize reports protocol version, capabilities, and default server version 0.43.3", async () => {
+describe("HotClip MCP protocol v0.43.4", () => {
+  it("initialize reports protocol version, capabilities, and default server version 0.43.4", async () => {
     const res = await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }, noop);
     expect(res).toEqual({
       jsonrpc: "2.0",
@@ -49,10 +50,10 @@ describe("HotClip MCP protocol v0.43.3", () => {
       result: {
         protocolVersion: MCP_PROTOCOL_VERSION,
         capabilities: { tools: {} },
-        serverInfo: { name: "hotclip", version: "0.43.3" },
+        serverInfo: { name: "hotclip", version: "0.43.4" },
       },
     });
-    expect(MCP_SERVER_VERSION).toBe("0.43.3");
+    expect(MCP_SERVER_VERSION).toBe("0.43.4");
   });
 
   it("notifications do not produce a response", async () => {
@@ -60,13 +61,19 @@ describe("HotClip MCP protocol v0.43.3", () => {
     expect(await handleMcpMessage({ jsonrpc: "2.0", method: "notifications/cancelled" }, noop)).toBeNull();
   });
 
-  it("tools/list exposes all 16 strongly-typed composable tools with complete standard annotations", async () => {
+  it("tools/list exposes all 17 strongly-typed composable tools with complete standard annotations", async () => {
     const res = await handleMcpMessage({ id: 2, method: "tools/list" }, noop);
     const tools = (res as { result: { tools: typeof MCP_TOOLS } }).result.tools;
-    expect(tools).toHaveLength(16);
+    expect(tools).toHaveLength(17);
     expect(tools.map((t) => t.name)).toEqual(EXPECTED_TOOL_NAMES);
     const seenTitles = new Set<string>();
-    const readOnlyNames = new Set(["search_evidence", "detect_highlights", "score_deformation", "inspect_recipe"]);
+    const readOnlyNames = new Set([
+      "search_evidence",
+      "detect_highlights",
+      "score_deformation",
+      "inspect_recipe",
+      "export_beatdeck_recipe",
+    ]);
     const openWorldNames = new Set(["ingest_url", "detect_highlights", "clip_video"]);
     for (const t of tools) {
       expect(t.description.trim().length).toBeGreaterThan(20);
@@ -85,7 +92,7 @@ describe("HotClip MCP protocol v0.43.3", () => {
       expect(t.inputSchema).toHaveProperty("properties");
       expect(t.inputSchema).toHaveProperty("required");
     }
-    expect(seenTitles.size).toBe(16);
+    expect(seenTitles.size).toBe(17);
   });
 
   it("ping returns empty result and unknown method returns -32601", async () => {
@@ -127,7 +134,7 @@ describe("HotClip MCP protocol v0.43.3", () => {
   });
 });
 
-describe("validateToolArgs across all 16 tools", () => {
+describe("validateToolArgs across all 17 tools", () => {
   it("validates ingest_url", () => {
     const t = toolByName("ingest_url");
     expect(validateToolArgs(t, {})).toContain("url");
@@ -302,6 +309,26 @@ describe("validateToolArgs across all 16 tools", () => {
     expect(validateToolArgs(mTool, {})).toContain("inputPath");
     expect(validateToolArgs(mTool, { inputPath: "/a.wav", preset: "broadcast", duckDb: 12, attackMs: 40, releaseMs: 350 })).toBeNull();
     expect(validateToolArgs(mTool, { inputPath: "/a.wav", preset: "invalid" })).toContain("youtube|bilibili|podcast|broadcast");
+
+    const bdTool = toolByName("export_beatdeck_recipe");
+    expect(bdTool.annotations).toEqual({
+      title: "Export BeatDeck Motion Recipe",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    });
+    expect(validateToolArgs(bdTool, {})).toContain("transcriptPath");
+    expect(
+      validateToolArgs(bdTool, {
+        transcriptPath: "/work/transcript.json",
+        template: "podcast-audiogram",
+        aspectRatio: "1:1",
+        bpm: 118,
+      }),
+    ).toBeNull();
+    expect(validateToolArgs(bdTool, { transcriptText: "x", aspectRatio: "21:9" })).toContain("16:9|9:16|1:1");
+    expect(validateToolArgs(bdTool, { transcriptText: "x", template: "not-a-template" })).toContain("kinetic-captions");
   });
 });
 
@@ -581,4 +608,51 @@ describe("executable MCP tools (pure & local)", () => {
       await rm(dir, { recursive: true, force: true });
     }
   }, 30_000);
+
+  it("export_beatdeck_recipe (#17) deterministically produces beatdeck.recipe.v1 JSON via MCP", async () => {
+    const raw = await executeTool("export_beatdeck_recipe", {
+      transcript: {
+        language: "zh",
+        engine: "sensevoice-local",
+        durationSec: 20,
+        segments: [
+          {
+            id: 1,
+            startSec: 2,
+            endSec: 6,
+            text: "热剪一键直出 BeatDeck 动效配方！",
+            speaker: 0,
+            words: [
+              { text: "热剪", startSec: 2.0, endSec: 2.8, speaker: 0 },
+              { text: "一键", startSec: 2.8, endSec: 3.4, speaker: 0 },
+              { text: "直出", startSec: 3.4, endSec: 4.0, speaker: 0 },
+              { text: "BeatDeck", startSec: 4.1, endSec: 4.9, speaker: 0 },
+              { text: "动效配方！", startSec: 4.9, endSec: 6.0, speaker: 0 },
+            ],
+          },
+        ],
+      },
+      highlights: [{ id: "h1", title: "卡点字幕高光", startSec: 1.5, endSec: 6.5, score: 96 }],
+      secondaryCues: [{ startSec: 2, endSec: 6, text: "HotClip exports BeatDeck motion recipes in one click!" }],
+      template: "podcast-audiogram",
+      aspectRatio: "16:9",
+      bpm: 114,
+    });
+    const parsed = JSON.parse(raw) as {
+      schemaVersion: string;
+      summary: { requestedTemplate: string; resolvedTemplate: string; sceneCount: number; bilingualSceneCount: number };
+      recipe: { schemaVersion: string; template: string; aspectRatio: string; width: number; height: number; scenes: Array<{ captions?: string[]; bilingualSubtitle?: string }> };
+    };
+    expect(parsed.schemaVersion).toBe("beatdeck.recipe.v1");
+    expect(parsed.recipe.schemaVersion).toBe("beatdeck.recipe.v1");
+    expect(parsed.summary.requestedTemplate).toBe("podcast-audiogram");
+    expect(parsed.summary.resolvedTemplate).toBe("kinetic-captions");
+    expect(parsed.summary.sceneCount).toBe(1);
+    expect(parsed.summary.bilingualSceneCount).toBe(1);
+    expect(parsed.recipe.aspectRatio).toBe("16:9");
+    expect(parsed.recipe.width).toBe(1920);
+    expect(parsed.recipe.height).toBe(1080);
+    expect(parsed.recipe.scenes[0].captions?.length).toBeGreaterThan(0);
+    expect(parsed.recipe.scenes[0].bilingualSubtitle).toContain("BeatDeck motion recipes");
+  });
 });

@@ -32,6 +32,39 @@ const calls = [
       },
     },
   },
+  {
+    id: 8,
+    method: "tools/call",
+    params: {
+      name: "export_beatdeck_recipe",
+      arguments: {
+        transcript: {
+          language: "zh",
+          engine: "sensevoice-local",
+          durationSec: 12,
+          segments: [
+            {
+              id: 1,
+              startSec: 1,
+              endSec: 5,
+              text: "本地视频切片直出 BeatDeck 卡点配方",
+              words: [
+                { text: "本地", startSec: 1, endSec: 1.8 },
+                { text: "切片", startSec: 1.8, endSec: 2.6 },
+                { text: "直出", startSec: 2.6, endSec: 3.3 },
+                { text: "BeatDeck", startSec: 3.4, endSec: 4.2 },
+                { text: "卡点配方", startSec: 4.2, endSec: 5.0 },
+              ],
+            },
+          ],
+        },
+        highlights: [{ id: "h1", title: "卡点直出", startSec: 0.5, endSec: 5.5, score: 95 }],
+        secondaryCues: [{ startSec: 1, endSec: 5, text: "Local video clipping straight to BeatDeck motion recipes" }],
+        template: "kinetic-captions",
+        aspectRatio: "9:16",
+      },
+    },
+  },
 ];
 const entry = process.argv[2] || local("packages/hotclip-mcp/bin/hotclip-mcp.mjs");
 const cli = join(dirname(entry), "..", "dist", "cli.cjs");
@@ -44,9 +77,9 @@ const stdout = execFileSync(process.execPath, [entry], {
 });
 const messages = stdout.trim().split("\n").map((line) => JSON.parse(line));
 const result = (id) => messages.find((message) => message.id === id).result;
-assert.equal(messages.length, 7);
+assert.equal(messages.length, 8);
 assert.equal(result(1).serverInfo.version, version);
-assert.equal(result(2).tools.length, 16);
+assert.equal(result(2).tools.length, 17);
 for (const tool of result(2).tools) {
   assert.equal(typeof tool.annotations?.title, "string", `${tool.name} missing annotations.title`);
   assert.ok(tool.annotations.title.trim().length > 0, `${tool.name} empty annotations.title`);
@@ -59,11 +92,27 @@ assert.equal(JSON.parse(result(6).content[0].text).settings.gameCameraEnabled, t
 assert.ok(result(2).tools.find((tool) => tool.name === "clip_video").inputSchema.properties.recipe);
 assert.ok(result(2).tools.find((tool) => tool.name === "format_bilingual_subtitles"));
 assert.ok(result(2).tools.find((tool) => tool.name === "master_audio_track"));
+const beatdeckTool = result(2).tools.find((tool) => tool.name === "export_beatdeck_recipe");
+assert.ok(beatdeckTool);
+assert.deepEqual(beatdeckTool.annotations, {
+  title: "Export BeatDeck Motion Recipe",
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+});
 const bilingual = JSON.parse(result(7).content[0].text);
 assert.equal(bilingual.report.cueCount, 1);
 assert.equal(bilingual.report.alignedCount, 1);
 assert.match(bilingual.outputs.ass, /Style: Primary,/);
 assert.match(bilingual.outputs.ass, /Style: Secondary,/);
+const beatdeck = JSON.parse(result(8).content[0].text);
+assert.equal(beatdeck.schemaVersion, "beatdeck.recipe.v1");
+assert.equal(beatdeck.recipe.schemaVersion, "beatdeck.recipe.v1");
+assert.equal(beatdeck.recipe.template, "kinetic-captions");
+assert.equal(beatdeck.recipe.aspectRatio, "9:16");
+assert.equal(beatdeck.recipe.scenes.length, 1);
+assert.match(beatdeck.recipe.scenes[0].bilingualSubtitle, /BeatDeck motion recipes/);
 const preview = JSON.parse(result(3).content[0].text);
 assert.equal(preview.settings.maxClips, 1);
 assert.equal(preview.settings.vertical, false);
@@ -76,4 +125,4 @@ assert.equal(handoff.manifest.shots[0].source_in_s, source.source_in_s);
 assert.equal(handoff.manifest.shots[0].subtitles[0].dialogue_id, "same");
 assert.equal(handoff.manifest.fps, manifest.fps);
 assert.deepEqual(handoff.manifest.extensions, manifest.extensions);
-console.log("HotClip MCP", version, "OK: 16 tools, bilingual optical layout, audio mastering, recipe inspection/sanitization, overrides, visual track isolation and NTSC readback.");
+console.log("HotClip MCP", version, "OK: 17 tools, BeatDeck recipe export, bilingual optical layout, audio mastering, recipe inspection/sanitization, overrides, visual track isolation and NTSC readback.");

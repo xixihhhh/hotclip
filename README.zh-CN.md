@@ -76,7 +76,11 @@
 | **[ClipForge 交互画廊](https://xixihhhh.github.io/clipforge/gallery.html)** | 10 款带货动效贴片卡与多平台安全区在线交互实验室 |
 | **[Dramake 动态分镜 & 连续性实验室](https://xixihhhh.github.io/ai-short-drama-skill/animatic-lab.html?lang=zh)** | 在线播放与导出离线故事板 · [15 秒连续性穿帮挑战](https://xixihhhh.github.io/ai-short-drama-skill/continuity-lab.html?lang=zh) |
 
-## ✨ v0.43.3 更新亮点
+## ✨ v0.43.4 更新亮点
+
+**[一键导出 BeatDeck 卡点动效配方：CLI + 第 17 个 MCP 工具](docs/releases/v0.43.4.md)**。新增纯函数导出模块 `src/shared/beatdeck-export.ts`、CLI 命令 `hotclip export-beatdeck` 与第 17 个标准注解 MCP 工具 `export_beatdeck_recipe`（`readOnlyHint: true`、`destructiveHint: false`、`idempotentHint: true`、`openWorldHint: false`），将 HotClip 逐词时间戳字幕（`transcript.json` / `edit.json`，自动过滤划删词）与高光区间确定性转换为标准 `beatdeck.recipe.v1` JSON，自动切分 `kinetic-captions` / `podcast-audiogram` 多场景、设置节拍转场与双语字幕词卡，支持 `16:9` / `9:16` / `1:1` 与 `--template` 参数且零本机绝对路径泄漏；持续保持 `oxlint` `0/0`、`"packageManager": "pnpm@10.34.9"` 与全部 19 条 `pnpm.overrides` 完整。
+
+### v0.43.3
 
 **[官方插件目录就绪：MCP 全量标准 `annotations`、512×512 品牌图标与生态互导](docs/releases/v0.43.3.md)**。为全部 16 个 `hotclip-mcp` 工具补齐标准 MCP `annotations`（唯一 `title` + `readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`）并配套单测与打包冒烟强制断言；新增极简几何 512×512 PNG 图标 `.claude-plugin/icon.png` 并同步声明到全部 4 份插件清单、清理 `.claude-plugin/marketplace.json` 中未知 `metadata` 字段，实跑 `claude plugin validate --strict .` 零警告通过且消除 `ICON_MISSING`；持续保持 `oxlint` `0/0`、`"packageManager": "pnpm@10.34.9"` 与全部 19 条 `pnpm.overrides` 完整。
 
@@ -104,7 +108,7 @@
 
 打开[15 秒免安装审片挑战](https://xixihhhh.github.io/hotclip/review-challenge.html)，把旧批准交给只改了一个数字的新片。页面下载后可离线复验。
 
-从[每周回顾、双人播客、游戏分屏和课程横竖双版](docs/recipes/README.md)中选择配方。分享前用 `inspect-recipe` 检查，再用 `sanitize-recipe` 生成脱敏 JSON。改错字时打开「仅校字幕，锁定剪点」，或运行 `clip --captions-only`，保留原剪点与停顿，自动生成新的审片包。[审片与回导](docs/review.md) · [发布说明](docs/releases/v0.43.3.md)
+从[每周回顾、双人播客、游戏分屏和课程横竖双版](docs/recipes/README.md)中选择配方。分享前用 `inspect-recipe` 检查，再用 `sanitize-recipe` 生成脱敏 JSON。改错字时打开「仅校字幕，锁定剪点」，或运行 `clip --captions-only`，保留原剪点与停顿，自动生成新的审片包。[审片与回导](docs/review.md) · [发布说明](docs/releases/v0.43.4.md)
 
 ### v0.39.0
 
@@ -199,13 +203,13 @@ scoop bucket add xixihhhh https://github.com/xixihhhh/scoop-bucket && scoop inst
 
 ```bash
 # Claude Code 一行注册（直接拉取 GitHub Release 压缩包）
-claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.3/hotclip-mcp-0.43.3.tgz
+claude mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz
 
 # OpenAI Codex CLI 一行注册
-codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.3/hotclip-mcp-0.43.3.tgz
+codex mcp add hotclip -- npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz
 
 # 或直接通过 stdio 启动
-npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.3/hotclip-mcp-0.43.3.tgz
+npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz
 ```
 
 也可直接写入 MCP 客户端配置（`claude_desktop_config.json` / `.mcp.json` 等）：
@@ -215,7 +219,7 @@ npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.3/hotclip-mcp
   "mcpServers": {
     "hotclip": {
       "command": "npx",
-      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.43.3/hotclip-mcp-0.43.3.tgz"],
+      "args": ["-y", "https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz"],
       "env": {
         "HOTCLIP_LLM_BASE_URL": "http://localhost:11434/v1",
         "HOTCLIP_LLM_MODEL": "qwen3:8b"
@@ -299,7 +303,7 @@ HotClip 与另外两个同作者开源项目通过统一的 **`shot-manifest.jso
 - **播客主 / 访谈节目**：支持直接订阅 **播客 RSS** 或导入多人对谈视频——**多机位播客自动切镜**按 `S1`/`S2` 发言人自动切竖屏或双人分屏，纯音频自动合成波形 **Audiogram** 视频。
 - **带货与多账号矩阵团队（已授权）**：商品转化逻辑选段、**120+ 违禁词扫描**、**变形度评分**、一片多版差异化包装与分平台发布包一次齐套。
 - **知识区 UP 主 / 口播创作者**：自动去气口剪口头禅、逐句稿即点即改与热词词表、完整 SRT 导出，以及 **AI 风格克隆**保持系列栏目统一调性。
-- **AI Agent 与自动化管线**：一行接入 `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.3/hotclip-mcp-0.43.3.tgz`，让 Claude Code、Codex 或自动化工作流全本地完成拉片、选段、克隆风格、导出 FCPXML / `review.html` 与出片。
+- **AI Agent 与自动化管线**：一行接入 `npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz`，让 Claude Code、Codex 或自动化工作流全本地完成拉片、选段、克隆风格、导出 FCPXML / `review.html` 与出片。
 
 ## 功能一览
 
@@ -405,7 +409,7 @@ pnpm cli doctor --download                                                      
 pnpm quality:eval                                                                 # 本地黄金集 CER/WER 与 recall@K
 ```
 
-- **零克隆 MCP**：`npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.3/hotclip-mcp-0.43.3.tgz`（附 `.agents/plugins`、`.claude-plugin` 与 `.clawhub`）。
+- **零克隆 MCP**：`npx -y https://github.com/xixihhhh/hotclip/releases/download/v0.43.4/hotclip-mcp-0.43.4.tgz`（附 `.agents/plugins`、`.claude-plugin` 与 `.clawhub`）。
 - **本机视觉模型对比**：`HOTCLIP_VISION_MODELS=qwen3-vl:4b,qwen3.5:4b pnpm quality:eval:vision` 在同一组接触表上横向评测本机 Ollama 视觉模型。
 - **自带模型更自由**：默认免费本地模型，也可一键接 [Atlas Cloud](https://www.atlascloud.ai)、DeepSeek、百炼、GLM、Kimi、硅基流动、OpenRouter、OpenAI、fal.ai 或本机 Ollama 全离线运行。
 </details>

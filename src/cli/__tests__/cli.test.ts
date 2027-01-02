@@ -239,4 +239,55 @@ describe("caption-style, fcpxml, and review CLI commands", () => {
     });
     expect(() => parseCliArgs(["master", "/audio/voice.wav", "--preset", "invalid"])).toThrow(/youtube/);
   });
+
+  it("parses export-beatdeck options and validates aspect ratio, template and BPM", () => {
+    expect(
+      parseCliArgs([
+        "export-beatdeck",
+        "/work/transcript.json",
+        "--clips",
+        "/work/clips.json",
+        "--secondary",
+        "/work/en.srt",
+        "--aspect",
+        "1:1",
+        "--template",
+        "podcast-audiogram",
+        "--theme",
+        "ivory-studio",
+        "--resolution",
+        "1080p",
+        "--fps",
+        "60",
+        "--bpm",
+        "116",
+        "--title",
+        "Podcast Highlights",
+        "--max-scenes",
+        "6",
+        "--out",
+        "/work/out.beatdeck.json",
+        "--json",
+      ]),
+    ).toMatchObject({
+      command: "export-beatdeck",
+      videoPath: "/work/transcript.json",
+      clipsPath: "/work/clips.json",
+      secondaryPath: "/work/en.srt",
+      beatdeckAspectRatio: "1:1",
+      beatdeckTemplate: "podcast-audiogram",
+      beatdeckTheme: "ivory-studio",
+      beatdeckResolution: "1080p",
+      fps: 60,
+      beatdeckBpm: 116,
+      beatdeckTitle: "Podcast Highlights",
+      beatdeckMaxScenes: 6,
+      outDir: "/work/out.beatdeck.json",
+      json: true,
+    });
+    expect(() => parseCliArgs(["export-beatdeck", "/work/t.json", "--aspect", "21:9"])).toThrow(/16:9/);
+    expect(() => parseCliArgs(["export-beatdeck", "/work/t.json", "--template", "unknown-tpl"])).toThrow(/kinetic-captions/);
+    expect(() => parseCliArgs(["export-beatdeck", "/work/t.json", "--bpm", "400"])).toThrow(/60-200/);
+    expect(() => parseCliArgs(["clip", "/v/a.mp4", "--template", "kinetic-captions"])).toThrow(/export-beatdeck/);
+  });
 });

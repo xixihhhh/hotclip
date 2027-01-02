@@ -1,7 +1,7 @@
 /**
  * HotClip MCP 协议层(stdio JSON-RPC 2.0,零依赖手写):
  * 「本地 MCP 切片器」——让 Claude / Codex / Cursor / OpenClaw 等 Agent
- * 组合调用 16 个强类型本地视频管线工具,素材全程不出本机。
+ * 组合调用 17 个强类型本地视频管线工具,素材全程不出本机。
  *
  * 实现 MCP 核心面:initialize / tools/list / tools/call / ping。
  * 本文件是纯逻辑(消息进→响应出,工具执行通过注入),可完整单测;
@@ -14,12 +14,18 @@ import { CLIP_LENGTH_RANGES } from "../shared/detection-options";
 import { ALL_CAPTION_STYLE_CHOICES } from "../shared/caption-templates";
 import { SAFE_ZONE_PLATFORMS } from "../shared/safe-zones";
 import { LOUDNESS_PRESET_IDS } from "../shared/audio-mastering";
+import {
+  BEATDECK_ASPECT_RATIOS,
+  BEATDECK_RESOLUTIONS,
+  BEATDECK_TEMPLATE_CHOICES,
+  BEATDECK_THEMES,
+} from "../shared/beatdeck-export";
 
 /** MCP 协议版本(2024-11-05 基线,客户端普遍兼容)。 */
 export const MCP_PROTOCOL_VERSION = "2024-11-05";
 
 /** HotClip MCP Server 版本号。 */
-export const MCP_SERVER_VERSION = "0.43.3";
+export const MCP_SERVER_VERSION = "0.43.4";
 
 export interface JsonRpcMessage {
   jsonrpc?: string;
@@ -784,6 +790,131 @@ export const MCP_TOOLS: McpToolDef[] = [
       required: ["inputPath"],
     },
   },
+  {
+    name: "export_beatdeck_recipe",
+    description:
+      "Deterministically convert HotClip word-timed transcripts (transcript.json / edit.json, SRT, or WebVTT) and optional highlight ranges (clips.json) into a portable BeatDeck motion recipe (beatdeck.recipe.v1 JSON) with beat-snapped transitions, word highlight cards, and aligned bilingual subtitles. Read-only and zero local absolute paths leaked.",
+    annotations: {
+      title: "Export BeatDeck Motion Recipe",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      properties: {
+        transcriptPath: {
+          type: "string",
+          description: "Optional local path to HotClip transcript.json, edit.json, or aligned SRT/WebVTT subtitle file.",
+        },
+        transcriptText: {
+          type: "string",
+          description: "Optional inline transcript JSON, SRT, or WebVTT content when passing subtitles directly.",
+        },
+        transcript: {
+          type: "object",
+          description: "Optional inline HotClip Transcript/edit JSON object containing timed segments and words.",
+        },
+        clipsPath: {
+          type: "string",
+          description: "Optional local path to HotClip clips.json or highlight ranges JSON.",
+        },
+        highlights: {
+          type: "array",
+          description: "Optional inline array of highlight intervals ({ id, title, hook, score, startSec, endSec, segments }).",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              title: { type: "string" },
+              hook: { type: "string" },
+              score: { type: "number" },
+              startSec: { type: "number", minimum: 0 },
+              endSec: { type: "number", minimum: 0 },
+              segments: { type: "array", items: timeSegmentSchema },
+            },
+          },
+        },
+        secondarySubtitlePath: {
+          type: "string",
+          description: "Optional local path to secondary translation SRT/WebVTT/JSON track for aligned bilingual subtitles.",
+        },
+        secondarySubtitleText: {
+          type: "string",
+          description: "Optional inline secondary translation SRT/WebVTT/JSON text.",
+        },
+        secondaryCues: {
+          type: "array",
+          description: "Optional inline array of secondary translation cues ({ startSec, endSec, text }).",
+          items: {
+            type: "object",
+            properties: {
+              startSec: { type: "number", minimum: 0 },
+              endSec: { type: "number", minimum: 0 },
+              text: { type: "string" },
+            },
+            required: ["startSec", "endSec", "text"],
+          },
+        },
+        template: {
+          type: "string",
+          enum: [...BEATDECK_TEMPLATE_CHOICES],
+          description:
+            "BeatDeck motion template or HotClip audiogram preset (default: kinetic-captions; supports podcast-audiogram, beat-flash, apple-keynote, alpha-overlay, etc.).",
+        },
+        aspectRatio: {
+          type: "string",
+          enum: [...BEATDECK_ASPECT_RATIOS],
+          description: "Output canvas aspect ratio: 16:9, 9:16, or 1:1 (defaults to template preset).",
+        },
+        theme: {
+          type: "string",
+          enum: [...BEATDECK_THEMES],
+          description: "Optional BeatDeck visual theme: slate-pro, ivory-studio, obsidian-mono, or vermilion-press.",
+        },
+        resolution: {
+          type: "string",
+          enum: [...BEATDECK_RESOLUTIONS],
+          description: "Output resolution tier: 720p, 1080p (default), or 4k.",
+        },
+        fps: {
+          type: "number",
+          minimum: 10,
+          maximum: 60,
+          description: "Target render frame rate between 10 and 60 (default: 30).",
+        },
+        bpm: {
+          type: "number",
+          minimum: 60,
+          maximum: 200,
+          description: "Optional BPM override (60-200). Automatically derived deterministically from speech pace when omitted.",
+        },
+        title: {
+          type: "string",
+          description: "Optional recipe title override.",
+        },
+        maxScenes: {
+          type: "number",
+          minimum: 1,
+          maximum: 32,
+          description: "Maximum BeatDeck scenes to generate (1-32, default: 12).",
+        },
+        maxWordsPerScene: {
+          type: "number",
+          minimum: 2,
+          maximum: 8,
+          description: "Maximum word-card pills per scene (2-8, default: 8).",
+        },
+        speakerNames: {
+          type: "array",
+          items: { type: "string" },
+          description: "Optional speaker display labels indexed by speaker id.",
+        },
+      },
+      required: [],
+    },
+  },
 ];
 
 interface SchemaNode {
@@ -898,6 +1029,14 @@ export function validateToolArgs(tool: McpToolDef, args: Record<string, unknown>
     const hasCues = Array.isArray(args.primaryCues) && args.primaryCues.length > 0;
     if (!hasPath && !hasText && !hasCues) {
       return "缺少必填参数 primaryPath、primaryText 或 primaryCues（至少提供一个）";
+    }
+  }
+  if (tool.name === "export_beatdeck_recipe") {
+    const hasPath = typeof args.transcriptPath === "string" && args.transcriptPath.trim().length > 0;
+    const hasText = typeof args.transcriptText === "string" && args.transcriptText.trim().length > 0;
+    const hasObj = typeof args.transcript === "object" && args.transcript !== null && !Array.isArray(args.transcript);
+    if (!hasPath && !hasText && !hasObj) {
+      return "缺少必填参数 transcriptPath、transcriptText 或 transcript（至少提供一个）";
     }
   }
   return null;

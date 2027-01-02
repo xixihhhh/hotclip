@@ -2,7 +2,7 @@
  * HotClip MCP Server 入口(stdio):
  *   pnpm mcp（仓库内开发），或按 install.md 从 GitHub Release 安装。
  * 在 Claude Code / Claude Desktop / Cursor / Codex / OpenClaw 注册后,
- * Agent 可直接组合调用 16 个本地视频管线工具(素材全程不出电脑)。
+ * Agent 可直接组合调用 17 个本地视频管线工具(素材全程不出电脑)。
  * 协议逻辑见 protocol.ts,管线实现与桌面端/录播监听共用 core/pipeline.ts。
  *
  * LLM 配置走环境变量:HOTCLIP_LLM_BASE_URL / HOTCLIP_LLM_MODEL /
@@ -78,6 +78,15 @@ import {
   type SubtitleCue,
   type SubtitleTrackFormat,
 } from "../shared/bilingual-subtitles";
+import {
+  buildBeatDeckRecipeFromHotClip,
+  isBeatDeckAspectRatio,
+  isBeatDeckResolution,
+  isBeatDeckTemplateChoice,
+  isBeatDeckThemeId,
+  parseHotClipHighlightsInput,
+  type BeatDeckHighlightInput,
+} from "../shared/beatdeck-export";
 
 function fmtClock(sec: number): string {
   const s = Math.max(0, sec);
@@ -193,6 +202,63 @@ const DEFORMATION_HINTS: Record<keyof TransformInputs, string> = {
 
 /** 工具实现:返回给 Agent 的文本。 */
 export async function executeTool(name: string, args: Record<string, unknown>): Promise<string> {
+  if (name === "export_beatdeck_recipe") {
+    const inferExt = (p: string): SubtitleTrackFormat | undefined => {
+      const ext = extname(p).toLowerCase();
+      if (ext === ".srt") return "srt";
+      if (ext === ".vtt") return "vtt";
+      if (ext === ".json") return "json";
+      return undefined;
+    };
+
+    let transcriptInput: string | Record<string, unknown>;
+    if (typeof args.transcriptPath === "string" && args.transcriptPath.trim()) {
+      transcriptInput = await readFile(resolve(args.transcriptPath.trim()), "utf8");
+    } else if (typeof args.transcriptText === "string" && args.transcriptText.trim()) {
+      transcriptInput = args.transcriptText;
+    } else if (args.transcript && typeof args.transcript === "object" && !Array.isArray(args.transcript)) {
+      transcriptInput = args.transcript as Record<string, unknown>;
+    } else {
+      throw new Error("缺少必填参数 transcriptPath、transcriptText 或 transcript（至少提供一个）");
+    }
+
+    let highlights: BeatDeckHighlightInput[] | undefined;
+    if (typeof args.clipsPath === "string" && args.clipsPath.trim()) {
+      highlights = parseHotClipHighlightsInput(await readFile(resolve(args.clipsPath.trim()), "utf8"));
+    } else if (Array.isArray(args.highlights) && args.highlights.length > 0) {
+      highlights = parseHotClipHighlightsInput(args.highlights);
+    }
+
+    let secondaryCues: SubtitleCue[] | undefined;
+    if (typeof args.secondarySubtitlePath === "string" && args.secondarySubtitlePath.trim()) {
+      const abs = resolve(args.secondarySubtitlePath.trim());
+      secondaryCues = parseSubtitleCues(await readFile(abs, "utf8"), inferExt(abs));
+    } else if (typeof args.secondarySubtitleText === "string" && args.secondarySubtitleText.trim()) {
+      secondaryCues = parseSubtitleCues(args.secondarySubtitleText);
+    } else if (Array.isArray(args.secondaryCues) && args.secondaryCues.length > 0) {
+      secondaryCues = args.secondaryCues as SubtitleCue[];
+    }
+
+    const result = buildBeatDeckRecipeFromHotClip(transcriptInput, {
+      title: typeof args.title === "string" && args.title.trim() ? args.title.trim() : undefined,
+      template: isBeatDeckTemplateChoice(args.template) ? args.template : undefined,
+      aspectRatio: isBeatDeckAspectRatio(args.aspectRatio) ? args.aspectRatio : undefined,
+      theme: isBeatDeckThemeId(args.theme) ? args.theme : undefined,
+      resolution: isBeatDeckResolution(args.resolution) ? args.resolution : undefined,
+      fps: typeof args.fps === "number" ? args.fps : undefined,
+      bpm: typeof args.bpm === "number" ? args.bpm : undefined,
+      highlights,
+      secondaryCues,
+      maxScenes: typeof args.maxScenes === "number" ? args.maxScenes : undefined,
+      maxWordsPerScene: typeof args.maxWordsPerScene === "number" ? args.maxWordsPerScene : undefined,
+      speakerNames: Array.isArray(args.speakerNames)
+        ? args.speakerNames.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+        : undefined,
+    });
+
+    return JSON.stringify(result, null, 2);
+  }
+
   if (name === "format_bilingual_subtitles") {
     const inferExt = (p: string): SubtitleTrackFormat | undefined => {
       const ext = extname(p).toLowerCase();

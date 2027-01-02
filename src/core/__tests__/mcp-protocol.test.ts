@@ -49,7 +49,7 @@ describe("handleMcpMessage", () => {
     expect(await handleMcpMessage({ jsonrpc: "2.0", method: "notifications/initialized" }, noop, "0")).toBeNull();
   });
 
-  it("tools/list 列出十六个工具且带 schema", async () => {
+  it("tools/list 列出十七个工具且带 schema", async () => {
     const res = await handleMcpMessage({ id: 2, method: "tools/list" }, noop, "0");
     const tools = (res as { result: { tools: typeof MCP_TOOLS } }).result.tools;
     expect(tools.map((t) => t.name)).toEqual([
@@ -69,6 +69,7 @@ describe("handleMcpMessage", () => {
       "sanitize_recipe",
       "format_bilingual_subtitles",
       "master_audio_track",
+      "export_beatdeck_recipe",
     ]);
     for (const t of tools) expect(t.inputSchema).toHaveProperty("properties");
   });
